@@ -34,13 +34,17 @@ function fakeXex(base, size, total = 20000) {
   await server.listen();
 
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'companion-'));
-  const app = await electron.launch({ args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox'] });
+  const app = await electron.launch({ args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu'] });
   const win = await app.firstWindow();
   const errors = [];
   win.on('pageerror', (e) => errors.push(String(e)));
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await win.waitForSelector('#connect:not([hidden])');
-  await win.screenshot({ path: path.join(out, '1_conectar.png') });
+  // Las capturas son de ayuda: en algunos servidores de CI sin GPU fallan sin que la app tenga la culpa.
+  const shot = async (name) => {
+    try { await win.screenshot({ path: path.join(out, name), timeout: 10000 }); } catch (e) { console.warn(`aviso: sin captura ${name}: ${e.message.split('\n')[0]}`); }
+  };
+  await shot('1_conectar.png');
   await win.fill('#host', `127.0.0.1`);
   // el puerto 2121 no es el de la consola: se conecta por el puente con un puerto distinto
   await win.evaluate(() => { window.__port = 2121; });
@@ -54,7 +58,7 @@ function fakeXex(base, size, total = 20000) {
   for (const v of ['home', 'plugins', 'files', 'logs', 'install']) {
     await win.click(`.nav[data-view="${v}"]`);
     await win.waitForTimeout(v === 'install' ? 2500 : 900);
-    await win.screenshot({ path: path.join(out, `2_${v}.png`) });
+    await shot(`2_${v}.png`);
   }
   const insp = await win.evaluate(() => window.companion.plugins.inspect());
   if (!insp.ok || insp.data.overlaps.length !== 1) throw new Error('inspect: ' + JSON.stringify(insp).slice(0, 300));
