@@ -1,0 +1,31 @@
+# Al subir una etiqueta vX.Y.Z se compila el instalador de Windows y se publica en Releases.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Compilar instalador y version portable
+        run: npx electron-builder --win nsis portable --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Publicar Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum Blue360-Companion-*.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" Blue360-Companion-*.exe SHA256SUMS.txt \
+            --title "Blue360 Companion ${GITHUB_REF_NAME#v}" --notes-file ../docs/RELEASE_NOTES.md

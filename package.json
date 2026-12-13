@@ -1,0 +1,38 @@
+{
+  "name": "blue360-companion",
+  "productName": "Blue360 Companion",
+  "version": "1.0.0",
+  "description": "Instala, configura y diagnostica Blue360 en tu Xbox 360 RGH/JTAG desde el PC, por FTP.",
+  "main": "src/main/main.js",
+  "author": "RFC12",
+  "license": "MIT",
+  "homepage": "https://github.com/RFC12/Blue360-Companion",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "preview": "node tools/preview.js",
+    "dist": "electron-builder --win nsis portable --publish never"
+  },
+  "dependencies": {
+    "basic-ftp": "^6.2.6"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "ftp-srv": "^4.6.3"
+  },
+  "build": {
+    "appId": "io.github.rfc12.blue360companion",
+    "productName": "Blue360 Companion",
+    "files": ["src/**/*", "package.json", "LICENSE"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": ["nsis", "portable"], "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Blue360-Companion-Setup-${version}.${ext}",
+      "shortcutName": "Blue360 Companion"
+    },
+    "portable": { "artifactName": "Blue360-Companion-Portable-${version}.${ext}" }
+  }
+}

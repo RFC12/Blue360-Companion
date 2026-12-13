@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    name: Pruebas (nucleo, FTP simulado y app Electron real)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Pruebas del nucleo contra un FTP que imita Aurora
+        run: npm test
+      - name: Prueba de punta a punta con Electron
+        run: |
+          npm install --no-save playwright-core@1
+          xvfb-run -a node test/e2e-electron.js build/e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-e2e
+          path: build/e2e/*.png
