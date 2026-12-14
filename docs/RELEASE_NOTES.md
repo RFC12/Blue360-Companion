@@ -1,9 +1,7 @@
-**Blue360 Companion 1.4.2**
-
-**Arreglado**
-- **Los juegos no se iniciaban desde la app.** Se mandaba a xbdm la ruta con la unidad de DashLaunch (`Hdd:\…`) y la carpeta terminada en barra. Ahora va como la usa xbdm (`Hdd1:\Games\Juego\default.xex`, carpeta sin barra final), igual que la herramienta XeCLI. Lo que se dice con xbdm queda en Ajustes › Diagnóstico para revisar cualquier fallo.
-- **"Client is closed because read ECONNRESET" al navegar.** Si la consola corta la conexión (al reiniciar Aurora, lanzar un juego o tras un rato sin uso), la app reconecta sola y repite la operación.
+**Blue360 Companion 1.5**
 
 **Nuevo**
-- **Plugins de DashLaunch desde la app:** los 5 huecos `plugin1`–`plugin5` con un selector que navega por la consola (Hdd1, USB o cualquier unidad) para elegir el `.xex`. Se guarda con copia de seguridad, como el resto de `launch.ini`.
-- **El mismo selector en todas las rutas de arranque** (Default, botones, configapp, Guide, Power…) y botón para vaciarlas.
+- **Carátulas en alta resolución.** Ahora se descarga de XboxUnity la portada grande en vez de la pequeña. Las de antes se vuelven a descargar solas la primera vez.
+- **Consola › Audio: escuchar la consola en el PC.** Pasa el sonido que entra por la entrada de línea, una capturadora o un extractor de audio HDMI a la salida que elijas (por ejemplo, el monitor LG), con volumen, medidor de nivel y poca latencia. Sigue sonando aunque cambies de pestaña.
+
+**Importante sobre el audio:** el FTP no puede llevar sonido, porque solo copia archivos, y ni Aurora, ni DashLaunch, ni xbdm envían audio por la red. El sonido tiene que llegar al PC por cable: la salida roja y blanca del cable AV a la entrada de línea, un extractor HDMI o una capturadora USB.

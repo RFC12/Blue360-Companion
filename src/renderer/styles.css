@@ -697,3 +697,9 @@ html.superwide .cons-opts { grid-template-columns: repeat(4, 1fr); }
 .plugins-card { grid-column: 1 / -1; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 .picker-list { max-height: 48vh; overflow: auto; margin-top: 10px; }
 .picker-list .fm-row { cursor: pointer; }
+
+.audio-meter { height: 10px; width: 220px; }
+.audio-meter i { transition: width 0.06s linear; }
+.audio-steps { margin: 0; padding-left: 20px; color: var(--muted); font-size: 13.5px; }
+.audio-steps li { margin: 6px 0; }
+.audio-badge { animation: none; }

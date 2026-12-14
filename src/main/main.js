@@ -65,6 +65,13 @@ async function backupFile(name, buf, remotePath) {
 
 /* ---------------- Ventana ---------------- */
 function createWindow() {
+  // Solo se permite el microfono/entrada de audio (para escuchar la consola por la entrada de linea o una capturadora)
+  const { session } = require('electron');
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb, details) => {
+    cb(permission === 'media' && (!details.mediaTypes || details.mediaTypes.every((t) => t === 'audio')));
+  });
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+
   win = new BrowserWindow({
     width: 1360,
     height: 860,

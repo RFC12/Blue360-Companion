@@ -506,3 +506,19 @@ Object.assign(window.I18N.es, { 'picker.title': 'Elige un .xex de la consola', '
   'cons.pluginsTitle': 'Plugins (se cargan al encender)', 'cons.pluginsSub': 'Elige cada .xex dentro de la consola (Hdd1, USB...). Revisa el mapa de memoria: dos plugins en la misma zona no cargan a la vez.', 'cons.pluginSet': 'Activo al arrancar' });
 Object.assign(window.I18N.en, { 'picker.title': 'Pick a .xex on the console', 'picker.sub': 'Browse Hdd1, the USB drives or any drive. Double-click a .xex to pick it.', 'picker.use': 'Use this file', 'picker.drives': 'Drives', 'picker.empty': 'No folders or .xex here.', 'picker.pick': 'Pick', 'picker.clear': 'Clear',
   'cons.pluginsTitle': 'Plugins (loaded at boot)', 'cons.pluginsSub': 'Pick each .xex on the console (Hdd1, USB...). Check the memory map: two plugins in the same area cannot load together.', 'cons.pluginSet': 'Loads at boot' });
+Object.assign(window.I18N.es, {
+  'cons.tAudio': 'Audio', 'audio.title': 'Escuchar la consola en el PC', 'audio.sub': 'Pasa el sonido de la Xbox 360 a los altavoces que elijas, por ejemplo los del monitor LG.',
+  'audio.whyTitle': 'El FTP no puede llevar el sonido', 'audio.why': 'El FTP solo copia archivos y ni Aurora, ni DashLaunch, ni xbdm envían audio por la red. El sonido tiene que llegar al PC por cable; desde ahí la app lo reproduce con la menor latencia posible en la salida que elijas, aunque cambies de pestaña.',
+  'audio.connect': 'Cómo conectarlo', 'audio.c1': 'Cable AV de la consola: las salidas roja y blanca (RCA) a la entrada de línea azul del PC con un adaptador RCA a 3,5 mm.', 'audio.c2': 'Si usas HDMI: un extractor de audio HDMI entre la consola y el monitor, con su salida de audio a la entrada de línea del PC.', 'audio.c3': 'O una capturadora USB: aparece como entrada de audio aquí abajo.',
+  'audio.route': 'Ruta del sonido', 'audio.in': 'Entrada (donde llega la consola)', 'audio.inSub': 'Entrada de línea, capturadora o extractor.', 'audio.out': 'Salida (dónde quieres oírla)', 'audio.outSub': 'Por ejemplo, el monitor LG por HDMI o DisplayPort.',
+  'audio.volume': 'Volumen', 'audio.level': 'Nivel', 'audio.start': 'Escuchar la consola', 'audio.stop': 'Dejar de escuchar', 'audio.defaultIn': 'Entrada predeterminada de Windows', 'audio.defaultOut': 'Salida predeterminada de Windows',
+  'audio.fail': 'No se pudo abrir el audio: {err}',
+});
+Object.assign(window.I18N.en, {
+  'cons.tAudio': 'Audio', 'audio.title': 'Hear the console on the PC', 'audio.sub': 'Play the Xbox 360 sound on the speakers you choose, for example the LG monitor.',
+  'audio.whyTitle': 'FTP cannot carry sound', 'audio.why': 'FTP only copies files, and neither Aurora, DashLaunch nor xbdm sends audio over the network. The sound has to reach the PC by cable; from there the app plays it with the lowest latency it can on the output you choose, even while you use other tabs.',
+  'audio.connect': 'How to connect it', 'audio.c1': 'Console AV cable: the red and white (RCA) outputs to the blue line-in of the PC with an RCA to 3.5 mm adapter.', 'audio.c2': 'If you use HDMI: an HDMI audio extractor between the console and the monitor, with its audio output to the PC line-in.', 'audio.c3': 'Or a USB capture card: it shows up as an audio input below.',
+  'audio.route': 'Sound path', 'audio.in': 'Input (where the console arrives)', 'audio.inSub': 'Line-in, capture card or extractor.', 'audio.out': 'Output (where you want to hear it)', 'audio.outSub': 'For example the LG monitor over HDMI or DisplayPort.',
+  'audio.volume': 'Volume', 'audio.level': 'Level', 'audio.start': 'Listen to the console', 'audio.stop': 'Stop listening', 'audio.defaultIn': 'Windows default input', 'audio.defaultOut': 'Windows default output',
+  'audio.fail': 'Could not open audio: {err}',
+});

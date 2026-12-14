@@ -2,7 +2,7 @@
 /* Consola: informacion completa, reinicio, xbdm, skin de Aurora y ajustes de DashLaunch (launch.ini). */
 (() => {
   const { api, h, t, call, icon } = App;
-  const TABS = [['info', 'cons.tInfo'], ['dashlaunch', 'cons.tDash'], ['skin', 'cons.tSkin']];
+  const TABS = [['info', 'cons.tInfo'], ['dashlaunch', 'cons.tDash'], ['skin', 'cons.tSkin'], ['audio', 'cons.tAudio']];
   let tab = 'info';
 
   function row(label, value, mono) { return h('div', { class: 'status-row' }, h('span', { class: 'muted' }, label), h('span', { class: mono ? 'mono' : '' }, value === null || value === undefined || value === '' ? '—' : value)); }
@@ -268,7 +268,7 @@
       cards.length ? h('div', { class: 'skin-grid' }, cards) : h('div', { class: 'empty' }, icon('palette'), h('h3', {}, t('cons.noSkins')), h('p', {}, t('cons.noSkinsSub'))));
   }
 
-  const SUB = { info: infoView, dashlaunch: dashView, skin: skinView };
+  const SUB = { info: infoView, dashlaunch: dashView, skin: skinView, audio: () => App.audioView() };
   App.views.consola = async (arg) => {
     if (arg && SUB[arg]) tab = arg;
     App.dropTarget = null;

@@ -228,14 +228,14 @@ class Art {
     }
     if (icon) out.icon = `data:image/png;base64,${icon.toString('base64')}`;
     // Portada: la oficial si existe, si no la mejor valorada
-    const coverFile = this.file(tid, 'cover.jpg');
+    const coverFile = this.file(tid, 'cover_hd.jpg'); // portada grande (la pequena se veia borrosa)
     let cover = await this._cached(coverFile);
     if (!cover && !(await this._cached(coverFile + '.none'))) {
       try {
         const info = await getJson(`https://xboxunity.net/Resources/Lib/CoverInfo.php?titleid=${tid}`, { timeout: 8000 });
         const covers = (info.Covers || []).slice().sort((a, b) => Number(b.Official) - Number(a.Official) || Number(b.Rating) - Number(a.Rating));
         if (covers.length) {
-          cover = await getBuffer(`https://xboxunity.net/Resources/Lib/Cover.php?size=small&cid=${covers[0].CoverID}`, { timeout: 12000, maxBytes: 4e6 });
+          cover = await getBuffer(`https://xboxunity.net/Resources/Lib/Cover.php?size=large&cid=${covers[0].CoverID}`, { timeout: 20000, maxBytes: 12e6 });
           await fs.writeFile(coverFile, cover);
         } else {
           await fs.writeFile(coverFile + '.none', '');

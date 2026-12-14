@@ -36,7 +36,7 @@ for i, (tid, title, c1, c2) in enumerate(GAMES):
     c.set_font_size(30 if len(title) < 13 else 25)
     c.set_source_rgb(1, 1, 1); c.move_to(18, H - 62); c.show_text(title)
     c.set_font_size(13); c.set_source_rgba(*c2, 1); c.move_to(18, H - 34); c.show_text("XBOX 360  ·  EJEMPLO")
-    s.write_to_png(os.path.join(out, f"{tid}_cover.jpg"))  # PNG con el nombre que usa la cache; el tipo se detecta por la firma
+    s.write_to_png(os.path.join(out, f"{tid}_cover_hd.jpg"))  # PNG con el nombre que usa la cache; el tipo se detecta por la firma
     icon = cairo.ImageSurface(cairo.FORMAT_ARGB32, 64, 64); ic = cairo.Context(icon)
     ic.set_source_rgb(*c1); ic.paint(); ic.set_source_rgb(*c2); ic.arc(32, 32, 20, 0, 2 * math.pi); ic.fill()
     icon.write_to_png(os.path.join(out, f"{tid}_icon.png"))

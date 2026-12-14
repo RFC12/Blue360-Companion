@@ -33,7 +33,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   put('Hdd1/bt360_20261213_143012.log', '==== BT360 v3.4.0\r\nHCI: CSR8510 listo\r\nUSB BULK OUT: Error status=0xC0051011\r\n');
   put('Hdd1/Aurora/Aurora.xex', xexWithTitle(0xffff0055));
   // .xzp de ejemplo con una imagen dentro (como las skins reales, que guardan sus PNG y JPEG tal cual)
-  put('Hdd1/Aurora/Skins/Catppuccin-Mocha-Green.xzp', Buffer.concat([Buffer.from('XUIZ'), Buffer.alloc(500), fs.readFileSync(path.join(ART, 'D0000003_cover.jpg')), Buffer.alloc(800)]));
+  put('Hdd1/Aurora/Skins/Catppuccin-Mocha-Green.xzp', Buffer.concat([Buffer.from('XUIZ'), Buffer.alloc(500), fs.readFileSync(path.join(ART, 'D0000003_cover_hd.jpg')), Buffer.alloc(800)]));
   put('Hdd1/Aurora/Skins/Neon Blades.xzp', Buffer.alloc(5000));
   {
     const init = require('sql.js');
@@ -220,6 +220,10 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await shot('asistente-xbdm.png');
   check((await win.locator('.wiz-step.ok').count()) >= 2, 'el asistente no detecta xbdm');
   await win.evaluate(() => document.getElementById('sheet').close());
+
+  await go('consola', 'audio');
+  await win.waitForSelector('.audio-meter', { timeout: 10000 });
+  await shot('audio.png');
 
   // Blue360, tienda y ajustes
   await go('blue360', 'plugins');
