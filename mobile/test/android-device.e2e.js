@@ -5,7 +5,8 @@
  * Se controla por el depurador del WebView (solo en compilaciones de depuracion).
  *   sudo node mobile/test/android-device.e2e.js     (con adb forward tcp:9222 al WebView)
  */
-const { chromium } = require('playwright-core');
+const WebSocket = require('ws');
+const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -41,43 +42,61 @@ const shotToLog = (label, buf) => {
   }); });
   await new Promise((r) => xbdm.listen(730, '0.0.0.0', r));
 
-  const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
-  let page = null;
-  for (let i = 0; i < 30 && !page; i++) {
-    page = browser.contexts().flatMap((c) => c.pages()).find((p) => /localhost/.test(p.url())) || null;
-    if (!page) await sleep(1000);
+  // Cliente CDP minimo (Playwright no puede gestionar contextos de un WebView de Android)
+  const getJson = (u) => new Promise((res, rej) => http.get(u, (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { rej(e); } }); }).on('error', rej));
+  let target = null;
+  for (let i = 0; i < 40 && !target; i++) {
+    try { target = (await getJson('http://127.0.0.1:9222/json')).find((t) => t.type === 'page' && /localhost/.test(t.url)); } catch (_) { /* aun no */ }
+    if (!target) await sleep(1000);
   }
-  check(page, 'no se encontro el WebView de la app');
+  check(target, 'no se encontro el WebView de la app');
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.once('open', r); ws.once('error', j); });
+  let mid = 0;
+  const wait = new Map();
   const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await page.waitForSelector('#connect:not([hidden])', { timeout: 60000 });
-  check(await page.evaluate(() => App.isAndroid), 'la app no se reconoce como Android');
-  await sleep(1500);
-  shotToLog('conectar', await page.screenshot());
+  ws.on('message', (m) => {
+    const d = JSON.parse(m);
+    if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); }
+    if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text);
+  });
+  const cdp = (method, params = {}) => new Promise((res) => { const id = ++mid; wait.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+  await cdp('Runtime.enable');
+  const ev = async (expr) => {
+    const r = await cdp('Runtime.evaluate', { expression: `(async () => (${expr}))()`, awaitPromise: true, returnByValue: true });
+    if (r.result && r.result.exceptionDetails) throw new Error(`${expr}: ${JSON.stringify(r.result.exceptionDetails).slice(0, 400)}`);
+    return r.result && r.result.result ? r.result.result.value : undefined;
+  };
+  const until = async (expr, ms, what) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ev(expr).catch(() => false)) return; await sleep(700); } throw new Error('tiempo agotado: ' + what); };
+  const shot = async (label) => { const r = await cdp('Page.captureScreenshot', { format: 'png' }); if (r.result) shotToLog(label, Buffer.from(r.result.data, 'base64')); };
 
-  const r = await page.evaluate(() => window.companion.ftp.connect({ host: '10.0.2.2', user: 'xboxftp', password: 'secreto', remember: true }));
-  check(r.ok, 'el Node de Android no conecta al FTP: ' + JSON.stringify(r));
-  await page.evaluate(() => { App.state.conn = { host: '10.0.2.2', server: 'Aurora' }; App.showShell(); });
-  await page.waitForSelector('#shell:not([hidden])');
-  await page.evaluate(() => App.go('games', { scan: true }));
-  await page.waitForFunction(() => document.querySelectorAll('.shelf .game').length >= 3, null, { timeout: 60000 });
+  await until("!document.querySelector('#connect').hidden", 60000, 'pantalla de conexion');
+  check(await ev('App.isAndroid'), 'la app no se reconoce como Android');
   await sleep(1500);
-  shotToLog('juegos', await page.screenshot());
-  await page.evaluate(() => App.launchXex('/Hdd1/Games/Nebula Drift/default.xex', 'Nebula Drift'));
+  await shot('conectar');
+
+  const r = await ev("window.companion.ftp.connect({ host: '10.0.2.2', user: 'xboxftp', password: 'secreto', remember: true })");
+  check(r && r.ok, 'el Node de Android no conecta al FTP: ' + JSON.stringify(r));
+  await ev("(App.state.conn = { host: '10.0.2.2', server: 'Aurora' }, App.showShell(), true)");
+  await until("!document.querySelector('#shell').hidden", 15000, 'interfaz conectada');
+  await ev("(App.go('games', { scan: true }), true)");
+  await until("document.querySelectorAll('.shelf .game').length >= 3", 60000, 'biblioteca');
+  await sleep(1500);
+  await shot('juegos');
+  await ev("(App.launchXex('/Hdd1/Games/Nebula Drift/default.xex', 'Nebula Drift'), true)");
   await sleep(2500);
   check(cmds.some((c) => c.includes('Nebula Drift')), 'no llego la orden a xbdm desde el movil');
-  // Internet por la pila HTTP de Android (GitHub): no debe fallar por certificados
-  const upd = await page.evaluate(() => window.companion.update.check());
+  const upd = await ev('window.companion.update.check()');
   console.log('actualizacion:', JSON.stringify(upd).slice(0, 200));
   check(upd.ok || !/certificate|CERT|SSL/i.test(upd.error || ''), 'error de certificados: ' + upd.error);
-  await page.evaluate(() => App.go('consola'));
+  await ev("(App.go('consola'), true)");
   await sleep(2500);
-  shotToLog('consola', await page.screenshot());
-  const saved = await page.evaluate(async () => (await window.companion.settings.get()).data.consoles[0]);
+  await shot('consola');
+  const saved = await ev('window.companion.settings.get().then((x) => x.data.consoles[0])');
   check(saved && saved.hasPassword, 'la contrasena debe quedar guardada (cifrada con el Keystore)');
   if (errors.length) throw new Error('errores en la app: ' + errors.join(' | '));
+  ws.close();
   console.log('ANDROID REAL OK: la app instalada abre, su Node conecta por FTP y xbdm, biblioteca, lanzar, Keystore e Internet');
-  await browser.close().catch(() => {});
   server.close(); xbdm.close();
   process.exit(0);
 })().catch((e) => { console.error('ANDROID REAL FALLO:', e); process.exit(1); });

@@ -47,7 +47,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - run: npm ci --no-audit --no-fund && npm install --no-save playwright-core@1
+      - run: npm ci --no-audit --no-fund && npm install --no-save ws@8
       - name: APK de prueba (x86_64, depuracion)
         run: bash mobile/scripts/ci-build.sh
         env:

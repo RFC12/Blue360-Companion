@@ -60,19 +60,22 @@ const check = (c, m) => { if (!c) throw new Error(m); };
     const L = {};
     window.__fromNode = (msg) => (L[msg.eventName] || []).forEach((cb) => cb({ args: msg.args }));
     const mem = {};
-    window.Capacitor = {
+    const base = {
       registerPlugin: (name) => {
         if (name === 'CapacitorNodeJS') return { addListener: (ev, cb) => { (L[ev] = L[ev] || []).push(cb); }, whenReady: async () => {}, send: ({ eventName, args }) => window.__toNode(eventName, args) };
         if (name === 'CapacitorHttp') return { request: async ({ url }) => window.__http(url) };
         if (name === 'SecureStorage') return { internalGetItem: async ({ prefixedKey }) => ({ data: mem[prefixedKey] || null }), internalSetItem: async ({ prefixedKey, data }) => { mem[prefixedKey] = data; } };
-        throw new Error(name);
+        return {}; // otros plugins (p. ej. WebView de capacitor.js) no se usan aqui
       },
     };
+    // capacitor.js (el de verdad) intenta reemplazar o completar window.Capacitor: aqui manda el simulado
+    const fake = new Proxy(base, { set: () => true, defineProperty: () => true });
+    Object.defineProperty(window, 'Capacitor', { get: () => fake, set: () => {}, configurable: false });
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('file://' + path.join(__dirname, '..', 'www', 'index.html'));
-  await page.waitForSelector('#connect:not([hidden])', { timeout: 15000 });
+  await page.waitForSelector('#connect:not([hidden])', { timeout: 15000 }).catch((e) => { console.error('errores:', errors); throw e; });
   check(await page.evaluate(() => App.isAndroid), 'la interfaz debe saber que esta en Android');
   check(await page.evaluate(() => document.documentElement.classList.contains('android')), 'falta la clase android');
 

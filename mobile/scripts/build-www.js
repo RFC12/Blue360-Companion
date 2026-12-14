@@ -17,12 +17,14 @@ fs.rmSync(WWW, { recursive: true, force: true });
 cp(path.join(ROOT, 'src', 'renderer'), WWW);
 cp(path.join(ROOT, 'src', 'main', 'preload.js'), path.join(WWW, 'js', 'preload.js'));
 cp(path.join(MOB, 'web', 'android-shim.js'), path.join(WWW, 'js', 'android-shim.js'));
+// La API de plugins de Capacitor (registerPlugin): el WebView solo trae el puente nativo
+cp(path.join(MOB, 'node_modules', '@capacitor', 'core', 'dist', 'capacitor.js'), path.join(WWW, 'js', 'capacitor.js'));
 
 // index.html: el puente y preload.js antes que el resto; CSP compatible con el inyector de Capacitor
 const indexPath = path.join(WWW, 'index.html');
 let html = fs.readFileSync(indexPath, 'utf8');
 if (!html.includes('<script src="i18n.js"></script>')) throw new Error('index.html cambio: no encuentro i18n.js');
-html = html.replace('<script src="i18n.js"></script>', '<script src="js/android-shim.js"></script>\n  <script src="js/preload.js"></script>\n  <script src="i18n.js"></script>');
+html = html.replace('<script src="i18n.js"></script>', '<script src="js/capacitor.js"></script>\n  <script src="js/android-shim.js"></script>\n  <script src="js/preload.js"></script>\n  <script src="i18n.js"></script>');
 html = html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
 fs.writeFileSync(indexPath, html);
 
