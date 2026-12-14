@@ -18,6 +18,13 @@
   }
   App.rebootFlow = rebootFlow;
 
+  async function renameConsole() {
+    const n = await App.prompt(t('wiz.s4rename'), '');
+    if (!n) return;
+    try { const r = await call(api.consola.setName(n)); App.toast(t('wiz.renamed', { name: r })); } catch (err) { App.toast(err.message, true); }
+  }
+  App.renameConsole = renameConsole;
+
   /* ---------- Asistente de xbdm: comprueba, instala, espera al reinicio y confirma ---------- */
   App.xbdmWizard = () => {
     let localPath = null;
@@ -58,7 +65,12 @@
           s3 = step(waiting ? 'wait' : 'todo', t('wiz.s3'), waiting ? t('wiz.waiting') : t('wiz.s3sub'),
             waiting ? null : h('button', { class: 'btn primary', onclick: () => { waiting = true; stop(); timer = setInterval(paint, 4000); paint(); } }, icon('refresh'), t('wiz.s3go')));
         } else s3 = step('off', t('wiz.s3'), t('wiz.s3sub'));
-        list.replaceChildren(s1, s2, s3);
+        // Nombre en la red (xbdm.ini en la raiz de Hdd1, "Jtag" por defecto)
+        const s4 = step(w.running ? 'ok' : 'off', t('wiz.s4'), w.ini ? t('wiz.s4sub') : t('wiz.s4none'),
+          h('div', { class: 'toolbar' },
+            w.running ? h('button', { class: 'btn', onclick: renameConsole }, icon('edit'), t('wiz.s4rename')) : null,
+            w.ini ? h('button', { class: 'btn ghost', onclick: () => { stop(); close(); App.editText('/Hdd1/xbdm.ini'); } }, icon('doc'), t('wiz.s4edit')) : null));
+        list.replaceChildren(s1, s2, s3, s4);
         foot.replaceChildren(
           w.running ? h('button', { class: 'btn primary', onclick: () => { stop(); close(); App.go(App.state.current); } }, icon('check'), t('wiz.done')) : h('button', { class: 'btn ghost', onclick: () => { stop(); close(); } }, t('common.close')));
       }
@@ -83,7 +95,7 @@
       h('div', { class: 'orb small', 'aria-hidden': 'true' }, h('div', { class: 'orb-ring' }, h('i'), h('i'), h('i'), h('i')), h('img', { class: 'orb-logo', src: 'assets/logo.svg', alt: '' })),
       h('div', { class: 'grow' },
         h('div', { class: 'hero-kicker mono' }, info.host),
-        h('h2', {}, (x && x.name) || t('cons.myConsole')),
+        h('h2', {}, (x && x.name) || t('cons.myConsole'), x ? h('button', { class: 'icon-btn small', title: t('wiz.s4rename'), 'aria-label': t('wiz.s4rename'), onclick: async () => { await renameConsole(); App.go('consola', 'info'); } }, icon('edit')) : null),
         h('div', { class: 'hero-chips' },
           h('span', { class: 'hchip on' }, h('i', { class: 'dot on' }), t('home2.ftpOn')),
           h('span', { class: 'hchip' + (x ? ' on' : ' warn') }, h('i', { class: 'dot' + (x ? ' on' : '') }), x ? t('xbdm.on') : t('xbdm.off')),

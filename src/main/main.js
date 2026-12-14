@@ -513,6 +513,7 @@ handle('aurora:applySkin', async (skinFile) => {
   return { scriptDir: sdir, label };
 });
 /** Estado del asistente de xbdm. */
+handle('xbdm:setName', (name) => xbdm.setName(ftp.target.host, name));
 handle('xbdm:wizard', async () => {
   const host = ftp.target.host;
   const running = await xbdm.probe(host);
@@ -526,7 +527,8 @@ handle('xbdm:wizard', async () => {
     const me = insp.plugins.find((p) => /xbdm\.xex$/i.test(p.path || ''));
     if (me) overlaps = insp.overlaps.filter((o) => o.a === me.line || o.b === me.line).map((o) => insp.plugins.find((p) => p.line === (o.a === me.line ? o.b : o.a))).filter(Boolean).map((p) => p.path);
   } catch (_) { /* sin datos de memoria */ }
-  return { running, file: file ? { size: file.size } : null, iniPath: ini ? ini.path : null, inIni: line ? line.key : null, overlaps };
+  const ini2 = await ftp.stat('/Hdd1/xbdm.ini');
+  return { ini: ini2 ? { size: ini2.size } : null, running, file: file ? { size: file.size } : null, iniPath: ini ? ini.path : null, inIni: line ? line.key : null, overlaps };
 });
 
 /* ---------------- Actualizaciones de la app ---------------- */

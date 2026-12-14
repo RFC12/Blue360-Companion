@@ -172,4 +172,13 @@ async function launchPackage(host, ftpPath) {
   return { title, reply: r.text, experimental: true };
 }
 
-module.exports = { probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/** Cambia el nombre con el que la consola aparece en la red (xbdm lo guarda en xbdm.ini). */
+async function setName(host, name) {
+  const clean = String(name).replace(/["\r\n]/g, '').trim().slice(0, 20);
+  if (!clean) throw new Error('Escribe un nombre');
+  const r = await command(host, `dbgname name="${clean}"`);
+  if (r.code >= 400) throw new Error(`xbdm no acepto el nombre (${r.code} ${r.text})`);
+  return clean;
+}
+
+module.exports = { setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

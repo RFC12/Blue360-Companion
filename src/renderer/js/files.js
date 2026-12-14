@@ -29,6 +29,7 @@
     App.go('files');
   }
   App.openPath = (p) => nav(p);
+  App.editText = (p) => editText({ path: p, name: p.split('/').pop() });
 
   async function editText(it) {
     let text;
