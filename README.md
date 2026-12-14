@@ -2,16 +2,17 @@
   <img src="src/renderer/assets/icon.png" width="96" alt="">
 </p>
 
-<h1 align="center">Blue360 Companion</h1>
+<h1 align="center">360 Companion</h1>
 
 <p align="center">
-  Tu Xbox&nbsp;360 RGH/JTAG desde el PC: biblioteca de juegos con portadas, explorador FTP, instalador de GOD, XEX, Title Updates y DLC, tienda de temas y homebrew, y todo lo de <a href="https://github.com/sebastian09781/Blue360">Blue360</a>.
+  Tu Xbox&nbsp;360 RGH/JTAG desde el PC y el móvil: biblioteca de juegos con portadas, cambio de juego con un toque, logros en tiempo real, explorador FTP, instalador de GOD, XEX, Title Updates y DLC, tienda de temas y homebrew, y todo lo de <a href="https://github.com/sebastian09781/Blue360">Blue360</a>.<br><sub>Antes se llamaba Blue360 Companion.</sub>
 </p>
 
 <p align="center">
   <a href="https://github.com/RFC12/Blue360-Companion/releases/latest"><img src="https://img.shields.io/github/v/release/RFC12/Blue360-Companion?label=Descargar&style=flat-square&color=107c10" alt="Descargar"></a>
   <a href="https://github.com/RFC12/Blue360-Companion/actions/workflows/ci.yml"><img src="https://github.com/RFC12/Blue360-Companion/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-23282f?style=flat-square" alt="Windows 10 y 11">
+  <img src="https://img.shields.io/badge/Android-7%2B%20(arm64)-23282f?style=flat-square" alt="Android 7 o superior">
   <img src="https://img.shields.io/badge/licencia-MIT-5dc21e?style=flat-square" alt="MIT">
 </p>
 
@@ -21,7 +22,11 @@
 
 **Juegos.** Escanea la consola y muestra tus juegos con su portada y su nombre oficial (vía XboxUnity, por TitleID). Busca en `Games`, `Apps` y `Content\0000000000000000` de cada disco, y en las rutas que tú elijas. Rejilla con portadas que se inclinan al pasar el ratón, carrusel 3D, búsqueda y filtros (XEX, GOD, Arcade, homebrew).
 
-**Ejecutar en la consola.** Haz clic en un `.xex`, en la biblioteca o en el explorador, y arranca en la consola. Necesita el plugin `xbdm.xex` cargado (puerto 730). La app lo detecta y, si falta, explica cómo ponerlo. No incluye `xbdm.xex`, que es un archivo de Microsoft.
+**Ejecutar y cambiar de juego.** Toca un juego, en la biblioteca o en el explorador, y arranca en la consola. Con otro juego abierto, la app lo cierra y abre el nuevo, sin pasar por Aurora. Los `.xex` usan `xbdm.xex` (puerto 730); los GOD y Arcade, y el cambio desde dentro de un juego, usan además el plugin JRPC2. La app detecta los dos y ayuda a activarlos. No incluye `xbdm.xex` ni JRPC2.
+
+**Logros en tiempo real.** Mientras juegas, la app lee tu perfil de la consola (solo lectura) y, cuando consigues un logro, muestra un aviso con su icono y sus puntos. La tarjeta *Jugando ahora* enseña tu progreso y la lista completa del juego.
+
+**Conexión automática.** Al abrirse, la app entra sola en tu consola guardada, aunque estés dentro de un juego. Se desactiva con una casilla.
 
 **Archivos.** Explorador FTP completo: unidades, migas y ruta escribible (acepta `Hdd1:\Games`), atrás y adelante, selección múltiple, arrastrar desde Windows (también sobre una carpeta), subir y bajar carpetas enteras con progreso y velocidad, menú contextual, editor de `.ini` y `.txt`, e información de cada XEX.
 
@@ -56,17 +61,31 @@ Cada archivo se sube como `.part` y se renombra al terminar, así una copia cort
 
 <sub>Capturas de la app real contra una consola simulada, con juegos y portadas inventados (<code>tools/make_demo_art.py</code>).</sub>
 
+**Android.** La misma app, con vista para el móvil: pestañas abajo, una columna y diálogos que suben desde abajo. Todo menos lo que necesita archivos del PC (instalar desde el PC y el audio por capturadora).
+
+| | | |
+|---|---|---|
+| <img src="docs/img/android-conectar.png" alt="Android: conectar" width="260"> | <img src="docs/img/android-juegos.png" alt="Android: juegos" width="260"> | <img src="docs/img/logro.png" alt="Aviso de logro"> |
+
 ## Instalar
 
-1. Descarga `Blue360-Companion-Setup-x.y.z.exe` de [Releases](https://github.com/RFC12/Blue360-Companion/releases/latest). También hay una versión portable.
+**Windows**
+
+1. Descarga `360-Companion-Setup-x.y.z.exe` de [Releases](https://github.com/RFC12/Blue360-Companion/releases/latest). También hay una versión portable.
 2. Windows puede mostrar SmartScreen porque el instalador no lleva firma de código: pulsa **Más información** y luego **Ejecutar de todas formas**. Puedes comprobar la descarga con `SHA256SUMS.txt`.
 3. En la consola, abre Aurora y activa **Ajustes › Módulos › FTP Server**.
 4. Abre la app, elige tu consola y escribe la contraseña del FTP.
 
+**Android** (7 o superior, 64 bits)
+
+1. Abre [Releases](https://github.com/RFC12/Blue360-Companion/releases/latest) en el móvil y descarga `360-Companion-x.y.z.apk`.
+2. Ábrelo y permite instalar apps de esa fuente cuando Android lo pida.
+3. Con el móvil en la misma red Wi-Fi que la consola, elige tu consola y escribe la contraseña del FTP. La contraseña se guarda cifrada con una clave del Android Keystore.
+
 ## Seguridad
 
 - La app solo habla con tu consola por la red local y con GitHub y XboxUnity para descargas, nombres y portadas.
-- **Nada se cambia sin copia previa:** antes de sustituir un plugin, editar `launch.ini` u otro archivo de texto, o borrar un archivo, se guarda en `%APPDATA%\Blue360 Companion\respaldos` con su SHA-256. Las carpetas se borran sin copia, y la app lo avisa antes.
+- **Nada se cambia sin copia previa:** antes de sustituir un plugin, editar `launch.ini` u otro archivo de texto, o borrar un archivo, se guarda en `%APPDATA%\Blue360 Companion\respaldos` (la carpeta conserva el nombre antiguo para no perder nada) con su SHA-256. Las carpetas se borran sin copia, y la app lo avisa antes.
 - Nunca toca la NAND (`Flash:`), el KeyVault ni nada fuera de los discos de la consola.
 - **Diagnóstico:** en Ajustes puedes ver el registro del FTP. La contraseña aparece como `###`.
 - El FTP de la Xbox 360 no admite cifrado: úsalo solo en tu red de casa.
