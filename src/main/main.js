@@ -16,6 +16,7 @@ const games = require('../core/games');
 const content = require('../core/content');
 const xbdm = require('../core/xbdm');
 const catalog = require('../core/catalog');
+const updater = require('./updater');
 
 const ftp = new XboxFtp();
 let win = null;
@@ -97,7 +98,7 @@ function handle(name, fn) {
 
 handle('settings:get', () => {
   const s = loadSettings();
-  return { lang: s.lang || 'es', theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
+  return { lang: s.lang || 'es', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
@@ -378,8 +379,14 @@ handle('catalog:install', async ({ item, vars }) => {
   }
 });
 
+/* ---------------- Actualizaciones de la app ---------------- */
+handle('update:check', () => updater.check());
+handle('update:download', () => updater.download());
+handle('update:install', async () => { await ftp.disconnect(); return updater.install(); });
+handle('settings:autoUpdate', (v) => { const s = loadSettings(); s.autoUpdate = !!v; saveSettings(s); return !!v; });
+
 handle('app:open', (url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return true; });
 handle('app:info', () => ({ version: app.getVersion(), electron: process.versions.electron }));
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { createWindow(); updater.init((p) => send('update', p)); });
 app.on('window-all-closed', async () => { await ftp.disconnect(); app.quit(); });

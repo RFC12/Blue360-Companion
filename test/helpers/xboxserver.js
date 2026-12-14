@@ -1,6 +1,7 @@
 'use strict';
 /* Servidor FTP de prueba que responde como la Xbox 360: saludo "FtpDll Ready" y listados con fecha 2009-01-01-10:10. */
 const { FtpSrv } = require('ftp-srv');
+const { AuroraFS } = require('./aurorafs');
 
 function xboxFormat(st) {
   const d = new Date(st.mtime || Date.now());
@@ -16,7 +17,9 @@ async function start(root, { port, user = 'xboxftp', password = 'secreto' } = {}
     greeting: 'FtpDll Ready', anonymous: false, file_format: xboxFormat,
     log: require('bunyan').createLogger({ name: 'xbox-ftp', level: 'fatal' }),
   });
-  server.on('login', ({ username, password: pass }, ok, ko) => (username === user && pass === password ? ok({ root }) : ko(new Error('530 Login incorrect'))));
+  // Como Aurora: LIST ignora la ruta que se le pasa
+  server.on('login', ({ connection, username, password: pass }, ok, ko) => (username === user && pass === password
+    ? ok({ fs: new AuroraFS(connection, { root, cwd: '/' }) }) : ko(new Error('530 Login incorrect'))));
   await server.listen();
   return { server, port };
 }

@@ -38,13 +38,32 @@
         if (!/cancelad/i.test(err.message)) App.toast(err.message, true);
       } finally { btn.disabled = false; }
     });
+    // Imagen: vista previa oficial, icono del script o arte generado por categoria
+    const CAT_ICON = { skin: 'palette', script: 'bolt', filter: 'list', homebrew: 'pad', tool: 'gear' };
+    const art = h('div', { class: `item-art cat-${it.category}` + (it.imageFit === 'icon' ? ' fit-icon' : '') },
+      icon(CAT_ICON[it.category] || 'store', 'art-glyph'), h('span', { class: 'art-name' }, it.name));
+    const setImg = (url) => {
+      if (!url) return;
+      const img = h('img', { src: url, alt: '', loading: 'lazy', draggable: 'false' });
+      img.addEventListener('load', () => art.classList.add('has-img'));
+      img.addEventListener('error', () => img.remove());
+      art.querySelectorAll('img').forEach((x) => x.remove());
+      art.prepend(img);
+    };
+    const imgFor = () => (it.imageVariant && it.imageVariant.map[vars[it.imageVariant.key]]) || it.image;
+    setImg(imgFor());
+    if (it.imageVariant) {
+      controls.forEach((c) => c.addEventListener('change', () => setImg(imgFor())));
+    }
     const card = h('div', { class: 'card item', style: `animation-delay:${Math.min(i, 20) * 30}ms` },
+      art,
       h('div', { class: 'row' }, h('span', { class: 'badge' }, cat.categories[it.category] || it.category), it.license ? h('span', { class: 'muted', style: 'font-size:12px' }, it.license) : null),
       h('h3', {}, it.name),
       h('div', { class: 'by' }, t('store.by', { author: it.author })),
       h('p', {}, it.description),
       controls.length ? h('div', { class: 'row' }, controls) : null,
       h('div', { class: 'row' }, btn, h('button', { class: 'btn ghost', onclick: () => api.app.open(it.homepage) }, icon('link'), t('store.page'))));
+    App.tilt(card, art, 6);
     return card;
   }
 

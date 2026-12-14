@@ -38,8 +38,8 @@ test.before(async () => {
   port = 20000 + Math.floor(Math.random() * 20000);
   server = new FtpSrv({ url: `ftp://127.0.0.1:${port}`, pasv_url: '127.0.0.1', pasv_min: port + 1, pasv_max: port + 40,
     greeting: 'FtpDll Ready', anonymous: false, file_format: require('./helpers/xboxserver').xboxFormat, log: require('bunyan').createLogger({ name: 'ftp-prueba', level: 'fatal' }) });
-  server.on('login', ({ username, password }, resolve, reject) =>
-    (username === 'xboxftp' && password === 'secreto' ? resolve({ root }) : reject(new Error('530 Login incorrect'))));
+  server.on('login', ({ connection, username, password }, resolve, reject) =>
+    (username === 'xboxftp' && password === 'secreto' ? resolve({ fs: new (require('./helpers/aurorafs').AuroraFS)(connection, { root, cwd: '/' }) }) : reject(new Error('530 Login incorrect'))));
   await server.listen();
 });
 test.after(async () => { await server.close(); });

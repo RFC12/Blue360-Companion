@@ -1,6 +1,6 @@
 {
- "version": 1,
- "updated": "2026-12-13",
+ "version": 2,
+ "updated": "2026-12-14",
  "categories": {
   "skin": "Temas de Aurora",
   "script": "Scripts de Aurora",
@@ -55,7 +55,17 @@
     "url": "https://raw.githubusercontent.com/catppuccin/aurora/main/themes/Catppuccin-{flavor}-{color}.xzp",
     "dest": "{aurora}/Skins"
    },
-   "after": "En Aurora: pulsa B > Skin > Change y elige el tema. Luego Back > Restart."
+   "after": "En Aurora: pulsa B > Skin > Change y elige el tema. Luego Back > Restart.",
+   "imageVariant": {
+    "key": "flavor",
+    "map": {
+     "Latte": "https://raw.githubusercontent.com/catppuccin/aurora/main/assets/latte.webp",
+     "Frappe": "https://raw.githubusercontent.com/catppuccin/aurora/main/assets/frappe.webp",
+     "Macchiato": "https://raw.githubusercontent.com/catppuccin/aurora/main/assets/macchiato.webp",
+     "Mocha": "https://raw.githubusercontent.com/catppuccin/aurora/main/assets/mocha.webp"
+    }
+   },
+   "image": "https://raw.githubusercontent.com/catppuccin/aurora/main/assets/mocha.webp"
   },
   {
    "id": "xboxone-experience",
@@ -87,7 +97,9 @@
     "dir": "UtilityScripts/ConsoleInfo",
     "dest": "{aurora}/User/Scripts/Utility/ConsoleInfo"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/ConsoleInfo/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-temperaturemanager",
@@ -104,7 +116,9 @@
     "dir": "UtilityScripts/TemperatureManager",
     "dest": "{aurora}/User/Scripts/Utility/TemperatureManager"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/TemperatureManager/skin/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-tempviewer",
@@ -121,7 +135,9 @@
     "dir": "UtilityScripts/TempViewer",
     "dest": "{aurora}/User/Scripts/Utility/TempViewer"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/TempViewer/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-skindownloader",
@@ -138,7 +154,9 @@
     "dir": "UtilityScripts/SkinDownloader",
     "dest": "{aurora}/User/Scripts/Utility/SkinDownloader"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/SkinDownloader/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-tudownloader",
@@ -155,7 +173,9 @@
     "dir": "UtilityScripts/TUDownloader",
     "dest": "{aurora}/User/Scripts/Utility/TUDownloader"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/TUDownloader/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-titleupdateenabler",
@@ -172,7 +192,9 @@
     "dir": "UtilityScripts/TitleUpdateEnabler",
     "dest": "{aurora}/User/Scripts/Utility/TitleUpdateEnabler"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/TitleUpdateEnabler/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-tulocationfix",
@@ -189,7 +211,9 @@
     "dir": "UtilityScripts/TuLocationFix",
     "dest": "{aurora}/User/Scripts/Utility/TuLocationFix"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/TuLocationFix/icon/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-homebrewstore",
@@ -206,7 +230,9 @@
     "dir": "UtilityScripts/HomebrewStore",
     "dest": "{aurora}/User/Scripts/Utility/HomebrewStore"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/HomebrewStore/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-discinstaller",
@@ -240,7 +266,9 @@
     "dir": "UtilityScripts/DiscRipper",
     "dest": "{aurora}/User/Scripts/Utility/DiscRipper"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/DiscRipper/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-dvdeject",
@@ -257,7 +285,9 @@
     "dir": "UtilityScripts/DVDEject",
     "dest": "{aurora}/User/Scripts/Utility/DVDEject"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/DVDEject/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-exportgameslist",
@@ -274,7 +304,9 @@
     "dir": "UtilityScripts/ExportGamesList",
     "dest": "{aurora}/User/Scripts/Utility/ExportGamesList"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/ExportGamesList/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-dbcleaner",
@@ -291,7 +323,9 @@
     "dir": "UtilityScripts/DBCleaner",
     "dest": "{aurora}/User/Scripts/Utility/DBCleaner"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/DBCleaner/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-freemydisk",
@@ -308,7 +342,9 @@
     "dir": "UtilityScripts/FreeMyDisk",
     "dest": "{aurora}/User/Scripts/Utility/FreeMyDisk"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/FreeMyDisk/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-networkspeedcheck",
@@ -325,7 +361,9 @@
     "dir": "UtilityScripts/NetworkSpeedCheck",
     "dest": "{aurora}/User/Scripts/Utility/NetworkSpeedCheck"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/NetworkSpeedCheck/icon/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-weather",
@@ -342,7 +380,9 @@
     "dir": "UtilityScripts/Weather",
     "dest": "{aurora}/User/Scripts/Utility/Weather"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/Weather/icon/weather.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-howlongtobeat",
@@ -359,7 +399,9 @@
     "dir": "UtilityScripts/HowLongToBeat",
     "dest": "{aurora}/User/Scripts/Utility/HowLongToBeat"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/HowLongToBeat/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-xefuspoofer",
@@ -376,7 +418,9 @@
     "dir": "UtilityScripts/XefuSpoofer",
     "dest": "{aurora}/User/Scripts/Utility/XefuSpoofer"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/XefuSpoofer/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "aurora-textviewer",
@@ -393,7 +437,9 @@
     "dir": "UtilityScripts/TextViewer",
     "dest": "{aurora}/User/Scripts/Utility/TextViewer"
    },
-   "after": "En Aurora: Back > Scripts > Utility Scripts."
+   "after": "En Aurora: Back > Scripts > Utility Scripts.",
+   "image": "https://raw.githubusercontent.com/XboxUnity/AuroraScripts/master/UtilityScripts/TextViewer/icon/icon.png",
+   "imageFit": "icon"
   },
   {
    "id": "coop-filters",

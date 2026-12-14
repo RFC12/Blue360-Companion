@@ -18,6 +18,9 @@
   $('#xbdmState').addEventListener('click', () => { if (!App.state.xbdm) App.explainXbdm(); });
   $('#dockCancel').addEventListener('click', () => api.transfer.cancel());
   api.transfer.on(App.onTransfer);
+  $('#updateBadge').addEventListener('click', () => App.showUpdate());
+  App.state.autoUpdate = s.autoUpdate !== false;
+  if (App.state.autoUpdate) setTimeout(() => App.checkUpdates({ silent: true }), 2500);
 
   // Atajos: Ctrl+1..7 cambian de pivote, F5 recarga
   addEventListener('keydown', (e) => {

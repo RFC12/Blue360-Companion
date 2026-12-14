@@ -97,6 +97,14 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.waitForSelector('#shell:not([hidden])');
   await sleep(800);
   check(await win.evaluate(() => App.state.xbdm), 'no detecto el xbdm falso');
+  await go('home');
+  await shot('inicio-vacio.png');
+  // Navegar dentro de Hdd1 como lo hace Aurora (LIST ignora la ruta): debe verse el contenido, no la raiz
+  await go('files', { path: '/' });
+  await win.locator('.fm-row', { hasText: 'Hdd1' }).dblclick();
+  await win.waitForFunction(() => [...document.querySelectorAll('.fm-row')].some((r) => r.textContent.includes('launch.ini')), null, { timeout: 8000 });
+  const inHdd = await win.locator('.fm-row').allTextContents();
+  check(!inHdd.some((x) => /^\s*HddX/.test(x)), 'Hdd1 muestra la raiz otra vez: ' + inHdd.join('|'));
 
   // Juegos: escaneo completo
   await go('games', { scan: true });
@@ -115,7 +123,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
 
   // Inicio con el carrusel y los mosaicos
   await go('home');
-  await win.waitForSelector('.verdict', { timeout: 10000 });
+  await win.waitForSelector('.hero', { timeout: 10000 });
+  await sleep(900);
   await shot('inicio.png');
 
   // Archivos: navegar carpetas (el error original) y lanzar un .xex

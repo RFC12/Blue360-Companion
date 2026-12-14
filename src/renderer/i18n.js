@@ -394,3 +394,27 @@ Object.assign(window.I18N.es, { 'connect.scanning': 'Buscando consolas en tu red
 Object.assign(window.I18N.en, { 'connect.scanning': 'Looking for consoles on your network…' });
 Object.assign(window.I18N.es, { 'connect.lede': 'Tus juegos, archivos, temas y Blue360 desde el PC: instala GOD, XEX y Title Updates, navega los discos y lanza juegos sin tocar el mando.' });
 Object.assign(window.I18N.en, { 'connect.lede': 'Your games, files, themes and Blue360 from the PC: install GOD, XEX and Title Updates, browse the drives and start games without picking up the controller.' });
+Object.assign(window.I18N.es, {
+  'upd.badge': 'Nueva versión {v}', 'upd.new': 'Actualización disponible', 'upd.from': 'Tienes la {cur}', 'upd.now': 'Actualizar y reiniciar', 'upd.download': 'Descargar', 'upd.later': 'Más tarde',
+  'upd.downloading': 'Descargando…', 'upd.restarting': 'Instalando; la app se cerrará y volverá a abrirse sola…', 'upd.noNotes': 'Mejoras y correcciones.',
+  'upd.portable': 'Usas la versión portable: descarga la nueva y reemplaza el archivo. La versión instalada (Setup) se actualiza sola.', 'upd.manual': 'Descarga el instalador nuevo para actualizar.',
+  'upd.upToDate': 'Tienes la última versión ({v})', 'upd.checkFail': 'No se pudo buscar actualizaciones: {err}', 'upd.title': 'Actualizaciones', 'upd.sub': 'Versión instalada: {v}. Cuando haya una nueva verás sus novedades y podrás instalarla sin salir de la app.',
+  'upd.check': 'Buscar actualizaciones', 'upd.auto': 'Avisarme al abrir la app',
+  'home2.title': 'Tu Xbox 360, desde el PC', 'home2.sub': 'Escanea la consola para ver tus juegos con portada, o instala algo nuevo arrastrándolo aquí.',
+  'home2.titleGames': '{n} juegos listos', 'home2.subGames': 'Elige uno para ver su ficha o lanzarlo, instala un Title Update o explora los discos.',
+  'home2.ftpOn': 'FTP conectado', 'home2.scan': 'Escanear mi consola', 'home2.myGames': 'Mis juegos', 'home2.install': 'Instalar', 'home2.browse': 'Explorar discos',
+  'home2.sGames': 'juegos', 'home2.sApps': 'homebrew', 'home2.library': 'Tu biblioteca', 'home2.quick': 'Accesos rápidos', 'home2.tB360': 'Plugins, memoria y registros',
+  'home2.b360ok': 'Blue360 activo', 'home2.b360check': 'Blue360: revisar', 'home2.b360none': 'Blue360 sin instalar',
+});
+Object.assign(window.I18N.en, {
+  'upd.badge': 'New version {v}', 'upd.new': 'Update available', 'upd.from': 'You have {cur}', 'upd.now': 'Update and restart', 'upd.download': 'Download', 'upd.later': 'Later',
+  'upd.downloading': 'Downloading…', 'upd.restarting': 'Installing; the app will close and open again by itself…', 'upd.noNotes': 'Improvements and fixes.',
+  'upd.portable': 'You are using the portable version: download the new one and replace the file. The installed (Setup) version updates itself.', 'upd.manual': 'Download the new installer to update.',
+  'upd.upToDate': 'You have the latest version ({v})', 'upd.checkFail': 'Could not check for updates: {err}', 'upd.title': 'Updates', 'upd.sub': 'Installed version: {v}. When a new one is out you will see what changed and can install it without leaving the app.',
+  'upd.check': 'Check for updates', 'upd.auto': 'Tell me when the app opens',
+  'home2.title': 'Your Xbox 360, from the PC', 'home2.sub': 'Scan the console to see your games with covers, or install something new by dragging it here.',
+  'home2.titleGames': '{n} games ready', 'home2.subGames': 'Pick one to see its page or start it, install a Title Update or browse the drives.',
+  'home2.ftpOn': 'FTP connected', 'home2.scan': 'Scan my console', 'home2.myGames': 'My games', 'home2.install': 'Install', 'home2.browse': 'Browse drives',
+  'home2.sGames': 'games', 'home2.sApps': 'homebrew', 'home2.library': 'Your library', 'home2.quick': 'Shortcuts', 'home2.tB360': 'Plugins, memory and logs',
+  'home2.b360ok': 'Blue360 on', 'home2.b360check': 'Blue360: check', 'home2.b360none': 'Blue360 not installed',
+});

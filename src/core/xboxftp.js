@@ -5,6 +5,8 @@
  * - El servidor de la consola solo admite una conexion de datos a la vez: todas las operaciones pasan por una
  *   cola y nunca hay dos transferencias simultaneas.
  * - Los listados usan el lector tolerante de ftplist.js (la consola escribe fechas como 2009-01-01-10:10).
+ * - El FTP de Aurora IGNORA la ruta de "LIST /Hdd1" y siempre devuelve la raiz. Por eso todas las operaciones
+ *   entran primero en la carpeta (CWD) y luego usan nombres relativos: LIST sin argumentos, RETR nombre, STOR nombre.
  * - Se manda "LIST" a secas: "LIST -a" lo interpretan algunos servidores como una carpeta llamada "-a".
  * - Las transferencias van en streaming desde y hacia el disco del PC: un juego GOD ocupa varios GB.
  * - Se guarda un registro del protocolo (la contrasena aparece como ###) para diagnosticar problemas.
@@ -73,6 +75,23 @@ class XboxFtp {
     client.availableListCommands = ['LIST']; // access() lo reescribe tras FEAT
     client.trackProgress((info) => { if (this.onProgress) this.onProgress(info); });
     this.client = client;
+    this._cwd = null;
+  }
+
+  /** Entra en dir. Primero con la ruta completa; si la consola no queda alli, carpeta a carpeta desde la raiz. */
+  async _cd(c, dir) {
+    const target = (posix.normalize(dir || '/').replace(/\/+$/, '') || '/');
+    if (this._cwd === target) return;
+    this._cwd = null;
+    const here = async () => { try { return (await c.pwd()).replace(/\/+$/, '') || '/'; } catch (_) { return null; } };
+    let ok = false;
+    try { await c.cd(target); const p = await here(); ok = p === null || p.toLowerCase() === target.toLowerCase(); } catch (_) { ok = false; }
+    if (!ok) {
+      this.log(`... CWD ${target} no funciono directo; entrando carpeta a carpeta`);
+      await c.cd('/');
+      for (const part of target.split('/').filter(Boolean)) await c.cd(part);
+    }
+    this._cwd = target;
   }
 
   async connect({ host, port = 21, user, password, timeout = 10000 }) {
@@ -93,6 +112,8 @@ class XboxFtp {
     client.availableListCommands = ['LIST'];
     client.trackProgress((info) => { if (this.onProgress) this.onProgress(info); });
     this.client = client;
+    this._cwd = null;
+    this._rootNames = null;
     this.target = { host, port, user };
     this._password = password; // solo en memoria, para reconectar
     this.queue = Promise.resolve();
@@ -109,21 +130,28 @@ class XboxFtp {
   /** Corta la transferencia en curso. La siguiente operacion reconecta sola. */
   cancel() {
     this._cancel = true;
+    this._cwd = null;
     if (this.client) { try { this.client.close(); } catch (_) { /* nada */ } }
   }
 
   async _list(c, dir) {
-    try {
-      return await c.list(dir);
-    } catch (err) {
-      // Algunos servidores solo listan la carpeta actual: CWD y luego LIST sin argumentos
-      if (err.rawListing) throw err;
-      this.log(`... LIST ${dir} fallo (${err.message}); probando CWD + LIST`);
-      await c.cd(dir);
-      const r = await c.list();
-      await c.cd('/').catch(() => {});
-      return r;
+    const key = (items) => items.map((i) => i.name).filter((n) => n !== '.' && n !== '..').sort().join('|');
+    await this._cd(c, dir);
+    let items = await c.list();
+    if (this._cwd === '/') { this._rootNames = key(items); return items; }
+    if (this._rootNames && key(items) && key(items) === this._rootNames) {
+      // La consola devolvio la raiz otra vez: se vuelve a entrar carpeta a carpeta y se repite
+      this.log(`... ${dir} devolvio la raiz; reintentando carpeta a carpeta`);
+      await c.cd('/');
+      for (const part of dir.split('/').filter(Boolean)) await c.cd(part);
+      this._cwd = posix.normalize(dir);
+      items = await c.list();
+      if (key(items) === this._rootNames) {
+        this._cwd = null;
+        throw new Error(`La consola no deja entrar en ${dir} (responde con la raiz). Revisa el registro en Ajustes > Diagnostico.`);
+      }
     }
+    return items;
   }
 
   list(dir) {
@@ -166,7 +194,8 @@ class XboxFtp {
         },
       });
       try {
-        await c.downloadTo(sink, file);
+        await this._cd(c, posix.dirname(file));
+        await c.downloadTo(sink, posix.basename(file));
       } catch (err) {
         if (!aborted) throw err;
         await this._reopen(); // se corto a proposito: se reconecta para seguir con un canal limpio
@@ -187,18 +216,38 @@ class XboxFtp {
 
   upload(file, data) {
     return this.run(async (c) => {
-      await c.uploadFrom(Readable.from([Buffer.isBuffer(data) ? data : Buffer.from(data, 'latin1')]), file);
+      await this._cd(c, posix.dirname(file));
+      await c.uploadFrom(Readable.from([Buffer.isBuffer(data) ? data : Buffer.from(data, 'latin1')]), posix.basename(file));
     });
   }
 
-  rename(from, to) { return this.run((c) => c.rename(from, to)); }
-  remove(file) { return this.run((c) => c.remove(file)); }
-  removeDir(dir) { return this.run((c) => c.removeDir(dir)); }
+  rename(from, to) {
+    return this.run(async (c) => {
+      await this._cd(c, posix.dirname(from));
+      const sameDir = posix.dirname(from) === posix.dirname(to);
+      await c.rename(posix.basename(from), sameDir ? posix.basename(to) : to);
+    });
+  }
+
+  remove(file) {
+    return this.run(async (c) => { await this._cd(c, posix.dirname(file)); await c.remove(posix.basename(file)); });
+  }
+
+  removeDir(dir) {
+    return this.run(async (c) => {
+      this._cwd = null;
+      try { await c.removeDir(dir); } finally { this._cwd = null; }
+    });
+  }
 
   mkdir(dir) {
     return this.run(async (c) => {
-      await c.ensureDir(dir);
+      this._cwd = null;
       await c.cd('/');
+      for (const part of dir.split('/').filter(Boolean)) {
+        try { await c.cd(part); } catch (_) { await c.send(`MKD ${part}`); await c.cd(part); }
+      }
+      this._cwd = posix.normalize(dir).replace(/\/+$/, '') || '/';
     });
   }
 
@@ -236,18 +285,19 @@ class XboxFtp {
     for (let i = 0; i < plan.files.length; i++) {
       if (this._cancel) throw new Cancelled();
       const f = plan.files[i];
-      const tmp = `${f.remote}.part`;
       await this.run(async (c) => {
         c.trackProgress((info) => {
           if (onProgress) onProgress({ done: doneBefore + info.bytes, total: plan.total, file: f.remote, index: i + 1, count: plan.files.length });
         });
+        const name = posix.basename(f.remote);
         try {
-          await c.uploadFrom(fs.createReadStream(f.local), tmp);
+          await this._cd(c, posix.dirname(f.remote));
+          await c.uploadFrom(fs.createReadStream(f.local), `${name}.part`);
         } finally {
           c.trackProgress((info) => { if (this.onProgress) this.onProgress(info); });
         }
-        try { await c.remove(f.remote); } catch (_) { /* no existia */ }
-        await c.rename(tmp, f.remote);
+        try { await c.remove(name); } catch (_) { /* no existia */ }
+        await c.rename(`${name}.part`, name);
       }).catch((err) => { throw this._cancel ? new Cancelled() : err; });
       doneBefore += f.size;
       if (onProgress) onProgress({ done: doneBefore, total: plan.total, file: f.remote, index: i + 1, count: plan.files.length });
@@ -280,7 +330,7 @@ class XboxFtp {
         c.trackProgress((info) => {
           if (onProgress) onProgress({ done: doneBefore + info.bytes, total: plan.total, file: f.remote, index: i + 1, count: plan.files.length });
         });
-        try { await c.downloadTo(f.local + '.part', f.remote); } finally {
+        try { await this._cd(c, posix.dirname(f.remote)); await c.downloadTo(f.local + '.part', posix.basename(f.remote)); } finally {
           c.trackProgress((info) => { if (this.onProgress) this.onProgress(info); });
         }
       }).catch((err) => { throw this._cancel ? new Cancelled() : err; });

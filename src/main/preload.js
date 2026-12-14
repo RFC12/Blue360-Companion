@@ -48,6 +48,10 @@ contextBridge.exposeInMainWorld('companion', {
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },
   backups: { list: () => call('backups:list'), open: (d) => call('backups:open', d), restore: (o) => call('backups:restore', o) },
   app: { open: (u) => call('app:open', u), info: () => call('app:info') },
+  update: {
+    check: () => call('update:check'), download: () => call('update:download'), install: () => call('update:install'),
+    setAuto: (v) => call('settings:autoUpdate', v), on: (f) => on('update', f),
+  },
   /** Ruta en el PC de un archivo arrastrado a la ventana. */
   pathFor: (file) => { try { return webUtils.getPathForFile(file); } catch (_) { return null; } },
   onProgress: (f) => on('progress', f),

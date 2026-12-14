@@ -1,20 +1,17 @@
-**Blue360 Companion 1.1**: la app pasa de gestionar Blue360 a gestionar toda tu Xbox 360 desde el PC.
+**Blue360 Companion 1.2**: ya puedes explorar tu consola por dentro.
 
 **Arreglado**
-- **Ya se puede navegar por la consola.** El servidor FTP de la Xbox 360 fecha sus listados así: `2009-01-01-10:10`. La versión anterior no los entendía y no podía entrar en las carpetas. Ahora un lector propio acepta ese formato, el Unix y el de MS-DOS, y las pruebas usan un servidor que responde exactamente como la consola.
+- **Las carpetas no se abrían: siempre aparecía la raíz** (Game, Hdd1, HddX…). El FTP de Aurora ignora la ruta de `LIST /Hdd1` y devuelve siempre la raíz. Ahora la app entra en cada carpeta (`CWD`) antes de listar, descargar, subir, renombrar o borrar. Si la consola vuelve a responder con la raíz, la app reintenta entrando carpeta a carpeta.
+- Por el mismo motivo, el escaneo de juegos y el estado de Blue360 no encontraban nada. Las dos cosas quedan arregladas.
 
 **Nuevo**
-- **Juegos:** biblioteca con portadas y nombres oficiales (XboxUnity), rejilla con inclinación 3D, carrusel 3D, búsqueda, filtros y rutas de búsqueda propias.
-- **Ejecutar en la consola** cualquier `.xex` desde la biblioteca o el explorador, si la consola carga `xbdm.xex`.
-- **Instalar** GOD, Arcade, Title Updates, DLC y juegos XEX arrastrándolos. Cada paquete va a `Content\0000000000000000\<TitleID>\<tipo>`.
-- **Archivos:** explorador completo con unidades, historial, ruta escribible, selección múltiple, arrastrar y soltar, carpetas enteras, editor de texto y cancelación de transferencias.
-- **Tienda:** temas de Aurora, scripts, filtros y homebrew desde sus repositorios oficiales.
-- **Diseño nuevo:** pivotes al estilo del panel de la Xbox 360, 5 temas (Xbox 360 verde por defecto) y animaciones que se pueden apagar.
-- **Diagnóstico** del FTP en Ajustes; la contraseña nunca aparece.
+- **Actualizaciones dentro de la app:** al abrir te avisa de la versión nueva con sus novedades. Con un clic se descarga, se instala y la app se reinicia sola (versión instalada). La portable avisa y abre la descarga.
+- **Inicio rediseñado:** portada con tus juegos de fondo, logo animado, estado de la consola, cifras de tu biblioteca, carrusel 3D y accesos de colores. También puedes arrastrar juegos directamente al Inicio para instalarlos.
+- **Tienda con imágenes:** vista previa de cada tema (Catppuccin cambia según el estilo que elijas), icono de cada script de Aurora y arte para el resto.
+
+**Importante:** si tienes la 1.1.0, instala esta versión a mano una sola vez. Las siguientes se instalarán solas desde la app.
 
 **Descargas**
-- `Blue360-Companion-Setup-*.exe`: instalador para Windows 10/11.
+- `Blue360-Companion-Setup-*.exe`: instalador para Windows 10/11, que se actualiza solo.
 - `Blue360-Companion-Portable-*.exe`: versión portable.
 - `SHA256SUMS.txt`: huellas de las descargas.
-
-Windows puede mostrar SmartScreen porque el instalador no lleva firma de código: pulsa "Más información" y luego "Ejecutar de todas formas".

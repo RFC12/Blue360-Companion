@@ -94,6 +94,7 @@
         goBtn));
     }
     paint();
+    if (arg && arg.paths) setTimeout(() => add(arg.paths), 30);
 
     return h('div', {},
       App.pageHead(t('installer.title'), t('installer.sub')),

@@ -41,12 +41,14 @@ Cada archivo se sube como `.part` y se renombra al terminar, así una copia cort
 
 **Blue360.** Mapa de memoria de los plugins de `launch.ini` (qué plugins chocan y cuál no arrancará), instalación del plugin con respaldo previo, registros con búsqueda y respaldos con restauración exacta.
 
+**Actualizaciones.** Al abrir, la app avisa si hay una versión nueva y muestra sus novedades. La versión instalada se descarga, se instala y se vuelve a abrir sola. La portable avisa y abre la descarga.
+
 **Temas.** Xbox 360 (verde), NXE (claro), Medianoche, Blue360 y Alto contraste. Las animaciones y los efectos 3D se pueden apagar, y la app respeta el modo de movimiento reducido de Windows.
 
 | | |
 |---|---|
 | <img src="docs/img/juegos.png" alt="Biblioteca de juegos"> | <img src="docs/img/archivos.png" alt="Explorador de archivos"> |
-| <img src="docs/img/instalar.png" alt="Instalador"> | <img src="docs/img/tienda.png" alt="Tienda"> |
+| <img src="docs/img/instalar.png" alt="Instalador"> | <img src="docs/img/inicio-vacio.png" alt="Inicio sin biblioteca"> |
 | <img src="docs/img/blue360.png" alt="Plugins y mapa de memoria"> | <img src="docs/img/tema-nxe.png" alt="Tema NXE"> |
 
 <sub>Capturas de la app real contra una consola simulada, con juegos y portadas inventados (<code>tools/make_demo_art.py</code>).</sub>
