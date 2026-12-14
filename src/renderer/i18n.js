@@ -542,3 +542,19 @@ Object.assign(window.I18N.en, {
   'jrpc.on': 'on', 'jrpc.board': 'Board',
   'games.pkgTitle': '{name} is a GOD or Arcade package', 'games.pkgBody': 'xbdm only starts .xex files: for GOD and Arcade packages it answers OK but the console does not open them. Open it from Aurora. Go back to Aurora now?',
 });
+Object.assign(window.I18N.es, {
+  'play.now': 'Jugando ahora', 'play.switchBtn': 'Cambiar de juego', 'play.exit': 'Salir a Aurora',
+  'play.switchQ': '¿Cambiar a {name}?', 'play.switchBody': 'Se cerrará {cur} sin guardar y la consola abrirá {name}. Guarda tu partida antes si la necesitas.',
+  'play.switch': 'Cambiar', 'play.switched': 'Cambiando a {name}…', 'play.already': '{name} ya se está ejecutando',
+  'play.pkgFromGame': 'Ahora mismo estás en {cur}: "Volver a Aurora" lo cierra para que elijas este juego allí.',
+  'play.pickTitle': 'Cambiar de juego', 'play.pickSub': 'Estás en {cur}. Elige otro: se cerrará el actual.', 'play.pickSubIdle': 'Elige un juego para abrirlo en la consola.',
+  'play.viaAurora': 'se abre desde Aurora',
+});
+Object.assign(window.I18N.en, {
+  'play.now': 'Playing now', 'play.switchBtn': 'Switch game', 'play.exit': 'Exit to Aurora',
+  'play.switchQ': 'Switch to {name}?', 'play.switchBody': '{cur} will close without saving and the console will open {name}. Save your progress first if you need it.',
+  'play.switch': 'Switch', 'play.switched': 'Switching to {name}…', 'play.already': '{name} is already running',
+  'play.pkgFromGame': 'You are in {cur} right now: "Back to Aurora" closes it so you can pick this game there.',
+  'play.pickTitle': 'Switch game', 'play.pickSub': 'You are in {cur}. Pick another one: the current game will close.', 'play.pickSubIdle': 'Pick a game to open it on the console.',
+  'play.viaAurora': 'opens from Aurora',
+});

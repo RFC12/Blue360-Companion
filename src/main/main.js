@@ -523,6 +523,7 @@ handle('aurora:applySkin', async (skinFile) => {
 /** Estado del asistente de xbdm. */
 handle('xbdm:setName', (name) => xbdm.setName(ftp.target.host, name));
 handle('console:jrpc', () => xbdm.jrpc(ftp.target.host));
+handle('console:running', () => xbdm.running(ftp.target.host));
 handle('console:shutdown', async () => { const host = ftp.target.host; await ftp.disconnect(); return xbdm.shutdown(host); });
 handle('console:notify', (msg) => xbdm.notify(ftp.target.host, msg));
 handle('console:officialDash', () => xbdm.officialDash(ftp.target.host));

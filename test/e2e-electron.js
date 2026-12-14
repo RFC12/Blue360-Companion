@@ -62,7 +62,14 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
 
   /* ---------- xbdm falso ---------- */
   const xbdmCmds = [];
-  const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => { xbdmCmds.push(d.toString()); s.write('200- OK\r\n'); }); });
+  const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => {
+    const c = d.toString(); xbdmCmds.push(c);
+    const m = c.match(/magicboot title="([^"]+)"/);
+    if (m) running = m[1];
+    if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\ntimestamp=0x00000000 checksum=0x00000000\r\nname="${running}"\r\n.\r\n`);
+    else s.write('200- OK\r\n');
+  }); });
+  let running = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex';
   await new Promise((r) => xbdm.listen(0, '127.0.0.1', r));
 
   /* ---------- archivos "del PC" para instalar ---------- */
@@ -237,6 +244,21 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.locator('.theme-card', { hasText: 'NXE' }).click();
   await go('games');
   await shot('tema-nxe.png');
+
+  // Juego en curso (Nebula Drift, lanzado antes) y cambio rapido a otro .xex
+  await win.waitForSelector('.now-playing:not([hidden])', { timeout: 8000 });
+  check(/Nebula Drift/.test(await win.locator('.now-playing').textContent()), 'no muestra el juego en curso');
+  await shot('jugando.png');
+  await win.locator('.now-playing .btn.primary').click();
+  await win.waitForSelector('#sheet[open] .qs-item');
+  check(!(await win.locator('.qs-item', { hasText: 'Nebula Drift' }).count()), 'el selector no debe ofrecer el juego en curso');
+  await shot('cambiar-juego.png');
+  await win.locator('.qs-item', { hasText: 'Kite Kingdom' }).click();
+  await win.waitForSelector('#confirm[open]');
+  check(/Nebula Drift/.test(await win.locator('#confirmBody').textContent()), 'la confirmacion debe nombrar el juego que se cierra');
+  await win.click('#confirmYes');
+  await win.waitForFunction(() => /Cambiando/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
+  check(/Kite Kingdom/.test(running), 'xbdm no recibio el cambio: ' + running);
   await win.locator('.game').first().click();
   await win.waitForSelector('#sheet[open] .detail');
   await shot('ficha.png');

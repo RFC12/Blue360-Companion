@@ -712,3 +712,26 @@ html.superwide .cons-opts { grid-template-columns: repeat(4, 1fr); }
 .temp.warm b { color: var(--warn); }
 .temp.hot b { color: var(--danger); }
 .temp span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+.now-playing { display: flex; align-items: center; gap: 16px; padding: 12px 16px; margin: 0 0 14px; border-radius: var(--r-md, 12px);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 22%, var(--bg-2)), var(--bg-2) 70%); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.now-playing[hidden] { display: none; }
+.np-cover { width: 54px; flex: none; }
+.np-cover .cover, .np-cover > * { width: 54px !important; }
+.np-blank { width: 54px; height: 74px; display: grid; place-items: center; border-radius: 6px; background: var(--bg-1, #000); color: var(--muted); }
+.np-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.np-text strong { font-size: 18px; font-weight: 600; }
+.np-text .mono { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+.np-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: npPulse 1.6s ease-in-out infinite; }
+@keyframes npPulse { 50% { opacity: .35; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .np-live i { animation: none; } }
+.np-actions { display: flex; gap: 8px; flex: none; }
+.qs-list { display: flex; flex-direction: column; gap: 4px; max-height: 56vh; overflow: auto; }
+.qs-item { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: var(--r-sm); background: transparent; border: 1px solid transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.qs-item:hover, .qs-item:focus-visible { background: var(--bg-2); border-color: var(--line); }
+.qs-item.pkg { opacity: .78; }
+.qs-cover { width: 34px; flex: none; }
+.qs-cover > * { width: 34px !important; }
+.qs-name { flex: 1; font-weight: 500; }
+.modal #confirmBody { white-space: pre-line; }

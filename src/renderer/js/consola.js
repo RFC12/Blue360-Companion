@@ -64,6 +64,7 @@
     const b = (ic, label, fn, cls = 'btn ghost') => h('button', { class: cls, onclick: fn, title: label }, icon(ic), label);
     return h('div', { class: 'power-bar' },
       b('home', t('power.aurora'), () => rebootFlow(false)),
+      App.quickSwitch ? b('flow', t('play.switchBtn'), () => { if (App.state.current !== 'games') App.go('games'); setTimeout(() => App.quickSwitch(), App.state.current === 'games' ? 0 : 400); }) : null,
       b('pad', t('power.dash'), officialDash),
       b('gear', t('power.settings'), () => App.go('consola', 'info')),
       b('refresh', t('cons.reboot'), () => rebootFlow(true)),

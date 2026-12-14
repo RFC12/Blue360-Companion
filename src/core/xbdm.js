@@ -242,4 +242,40 @@ function officialDash(host) {
     .catch((e) => { if (e.code === 'NO_XBDM') throw e; return { code: 200, text: 'reiniciando' }; });
 }
 
-module.exports = { jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/** Ruta de la consola (Hdd1:\..., \Device\Harddisk0\Partition1\...) -> ruta FTP (/Hdd1/...). */
+function fromConsolePath(p) {
+  if (!p) return null;
+  let s = String(p).replace(/\//g, '\\');
+  const dev = [[/^\\Device\\Harddisk0\\Partition1\\?/i, 'Hdd1'], [/^\\Device\\Mass(\d)(?:\\[^\\]*Partition\d)?\\?/i, null], [/^\\Device\\Flash\\?/i, 'Flash'], [/^\\Device\\Cdrom0\\?/i, 'Dvd']];
+  for (const [re, name] of dev) {
+    const m = s.match(re);
+    if (m) return `/${name || `Usb${m[1]}`}/${s.slice(m[0].length).split('\\').filter(Boolean).join('/')}`;
+  }
+  const m = s.match(/^([A-Za-z0-9]+):\\?(.*)$/);
+  if (m) {
+    const d = { hdd: 'Hdd1', usb: 'Usb0', game: 'Game' }[m[1].toLowerCase()] || m[1];
+    return `/${d}/${m[2].split('\\').filter(Boolean).join('/')}`;
+  }
+  return null;
+}
+
+/**
+ * Lo que se esta ejecutando ahora: "xbeinfo running" (ruta del .xex) y, si JRPC2 esta cargado, el TitleID.
+ * Si es un juego GOD/Arcade, la ruta es la del paquete. Devuelve null si no hay xbdm.
+ */
+async function running(host) {
+  let r;
+  try { r = await command(host, 'xbeinfo running', { timeout: 4000 }); } catch (e) { if (e.code === 'NO_XBDM') return null; throw e; }
+  let name = null;
+  for (const l of [r.text, ...(r.lines || [])]) { const kv = parseKv(l || ''); if (kv.name) { name = kv.name; break; } }
+  const out = { consolePath: name, path: fromConsolePath(name), titleId: null };
+  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000 }).catch(() => null);
+  const v = j && j.code === 200 ? (j.text || '').trim().split(/\s+/).pop() : '';
+  if (/^(0x)?[0-9a-f]{1,8}$/i.test(v) && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
+  const file = (out.path || '').split('/').pop().toLowerCase();
+  // Paneles conocidos: Aurora/FSD/el panel oficial no son "un juego en curso"
+  out.isDash = /^(aurora|fsd|freestyle|dash|xshell)\.xex$/i.test(file) || out.titleId === 'FFFE07D1' || /\/aurora[^/]*\//i.test(out.path || '');
+  return out;
+}
+
+module.exports = { running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

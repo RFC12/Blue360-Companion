@@ -35,18 +35,100 @@
 
   async function launch(g) {
     if (!App.state.xbdm) { await App.checkXbdm(); if (!App.state.xbdm) { App.xbdmWizard(); return; } }
+    const cur = playing && !playing.isDash ? playing : null;
+    const curName = cur ? nameOf(cur) : '';
     if (g.kind !== 'xex') {
       // Paquete GOD/Arcade: xbdm no puede abrirlo. Se explica y se ofrece volver a Aurora para iniciarlo alli.
-      if (await App.confirm(t('games.pkgTitle', { name: title(g) }), t('games.pkgBody'), t('power.aurora'))) App.rebootFlow(false);
+      const body = t('games.pkgBody') + (cur ? `\n\n${t('play.pkgFromGame', { cur: curName })}` : '');
+      if (await App.confirm(t('games.pkgTitle', { name: title(g) }), body, t('power.aurora'))) App.rebootFlow(false);
       return;
     }
-    if (!(await App.confirm(t('games.launchQ', { name: title(g) }), t('games.launchBody'), t('games.launch')))) return;
+    if (cur && sameGame(cur, g)) { App.toast(t('play.already', { name: title(g) })); return; }
+    const ok = cur
+      ? await App.confirm(t('play.switchQ', { name: title(g) }), t('play.switchBody', { cur: curName, name: title(g) }), t('play.switch'))
+      : await App.confirm(t('games.launchQ', { name: title(g) }), t('games.launchBody'), t('games.launch'));
+    if (!ok) return;
     try {
       call(api.consola.notify(`Blue360 Companion: ${title(g)}`)).catch(() => {});
       await call(api.xbdm.launch(g.path));
-      App.toast(t('games.launched', { name: title(g) }));
+      App.toast(t(cur ? 'play.switched' : 'games.launched', { name: title(g) }));
+      setTimeout(refreshPlaying, 6000);
     } catch (err) { App.toast(err.message, true); }
   }
+  /* ---------- Juego en curso y cambio rapido ---------- */
+  let playing = null;
+  let playBox = null;
+  let pollTimer = null;
+  const norm = (p) => (p || '').toLowerCase().replace(/\/+$/, '');
+  function findGame(cur) {
+    if (!cur) return null;
+    const p = norm(cur.path);
+    const dir = p.replace(/\/[^/]*$/, '');
+    return items.find((g) => norm(g.path) === p)
+      || items.find((g) => g.kind === 'xex' && norm(g.dir || g.path.replace(/\/[^/]*$/, '')) === dir)
+      || (cur.titleId && items.find((g) => (g.titleId || '').toUpperCase() === cur.titleId))
+      || null;
+  }
+  const sameGame = (cur, g) => { const f = findGame(cur); return f ? f === g : norm(cur.path) === norm(g.path); };
+  const nameOf = (cur) => { const f = findGame(cur); if (f) return title(f); const parts = (cur.path || cur.consolePath || '').split(/[\\/]/).filter(Boolean); return parts.length > 1 ? parts[parts.length - 2] : (cur.titleId || '?'); };
+
+  async function refreshPlaying() {
+    if (!App.state.xbdm) { playing = null; paintPlaying(); return; }
+    try { playing = await call(api.consola.running()); } catch (_) { playing = null; }
+    paintPlaying();
+  }
+
+  function paintPlaying() {
+    if (!playBox || !playBox.isConnected) return;
+    playBox.textContent = '';
+    if (!playing || playing.isDash || !playing.path) { playBox.hidden = true; return; }
+    playBox.hidden = false;
+    const g = findGame(playing);
+    const cover = g ? App.coverEl(g) : h('div', { class: 'np-blank' }, icon('pad'));
+    playBox.append(
+      h('div', { class: 'np-cover' }, cover),
+      h('div', { class: 'np-text' },
+        h('span', { class: 'np-live' }, h('i'), t('play.now')),
+        h('strong', {}, nameOf(playing)),
+        h('span', { class: 'muted mono' }, playing.titleId ? `${playing.titleId} · ${playing.path}` : playing.path)),
+      h('div', { class: 'np-actions' },
+        h('button', { class: 'btn primary', onclick: quickSwitch }, icon('flow'), t('play.switchBtn')),
+        h('button', { class: 'btn ghost', onclick: () => App.rebootFlow(false) }, icon('home'), t('play.exit'))));
+  }
+
+  /** Selector rapido: busca otro juego y lo abre cerrando el actual. */
+  function quickSwitch() {
+    App.sheet((close) => {
+      let q = '';
+      const list = h('div', { class: 'qs-list' });
+      const input = h('input', { type: 'search', placeholder: t('games.search'), autofocus: true });
+      function paint() {
+        const ql = q.toLowerCase();
+        const pool = items
+          .filter((g) => !playing || !sameGame(playing, g))
+          .filter((g) => !/\/(aurora|fsd|freestyle)[^/]*\//i.test(g.path)) // Aurora tiene su propio boton
+          .filter((g) => !ql || `${title(g)} ${g.titleId || ''}`.toLowerCase().includes(ql))
+          .sort((a, b) => (a.kind === 'xex' ? 0 : 1) - (b.kind === 'xex' ? 0 : 1) || title(a).localeCompare(title(b), undefined, { numeric: true }))
+          .slice(0, 60);
+        list.replaceChildren(...pool.map((g) => h('button', { class: 'qs-item' + (g.kind === 'xex' ? '' : ' pkg'), onclick: () => { close(); launch(g); } },
+          h('div', { class: 'qs-cover' }, App.coverEl(g)),
+          h('span', { class: 'qs-name' }, title(g)),
+          h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)),
+          g.kind === 'xex' ? null : h('span', { class: 'muted', style: 'font-size:12px' }, t('play.viaAurora')))));
+        if (!pool.length) list.append(h('p', { class: 'muted' }, t('games.noMatch')));
+      }
+      input.addEventListener('input', () => { q = input.value; paint(); });
+      paint();
+      setTimeout(() => input.focus(), 50);
+      return h('div', {},
+        h('h3', {}, t('play.pickTitle')),
+        h('p', { class: 'muted' }, playing && !playing.isDash ? t('play.pickSub', { cur: nameOf(playing) }) : t('play.pickSubIdle')),
+        h('div', { class: 'search', style: 'margin:10px 0' }, icon('search'), input),
+        list);
+    });
+  }
+  App.quickSwitch = quickSwitch;
+
   App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
 
   App.explainXbdm = () => App.xbdmWizard();
@@ -138,7 +220,11 @@
     const head = App.pageHead(t('games.title'), items.length ? t('games.count', { n: items.length }) : t('games.sub'),
         h('div', { class: 'search' }, icon('search'), search), seg,
         h('button', { class: 'btn ghost', onclick: rootsSheet }, icon('folder'), t('games.roots')), scanBtn);
-    root.append(head,
+    playBox = h('div', { class: 'now-playing', hidden: true });
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => { if (!playBox.isConnected) { clearInterval(pollTimer); return; } if (!document.hidden) refreshPlaying(); }, 10000);
+    refreshPlaying();
+    root.append(head, playBox,
       h('div', { class: 'toolbar', style: 'margin-bottom:14px' }, chips, h('span', { class: 'grow' }), App.powerBar()),
       scanbar, body);
 
