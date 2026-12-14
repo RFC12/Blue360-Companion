@@ -10,10 +10,11 @@ function xboxFormat(st) {
   return `${st.isDirectory() ? 'drwxrwxrwx' : '-rw-rw-rw-'}   1 root  root  ${String(st.isDirectory() ? 0 : st.size).padStart(10)} ${date} ${st.name}`;
 }
 
-async function start(root, { port, user = 'xboxftp', password = 'secreto' } = {}) {
+async function start(root, { port, user = 'xboxftp', password = 'secreto', host = '127.0.0.1', pasvUrl = '127.0.0.1', pasvMin } = {}) {
   port = port || 20000 + Math.floor(Math.random() * 20000);
+  const pmin = pasvMin || port + 1;
   const server = new FtpSrv({
-    url: `ftp://127.0.0.1:${port}`, pasv_url: '127.0.0.1', pasv_min: port + 1, pasv_max: port + 60,
+    url: `ftp://${host}:${port}`, pasv_url: pasvUrl, pasv_min: pmin, pasv_max: pmin + 59,
     greeting: 'FtpDll Ready', anonymous: false, file_format: xboxFormat,
     log: require('bunyan').createLogger({ name: 'xbox-ftp', level: 'fatal' }),
   });

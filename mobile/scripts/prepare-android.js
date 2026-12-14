@@ -17,7 +17,9 @@ const gradlePath = path.join(APP, 'build.gradle');
 let g = fs.readFileSync(gradlePath, 'utf8');
 g = g.replace(/versionCode \d+/, `versionCode ${versionCode}`).replace(/versionName "[^"]*"/, `versionName "${ROOT_PKG.version}"`);
 // nodejs-mobile pesa ~60 MB por arquitectura: solo arm64 (casi todos los moviles desde 2017)
-if (!g.includes("abiFilters 'arm64-v8a'")) g = g.replace(/defaultConfig \{/, "defaultConfig {\n        ndk { abiFilters 'arm64-v8a' }");
+// (ANDROID_ABIS permite anadir x86_64 para probar en el emulador de GitHub Actions)
+const abis = (process.env.ANDROID_ABIS || 'arm64-v8a').split(',').map((x) => `'${x.trim()}'`).join(', ');
+if (!g.includes('abiFilters')) g = g.replace(/defaultConfig \{/, `defaultConfig {\n        ndk { abiFilters ${abis} }`);
 if (process.env.ANDROID_KEYSTORE) {
   const ks = path.resolve(process.env.ANDROID_KEYSTORE).replace(/\\/g, '/');
   if (!g.includes('signingConfigs')) {

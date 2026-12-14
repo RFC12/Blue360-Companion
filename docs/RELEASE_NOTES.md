@@ -1,12 +1,32 @@
-## Blue360 Companion 1.8.0
+## 360 Companion 2.0.0
 
-### Ahora funciona estando dentro de un juego
-- **Cambiar de juego desde un juego.** Dentro de un juego, la consola ignora la orden `magicboot`: contestaba "OK" pero no cambiaba. Ahora la app usa JRPC2, el mismo método que los lanzadores caseros, y comprueba que el juego cambió de verdad. Si no cambia, lo dice en lugar de fingir.
-- **Volver a Aurora, reiniciar y apagar** funcionan dentro de los juegos. Estas órdenes van directo por xbdm, sin esperar al FTP.
-- **Sin cuelgues cuando el FTP se cierra.** Aurora cierra su FTP mientras juegas. Antes la app se quedaba esperándolo y se perdía la información de la consola. Ahora lo detecta en un segundo:
-  - La cabecera muestra "En juego: nombre · FTP en pausa".
-  - Consola › Información enseña los últimos datos leídos.
-  - Las funciones que no necesitan FTP siguen disponibles.
-- La tarjeta **Jugando ahora** se actualiza sola al cambiar de juego.
+Blue360 Companion ahora se llama **360 Companion**, con un logo 360 nuevo. Tus consolas guardadas, la biblioteca, las carátulas y los respaldos se mantienen.
 
-Para cambiar de juego desde dentro de otro hace falta JRPC2 cargado en DashLaunch.
+### Ahora también en Android
+- APK para Android (teléfonos arm64) con la misma app que en Windows:
+  - juegos y cambio de juego;
+  - logros en tiempo real;
+  - archivos de la consola;
+  - Consola, DashLaunch y skins de Aurora;
+  - tienda y apagado o reinicio.
+- Vista móvil pensada para el pulgar: pestañas abajo, una columna y diálogos que suben desde abajo.
+- La contraseña del FTP se cifra con una clave guardada en el Android Keystore.
+- Las descargas de Internet (carátulas, tienda, actualizaciones) las hace Android.
+- Lo que necesita archivos del PC (Instalar desde el PC, subir o descargar al PC, audio por capturadora) sigue siendo solo de Windows.
+
+### Cambio de juego más rápido, también GOD y Arcade
+- Un toque: si no hay un juego abierto, se abre sin preguntar.
+- Con un juego abierto, la pregunta tiene la casilla **No volver a preguntar**. También se puede quitar en Ajustes › Consola y juegos.
+- El cambio se detecta en menos de medio segundo con JRPC2, en lugar de esperar varios segundos.
+- Los juegos **GOD y Arcade** se abren desde la app, desde Aurora o desde otro juego. Usan la función del sistema para contenido empaquetado (XamContentLaunchImageFromFileInternal) y hace falta JRPC2.
+
+### Logros en tiempo real
+- Cuando consigues un logro, aparece un aviso al momento con su icono, los puntos y tu progreso.
+- La tarjeta **Jugando ahora** muestra tus logros del juego (por ejemplo 12/50 · 230/1000 G). Al tocarla se ve la lista: conseguidos con su fecha y pendientes.
+- Solo lectura: la app lee tu perfil de la consola por xbdm y nunca lo modifica. Se puede desactivar en Ajustes.
+
+### Conexión automática
+- Al abrir la app se conecta sola a la última consola guardada, sin pulsar Conectar.
+- Si la consola está apagada, lo reintenta cada 5 segundos.
+- Si estás jugando, entra igual: el FTP vuelve solo al regresar a Aurora.
+- Casilla en la pantalla de conexión y en Ajustes para desactivarla.
