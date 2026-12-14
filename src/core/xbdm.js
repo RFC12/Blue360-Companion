@@ -299,6 +299,23 @@ async function xamLaunch(host, ftpPath) {
   return true;
 }
 
+/**
+ * XamLoaderLaunchTitleEx (xam.xex 421): (ruta del .xex, carpeta que se monta como game:, linea de comandos, flags).
+ * Es lo que usa Aurora. Comprobado en consola real (14-12-2026): cambia de un juego a otro en ~2,5 s y saca la consola
+ * del panel de Xbox, donde magicboot y XamLoaderLaunchTitle (420, sin carpeta de montaje) no hacen nada.
+ */
+async function xamLaunchEx(host, ftpPath) {
+  const dev = toDevicePath(ftpPath);
+  const mnt = dev.replace(/\\[^\\]+$/, '');
+  const cmd = `consolefeatures ver=2 type=1 module="xam.xex" ord=421 as=0 params="A\\0\\A\\4\\7/${dev.length + 1}\\${hexText(dev)}00\\7/${mnt.length + 1}\\${hexText(mnt)}00\\1\\0\\1\\0\\"`;
+  const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'cambiando' };
+  });
+  if (r.code >= 400) throw new Error(`El plugin RPC no pudo abrir el juego (${r.code} ${r.text})`);
+  return true;
+}
+
 /** magicboot con ruta de dispositivo (no depende de que Hdd1: exista dentro del juego). */
 async function launchDevice(host, ftpPath) {
   const dev = toDevicePath(ftpPath);
@@ -421,8 +438,12 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
     state = r.now;
     return null;
   };
-  const fromPanel = async () => (await attempt('magicboot', () => launch(host, ftpPath), state.jrpc ? 7000 : waitMs))
-    || (state.jrpc ? await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs) : null);
+  // Con plugin RPC: XamLoaderLaunchTitleEx (funciona en Aurora, dentro de un juego y en el panel de Xbox);
+  // magicboot (solo funciona en Aurora) y XamLoaderLaunchTitle quedan de respaldo.
+  const fromPanel = async () => (state.jrpc
+    ? (await attempt('jrpc-ex', () => xamLaunchEx(host, ftpPath), waitMs))
+      || (await attempt('magicboot', () => launch(host, ftpPath), 7000))
+    : await attempt('magicboot', () => launch(host, ftpPath), waitMs));
   let r = null;
   if (isPackage(ftpPath)) {
     if (!before.jrpc) {
@@ -437,11 +458,11 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
   } else {
     // Dentro de un juego: JRPC2/OpenRPC; si deja la consola en el panel, se abre desde ahi; si no hizo nada,
     // magicboot con ruta de dispositivo y un ultimo intento por JRPC
-    if (before.jrpc) r = await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs);
+    if (before.jrpc) r = await attempt('jrpc-ex', () => xamLaunchEx(host, ftpPath), waitMs);
     if (!r && fellToPanel) r = await fromPanel();
-    if (!r && !fellToPanel) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
+    if (!r && !fellToPanel && before.jrpc) r = await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs);
     if (!r && fellToPanel && !tries.includes('magicboot')) r = await fromPanel();
-    if (!r && !fellToPanel && before.jrpc) r = await attempt('jrpc-retry', () => xamLaunch(host, ftpPath), waitMs);
+    if (!r && !fellToPanel) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
   }
   if (r) return r;
   // Nunca dejar la consola en el panel de Xbox: si el juego nuevo no arranco, de vuelta a Aurora
@@ -450,7 +471,11 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
     try {
       const h = typeof home === 'function' ? await home() : home;
       const cur = await running(host).catch(() => null);
-      if (h && !(cur && cur.path && pathTail(cur.path) === pathTail(h))) { await launch(host, h); backHome = true; }
+      if (h && !(cur && cur.path && pathTail(cur.path) === pathTail(h))) {
+        // en el panel de Xbox magicboot no hace nada: con plugin RPC se vuelve con XamLoaderLaunchTitleEx
+        if (state.jrpc || before.jrpc) await xamLaunchEx(host, h); else await launch(host, h);
+        backHome = true;
+      }
     } catch { /* se informa abajo */ }
   }
   const e = new Error(fellToPanel
@@ -563,4 +588,4 @@ async function getmem(host, addr, length, { chunk = 0x1000 } = {}) {
   return { buf, readable };
 }
 
-module.exports = { pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = { xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
