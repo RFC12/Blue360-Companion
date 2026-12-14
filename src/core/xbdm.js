@@ -490,10 +490,22 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
 
 /* ---------------- Archivos por xbdm (funciona tambien dentro de los juegos, cuando el FTP de Aurora esta cerrado) ---------------- */
 
+/**
+ * Hdd1:\x -> \Device\Harddisk0\Partition1\x (y Usb0..2). Dentro de un juego xbdm contesta "414 access denied" a las
+ * rutas Hdd1: (son enlaces de DashLaunch/Aurora) pero acepta las de dispositivo (comprobado en consola real).
+ */
+function deviceAlias(consolePath) {
+  const m = /^(hdd1|usb[0-2]):\\?(.*)$/i.exec(String(consolePath || ''));
+  if (!m) return null;
+  const dev = { hdd1: '\\Device\\Harddisk0\\Partition1', usb0: '\\Device\\Mass0', usb1: '\\Device\\Mass1', usb2: '\\Device\\Mass2' }[m[1].toLowerCase()];
+  return `${dev}\\${m[2]}`;
+}
+
 /** Lista una carpeta: [{ name, size, isDir, changed (ms) }]. Ruta de consola: Hdd1:\Content\ */
 async function dirlist(host, consoleDir, opts = {}) {
   const dir = consoleDir.endsWith('\\') ? consoleDir : `${consoleDir}\\`;
-  const r = await command(host, `dirlist name="${dir}"`, { timeout: 5000, quiet: true, ...opts });
+  let r = await command(host, `dirlist name="${dir}"`, { timeout: 5000, quiet: true, ...opts });
+  if (r.code === 414 && deviceAlias(dir)) r = await command(host, `dirlist name="${deviceAlias(dir)}"`, { timeout: 5000, quiet: true, ...opts });
   if (r.code !== 202) { const e = new Error(`xbdm no pudo listar ${dir} (${r.code} ${r.text})`); e.code = r.code; throw e; }
   return r.lines.map((l) => {
     const kv = parseKv(l);
@@ -507,7 +519,7 @@ async function dirlist(host, consoleDir, opts = {}) {
 /**
  * Descarga un archivo con "getfile": respuesta "203- binary response follows", 4 bytes de longitud (LE) y los datos.
  */
-function getFile(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 1024, port = PORT } = {}) {
+function getFileRaw(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 1024, port = PORT } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect({ host, port });
     let buf = Buffer.alloc(0);
@@ -588,4 +600,12 @@ async function getmem(host, addr, length, { chunk = 0x1000 } = {}) {
   return { buf, readable };
 }
 
-module.exports = { xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/** getfile; si xbdm niega la ruta Hdd1: (dentro de un juego), se repite con la ruta de dispositivo. */
+async function getFile(host, consolePath, opts = {}) {
+  try { return await getFileRaw(host, consolePath, opts); } catch (e) {
+    if (e.code === 414 && deviceAlias(consolePath)) return getFileRaw(host, deviceAlias(consolePath), opts);
+    throw e;
+  }
+}
+
+module.exports = { deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
