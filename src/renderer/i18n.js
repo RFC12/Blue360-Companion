@@ -855,3 +855,19 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.es, { 'play.cheats': 'Trucos y parches', 'play.cheatsTitle': 'Trucos y parches · {name}' });
 Object.assign(window.I18N.en, { 'play.cheats': 'Cheats and patches', 'play.cheatsTitle': 'Cheats and patches · {name}' });
+Object.assign(window.I18N.es, {
+  'games.licTitle': 'Este paquete tiene una licencia de otra consola',
+  'games.licBody': 'La consola no deja abrir {name}: su paquete trae la licencia de la consola o del perfil donde se descargó, no la libre que tienen los GOD hechos desde tu disco. DashLaunch puede saltarse esa comprobación con "licpatch". Se guarda copia de launch.ini y hay que reiniciar la consola.',
+  'games.licRisk': 'Con licpatch activado conviene no conectarte a Xbox Live (deja "liveblock" activado).',
+  'games.licFix': 'Activar licpatch', 'games.licDone': 'licpatch activado en DashLaunch (copia de launch.ini guardada)',
+  'games.licReboot': 'licpatch se aplica al arrancar. ¿Reiniciar la consola ahora?',
+  'games.licNeedAurora': 'Para cambiar DashLaunch sal a Aurora (el FTP está cerrado dentro de los juegos).',
+});
+Object.assign(window.I18N.en, {
+  'games.licTitle': 'This package has another console’s license',
+  'games.licBody': 'The console won’t open {name}: its package carries the license of the console or profile it was downloaded on, not the free one GOD rips of your own disc have. DashLaunch can skip that check with "licpatch". launch.ini is backed up and the console must restart.',
+  'games.licRisk': 'With licpatch on, it’s best not to connect to Xbox Live (keep "liveblock" on).',
+  'games.licFix': 'Enable licpatch', 'games.licDone': 'licpatch enabled in DashLaunch (launch.ini backed up)',
+  'games.licReboot': 'licpatch applies at boot. Restart the console now?',
+  'games.licNeedAurora': 'To change DashLaunch go back to Aurora (FTP is closed inside games).',
+});

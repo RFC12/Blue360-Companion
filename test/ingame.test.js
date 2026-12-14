@@ -16,7 +16,11 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
       const inGame = !panel(state.running);
       const m = c.match(/magicboot title="([^"]+)"/);
       // un juego que no arranca (ejecutable danado): la consola vuelve al panel de Xbox
-      const start = (pth) => { state.running = state.broken && state.broken.test(pth) ? '\\Device\\Flash\\dash.xex' : pth; };
+      const start = (pth) => {
+        const dest = state.broken && state.broken.test(pth) ? '\\Device\\Flash\\dash.xex' : pth;
+        // como en la consola real: un ayudante del sistema aparece un momento mientras carga el juego
+        if (state.lhelper) { state.running = '\\Device\\Flash\\lhelper.xex'; setTimeout(() => { state.running = dest; }, 1500); } else state.running = dest;
+      };
       // magicboot solo funciona en Aurora: dentro de un juego y en el panel de Xbox se ignora (comprobado en consola real)
       if (m && /aurora/i.test(state.running) && !state.ignoreMagic) start(m[1]);
       const ex = c.match(/ord=421 .*params="A\\0\\A\\4\\7\/(\d+)\\([0-9A-F]+)\\7\/(\d+)\\([0-9A-F]+)\\1\\0\\1\\0\\"/);
@@ -185,5 +189,47 @@ test('si el juego nuevo no arranca, no deja la consola en el panel de Xbox: vuel
   );
   assert.match(state.running, /Aurora\.xex$/);
   assert.ok(!state.cmds.some((c) => /dash\.xex/.test(c)), 'nunca debe pedir el panel de Xbox');
+  srv.close();
+});
+
+test('el ayudante lhelper.xex que aparece al cargar no cuenta como haber llegado', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
+  state.lhelper = true;
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Bulletstorm 360/default parches.xex', { waitMs: 6000 });
+  assert.strictEqual(r.method, 'jrpc-ex');
+  assert.match(r.now.consolePath || r.now.path, /parches\.xex$/);
+  srv.close();
+});
+
+test('GOD con licencia de otra consola: la consola contesta 5 (acceso denegado) y la app lo explica sin reintentar', async () => {
+  const net2 = require('net');
+  let calls = 0;
+  const srv = net2.createServer((s) => {
+    s.on('error', () => {}); s.write('201- connected\r\n');
+    s.on('data', (d) => {
+      const c = d.toString().trim();
+      if (/^xbeinfo running/.test(c)) return s.write('202- multiline response follows\r\nname="Hdd1:\\Aurora 0.7b.2\\Aurora.xex"\r\n.\r\n');
+      if (/type=16 /.test(c)) return s.write('200- FFFE07D1\r\n');
+      if (/ord=599/.test(c)) { calls++; return s.write('200- buf_addr=00000020\r\n'); }
+      if (/buf_addr=0x00000020/.test(c)) return s.write('200- 5\r\n');
+      return s.write('200- OK\r\n');
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  process.env.BLUE360_XBDM_PORT = String(srv.address().port);
+  const x = fresh();
+  await assert.rejects(x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/JUEGOSARCADE XBOX360/53450813/00007000/2672A735FFF7A11D7F2C706A18D6CE8B53', { waitMs: 3000 }), (e) => e.code === 'LICENSE');
+  assert.strictEqual(calls, 1, 'no debe reintentar con otras formas');
+  assert.deepStrictEqual(x.packageLicense(Buffer.concat([Buffer.alloc(0x22c), Buffer.from('ffffffffffffffff', 'hex'), Buffer.alloc(0x200)])).free, true);
+  srv.close();
+});
+
+test('pedir Aurora estando ya en Aurora no hace nada y es un exito', async () => {
+  const { srv, state } = await fakeConsole();
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/Aurora 0.7b.2/Aurora.xex', { waitMs: 2000 });
+  assert.strictEqual(r.method, 'already');
+  assert.ok(!state.cmds.some((c) => /ord=42|magicboot/.test(c)));
   srv.close();
 });

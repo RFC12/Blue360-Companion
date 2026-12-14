@@ -77,7 +77,23 @@
       if (r && r.now) { playing = { ...r.now, at: Date.now() }; paintPlaying(); }
       App.refreshLive();
       setTimeout(refreshPlaying, 3000);
-    } catch (err) { App.toast(err.message, true); }
+    } catch (err) {
+      if (err.code === 'LICENSE') licenseFix(g, err); else App.toast(err.message, true);
+    }
+  }
+
+  /** Paquete con licencia de otra consola/perfil: se explica y se ofrece activar licpatch en DashLaunch. */
+  async function licenseFix(g, err) {
+    const body = h('div', {}, h('p', {}, t('games.licBody', { name: title(g) })), h('p', { class: 'muted small' }, t('games.licRisk')));
+    if (!(await App.confirm(t('games.licTitle'), body, t('games.licFix')))) return;
+    if (App.state.live.ftp === false) { App.toast(t('games.licNeedAurora'), true); return; }
+    try {
+      await call(api.consola.dlApply([{ section: 'Settings', key: 'licpatch', value: true }]));
+      App.toast(t('games.licDone'));
+      if (await App.confirm(t('cons.applyQ'), t('games.licReboot'), t('cons.reboot'))) {
+        await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); App.awaitReboot();
+      }
+    } catch (e) { App.toast(e.message || String(err.message), true); }
   }
   /* ---------- Juego en curso y cambio rapido ---------- */
   let playing = null;

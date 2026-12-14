@@ -403,12 +403,34 @@ async function contentLaunch(host, ftpPath, form = 'device') {
   const p = form === 'device' ? toDevicePath(ftpPath) : toConsolePath(ftpPath);
   const xex = 'default.xex';
   const cmd = `consolefeatures ver=2 type=1 module="xam.xex" ord=599 as=0 params="A\\0\\A\\2\\7/${p.length + 1}\\${hexText(p)}00\\7/${xex.length + 1}\\${hexText(xex)}00\\"`;
-  const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
+  // Se espera la respuesta de la funcion (codigo Win32): si el juego arranca, el titulo cambia y el testigo caduca
+  const r = await rpcResult(host, cmd, { timeout: 4000 }).catch((e) => {
     if (e.code === 'NO_XBDM') throw e;
     return { code: 200, text: 'cambiando' };
   });
-  if (r.code >= 400) throw new Error(`JRPC2 no pudo abrir el paquete (${r.code} ${r.text})`);
+  if (r.code >= 400) throw new Error(`El plugin RPC no pudo abrir el paquete (${r.code} ${r.text})`);
+  const n = /^[0-9A-Fa-f]{1,8}$/.test(r.text) ? parseInt(r.text, 16) : null;
+  if (n === 5) {
+    // Comprobado en consola real: un GOD con licencia de otra consola/perfil (no la "sin restricciones" de los GOD
+    // hechos desde tu disco) da ERROR_ACCESS_DENIED. DashLaunch lo permite con licpatch.
+    const e = new Error('La consola no deja abrir este paquete: su licencia es de otra consola o de otro perfil (no la libre de los GOD hechos desde tu disco). Se puede abrir activando "licpatch" en DashLaunch.');
+    e.code = 'LICENSE'; throw e;
+  }
+  if (n === 2 || n === 3) { const e = new Error('La consola no encuentra el paquete o su carpeta .data (Data0000...).'); e.code = 'NOT_FOUND'; throw e; }
   return r;
+}
+
+/** Licencia de un paquete (cabecera CON/LIVE/PIRS): libre (FFFF...) o atada a una consola o perfil. */
+function packageLicense(header) {
+  if (!header || header.length < 0x22c + 16) return null;
+  const entries = [];
+  for (let i = 0; i < 16; i++) {
+    const o = 0x22c + i * 16;
+    const id = header.subarray(o, o + 8).toString('hex');
+    if (/^0+$/.test(id)) continue;
+    entries.push(id);
+  }
+  return { entries, free: entries.some((id) => id === 'ffffffffffffffff') };
 }
 
 const isPackage = (p) => !/\.xex$/i.test(p || '');
@@ -427,6 +449,8 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
   const before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
   if (!before) { const e = new Error('xbdm no responde: comprueba que la consola esta encendida'); e.code = 'NO_XBDM'; throw e; }
   const inGame = !before.isDash;
+  // ya esta abierto lo que se pide (p. ej. volver a Aurora estando en Aurora): nada que hacer
+  if (before.path && pathTail(before.consolePath || before.path) === pathTail(ftpPath)) return { method: 'already', inGame, now: before, tries: [] };
   const tries = [];
   let state = before; // donde esta la consola ahora (cambia si un intento la deja en el panel)
   let fellToPanel = false;
@@ -454,7 +478,9 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
       const e = new Error('Para abrir juegos GOD y Arcade desde la app hace falta un plugin RPC (JRPC2 u OpenRPC) cargado en DashLaunch.');
       e.code = 'NEED_JRPC'; throw e;
     }
-    r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device'), waitMs))
+    // si la consola rechaza el paquete (licencia, no existe) no tiene sentido probar mas formas
+    const hard = (e) => { if (e.code === 'LICENSE' || e.code === 'NOT_FOUND') throw e; };
+    r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device').catch(hard), waitMs))
       || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000))
       || (fellToPanel ? await attempt('jrpc-content-panel', () => contentLaunch(host, ftpPath, 'device'), waitMs) : null);
   } else if (!inGame) {
@@ -744,4 +770,4 @@ async function rpcResult(host, cmd, { timeout = 8000, quiet = false } = {}) {
   return { code: r.code, text: (r.text || '').trim(), pending: !!m };
 }
 
-module.exports = { rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = { packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
