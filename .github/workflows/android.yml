@@ -1,0 +1,31 @@
+# Compila el APK de Android en cada cambio de la app (y a mano). El APK queda como artefacto del workflow.
+name: Android
+on:
+  push:
+    branches: [main, 'android-*']
+    paths: ['src/**', 'mobile/**', 'data/**', 'package.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - id: build
+        run: bash mobile/scripts/ci-build.sh
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: mobile/dist/*.apk

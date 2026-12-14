@@ -73,7 +73,7 @@
       h('section', { class: 'card' }, h('h3', {}, t('settings.scale')), h('p', { class: 'muted' }, t('settings.scaleSub')), h('div', { class: 'toolbar' }, scale, h('button', { class: 'btn ghost', onclick: () => api.app.fullscreen() }, icon('expand'), t('top.fullscreen')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.lang')), lang),
       h('section', { class: 'card' }, h('h3', {}, t('settings.diag')), h('p', { class: 'muted' }, t('settings.diagSub')),
-        h('div', { class: 'toolbar' }, diagBtn, h('button', { class: 'btn ghost', onclick: () => api.ftp.logOpen() }, icon('folder'), t('settings.diagOpen'))), diag),
+        h('div', { class: 'toolbar' }, diagBtn, h('button', { class: 'btn ghost pc-only', onclick: () => api.ftp.logOpen() }, icon('folder'), t('settings.diagOpen'))), diag),
       h('section', { class: 'card' }, h('h3', {}, t('settings.data')), h('p', { class: 'muted' }, t('settings.dataSub')), h('p', { class: 'mono' }, s.dataDir),
         h('div', { class: 'toolbar' }, h('button', { class: 'btn danger', onclick: async () => { for (const c of s.consoles) await call(api.settings.forget(c.host)); App.toast(t('settings.forgot')); } }, t('settings.forget')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.about')), h('p', {}, t('settings.aboutBody', { v: info.version })),

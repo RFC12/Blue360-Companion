@@ -127,7 +127,7 @@
         select({ kind: 'files', files: f, label: t('install.own') }, own);
       } catch (err) { App.toast(err.message, true); }
     });
-    grid.append(own);
+    if (!App.isAndroid) grid.append(own);
 
     goBtn.addEventListener('click', async () => {
       if (!choice) return;
@@ -207,7 +207,7 @@
   /* ---------- Respaldos ---------- */
   sub.backups = async () => {
     const list = await call(api.backups.list());
-    const head = App.pageHead(t('backups.title'), t('backups.sub'), h('button', { class: 'btn ghost', onclick: () => api.backups.open() }, t('backups.open')));
+    const head = App.pageHead(t('backups.title'), t('backups.sub'), h('button', { class: 'btn ghost pc-only', onclick: () => api.backups.open() }, t('backups.open')));
     if (!list.length) return h('div', {}, head, h('div', { class: 'empty' }, icon('shield'), h('h3', {}, t('backups.none')), h('p', {}, t('backups.noneSub'))));
     const rows = [];
     for (const b of list) {

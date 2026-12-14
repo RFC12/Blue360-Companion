@@ -2,3 +2,9 @@ node_modules/
 dist/
 build/e2e/
 *.log
+mobile/node_modules/
+mobile/www/
+mobile/android/
+*.keystore
+*.jks
+build/*.png

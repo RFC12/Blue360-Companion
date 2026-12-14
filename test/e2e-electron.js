@@ -340,7 +340,18 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
     console.log('auto-conexion: este entorno no cifra contrasenas (sin llavero); se omite');
   }
   // vista movil (Android): mismo interfaz a 390 px
-  await win2.setViewportSize({ width: 390, height: 844 }).catch(() => {});
+  if (hasPass) {
+    await app2.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setMinimumSize(300, 500); w.setSize(390, 844); });
+    await sleep(800);
+    for (const v of ['home', 'games', 'files', 'consola', 'store', 'settings']) {
+      await win2.evaluate((x) => App.go(x), v);
+      await sleep(900);
+      await win2.screenshot({ path: path.join(out, `movil-${v}.png`) }).catch(() => {});
+    }
+    await win2.evaluate(() => App.showAchievements());
+    await sleep(700);
+    await win2.screenshot({ path: path.join(out, 'movil-logros.png') }).catch(() => {});
+  }
   await app2.close();
   await server.close();
   xbdm.close();

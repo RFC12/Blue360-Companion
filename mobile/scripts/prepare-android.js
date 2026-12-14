@@ -1,0 +1,48 @@
+'use strict';
+/*
+ * Ajusta el proyecto Android generado por "npx cap add android":
+ * version (de package.json de la raiz), iconos 360, solo arm64, y firma si hay almacen de claves.
+ *   ANDROID_KEYSTORE=ruta  ANDROID_KEYSTORE_PASS=...  ANDROID_KEY_ALIAS=companion360  node scripts/prepare-android.js
+ */
+const fs = require('fs');
+const path = require('path');
+
+const MOB = path.resolve(__dirname, '..');
+const APP = path.join(MOB, 'android', 'app');
+const ROOT_PKG = JSON.parse(fs.readFileSync(path.join(MOB, '..', 'package.json'), 'utf8'));
+const [ma, mi, pa] = ROOT_PKG.version.split('.').map((n) => parseInt(n, 10) || 0);
+const versionCode = ma * 10000 + mi * 100 + pa;
+
+const gradlePath = path.join(APP, 'build.gradle');
+let g = fs.readFileSync(gradlePath, 'utf8');
+g = g.replace(/versionCode \d+/, `versionCode ${versionCode}`).replace(/versionName "[^"]*"/, `versionName "${ROOT_PKG.version}"`);
+// nodejs-mobile pesa ~60 MB por arquitectura: solo arm64 (casi todos los moviles desde 2017)
+if (!g.includes("abiFilters 'arm64-v8a'")) g = g.replace(/defaultConfig \{/, "defaultConfig {\n        ndk { abiFilters 'arm64-v8a' }");
+if (process.env.ANDROID_KEYSTORE) {
+  const ks = path.resolve(process.env.ANDROID_KEYSTORE).replace(/\\/g, '/');
+  if (!g.includes('signingConfigs')) {
+    g = g.replace(/android \{/, `android {
+    signingConfigs {
+        release {
+            storeFile file("${ks}")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASS")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "companion360"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASS")
+        }
+    }`);
+    g = g.replace(/buildTypes \{\s*release \{/, 'buildTypes {\n        release {\n            signingConfig signingConfigs.release');
+  }
+}
+fs.writeFileSync(gradlePath, g);
+
+// iconos
+const res = path.join(APP, 'src', 'main', 'res');
+fs.cpSync(path.join(MOB, 'res'), res, { recursive: true });
+
+// nombre visible
+const strings = path.join(res, 'values', 'strings.xml');
+let s = fs.readFileSync(strings, 'utf8');
+s = s.replace(/<string name="app_name">[^<]*<\/string>/, '<string name="app_name">360 Companion</string>').replace(/<string name="title_activity_main">[^<]*<\/string>/, '<string name="title_activity_main">360 Companion</string>');
+fs.writeFileSync(strings, s);
+
+console.log(`Android listo: ${ROOT_PKG.version} (versionCode ${versionCode})${process.env.ANDROID_KEYSTORE ? ', firma de release' : ', sin firma de release'}`);

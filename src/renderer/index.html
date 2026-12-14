@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://raw.githubusercontent.com; style-src 'self'; script-src 'self'; font-src 'self'">
   <title>360 Companion</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -69,14 +70,14 @@
       </div>
     </header>
     <nav class="pivot" id="pivot" aria-label="Secciones">
-      <button class="piv" data-view="home" data-t="nav.home"></button>
-      <button class="piv" data-view="games" data-t="nav.games"></button>
-      <button class="piv" data-view="files" data-t="nav.files"></button>
-      <button class="piv" data-view="install" data-t="nav.installer"></button>
-      <button class="piv" data-view="consola" data-t="nav.consola"></button>
-      <button class="piv" data-view="blue360" data-t="nav.blue360"></button>
-      <button class="piv" data-view="store" data-t="nav.store"></button>
-      <button class="piv" data-view="settings" data-t="nav.settings"></button>
+      <button class="piv" data-view="home"><svg class="piv-ico" aria-hidden="true"><use href="#i-home"/></svg><span data-t="nav.home"></span></button>
+      <button class="piv" data-view="games"><svg class="piv-ico" aria-hidden="true"><use href="#i-pad"/></svg><span data-t="nav.games"></span></button>
+      <button class="piv" data-view="files"><svg class="piv-ico" aria-hidden="true"><use href="#i-folder"/></svg><span data-t="nav.files"></span></button>
+      <button class="piv" data-view="install"><svg class="piv-ico" aria-hidden="true"><use href="#i-download"/></svg><span data-t="nav.installer"></span></button>
+      <button class="piv" data-view="consola"><svg class="piv-ico" aria-hidden="true"><use href="#i-chip"/></svg><span data-t="nav.consola"></span></button>
+      <button class="piv" data-view="blue360"><svg class="piv-ico" aria-hidden="true"><use href="#i-bolt"/></svg><span data-t="nav.blue360"></span></button>
+      <button class="piv" data-view="store"><svg class="piv-ico" aria-hidden="true"><use href="#i-store"/></svg><span data-t="nav.store"></span></button>
+      <button class="piv" data-view="settings"><svg class="piv-ico" aria-hidden="true"><use href="#i-gear"/></svg><span data-t="nav.settings"></span></button>
       <span class="piv-glow" id="pivGlow" aria-hidden="true"></span>
     </nav>
     <section class="view" id="view" tabindex="-1"></section>

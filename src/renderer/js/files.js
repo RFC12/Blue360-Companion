@@ -196,7 +196,7 @@
           App.toast(t('files.rootAdded', { path: it.path }));
         } } : null,
         '-',
-        { icon: 'download', label: list.length > 1 ? t('files.downloadN', { n: list.length }) : t('files.download'), run: () => download(list) },
+        App.isAndroid ? null : { icon: 'download', label: list.length > 1 ? t('files.downloadN', { n: list.length }) : t('files.download'), run: () => download(list) },
         { icon: 'edit', label: t('files.rename'), disabled: list.length > 1, run: () => rename(it) },
         { icon: 'doc', label: t('files.copyPath'), run: () => { navigator.clipboard.writeText(it.path); App.toast(it.path); } },
         '-',
@@ -290,8 +290,8 @@
       if (e.target.closest('.fm-row')) return;
       e.preventDefault();
       App.menu(e.clientX, e.clientY, [
-        { icon: 'upload', label: t('files.uploadFiles'), run: () => upload(false) },
-        { icon: 'upload', label: t('files.uploadFolder'), run: () => upload(true) },
+        ...(App.isAndroid ? [] : [{ icon: 'upload', label: t('files.uploadFiles'), run: () => upload(false) },
+          { icon: 'upload', label: t('files.uploadFolder'), run: () => upload(true) }]),
         { icon: 'folderplus', label: t('files.newDir'), run: mkdir },
         '-', { icon: 'refresh', label: t('top.refresh'), run: reload },
       ]);
@@ -325,8 +325,8 @@
       ? [h('button', { class: 'btn ghost', onclick: () => { pickMode = null; App.go('games'); } }, t('common.cancel')),
         h('button', { class: 'btn primary', onclick: () => { const m = pickMode; pickMode = null; m.onPick(cwd); } }, icon('check'), t('files.pickThis'))]
       : [h('button', { class: 'btn ghost', onclick: mkdir }, icon('folderplus'), t('files.newDir')),
-        h('button', { class: 'btn ghost', onclick: () => upload(true) }, icon('upload'), t('files.uploadFolder')),
-        h('button', { class: 'btn primary', onclick: () => upload(false) }, icon('upload'), t('files.uploadFiles'))];
+        h('button', { class: 'btn ghost pc-only', onclick: () => upload(true) }, icon('upload'), t('files.uploadFolder')),
+        h('button', { class: 'btn primary pc-only', onclick: () => upload(false) }, icon('upload'), t('files.uploadFiles'))];
 
     return h('div', {},
       App.pageHead(pickMode ? t('files.pickTitle') : t('files.title'), pickMode ? t('files.pickSub') : t('files.sub'), ...actions),

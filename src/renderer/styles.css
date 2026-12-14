@@ -797,3 +797,116 @@ label.check.big small { font-size: 12.5px; }
 .spin.idle { animation: none; border-color: var(--warn); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+
+/* =====================================================================
+   Vista movil (Android y ventanas estrechas): pestañas abajo, una columna,
+   botones grandes para el pulgar y nada que se salga de la pantalla.
+   ===================================================================== */
+.piv-ico { display: none; }
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+  .shell { grid-template-rows: auto 1fr auto; height: 100dvh; }
+  .masthead { flex-wrap: wrap; gap: 8px 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 6px; }
+  .brand { font-size: 14px; }
+  .brand img { width: 28px; height: 28px; }
+  .console-chip { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; font-size: 12px; padding: 5px 10px; }
+  .console-chip > * { flex: none; }
+  .ingame { max-width: none; }
+  #fullscreen { display: none; }
+  .mast-right .btn { padding: 6px 12px; font-size: 13px; }
+
+  /* pestañas abajo, con icono */
+  .pivot { grid-row: 3; gap: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(14px); }
+  .piv { flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0; opacity: 0.7; border-radius: 12px; }
+  .piv-ico { display: block; width: 23px; height: 23px; stroke: currentColor; }
+  .piv.active { color: var(--accent); opacity: 1; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .piv-glow { display: none; }
+  .view { grid-row: 2; padding: 12px 14px 28px; overflow-x: hidden; }
+
+  .page-head { margin-bottom: 12px; gap: 10px; }
+  .page-head h2 { font-size: 20px; }
+  .page-head .toolbar { width: 100%; }
+  .toolbar { gap: 6px; }
+  .btn { padding: 9px 13px; }
+  .search { flex: 1 1 100%; }
+
+  /* inicio */
+  .hero { grid-template-columns: 1fr; min-height: 0; border-radius: 18px; }
+  .hero-copy { padding: 22px 18px; }
+  .hero h1 { font-size: 34px; }
+  .hero-cta { flex-wrap: wrap; }
+  .hero-cta .btn { flex: 1 1 auto; justify-content: center; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .tiles { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+
+  /* juegos */
+  .shelf { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; }
+  .game-name { font-size: 13px; }
+  .flow { height: 360px; }
+  .flow-stage { width: 170px; height: 236px; }
+  .now-playing { flex-wrap: wrap; gap: 12px; padding: 12px; }
+  .np-text { flex: 1 1 calc(100% - 70px); }
+  .np-text strong { font-size: 17px; }
+  .np-actions { width: 100%; }
+  .np-actions .btn { flex: 1; justify-content: center; }
+  .power-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; padding-bottom: 2px; }
+  .power-bar .btn { flex: none; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chip { flex: none; }
+
+  /* archivos */
+  .fm { grid-template-columns: 1fr; gap: 10px; min-height: 0; }
+  .drives { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+  .drive { flex: none; padding: 8px 12px; border: 1px solid var(--line); }
+  .drive-head { display: none; }
+  .fm-head, .fm-row { grid-template-columns: 1fr 76px; padding: 0 10px; }
+  .fm-date, .fm-head > :nth-child(3) { display: none; }
+  .fm-row { height: 48px; }
+  .run-btn { opacity: 1; }
+
+  /* consola, tienda, ajustes */
+  .cons-grid, .cons-opts { grid-template-columns: 1fr; }
+  .cons-hero { padding: 16px; }
+  .cons-hero h2 { font-size: 24px; }
+  .subpivot { overflow-x: auto; scrollbar-width: none; }
+  .subpivot button { flex: none; }
+  .store-grid { grid-template-columns: 1fr; }
+  .skin-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .settings { gap: 12px; }
+  .themes { grid-template-columns: repeat(2, 1fr); }
+
+  /* dialogos como hojas inferiores */
+  .modal, .modal.wide { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .ach-sheet { min-width: 0; }
+  .ach-list { max-height: 62dvh; }
+  .qs-list { max-height: 60dvh; }
+  .dialog-actions .btn { flex: 1; justify-content: center; }
+
+  .toast { bottom: calc(86px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
+  .dock { left: 10px; right: 10px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .ach-pop { top: calc(8px + env(safe-area-inset-top)); min-width: 0; width: calc(100vw - 16px); border-radius: 20px; }
+
+  /* conexion */
+  .connect { grid-template-columns: 1fr; height: auto; min-height: 100dvh; }
+  .connect-intro { padding: calc(28px + env(safe-area-inset-top)) 20px 4px; gap: 8px; }
+  .connect-intro h1 { font-size: 34px; margin-top: 8px; }
+  .connect-steps { display: none; }
+  .connect-intro .orb { transform: scale(.75); transform-origin: left center; }
+  .connect-panel { padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); background: none; }
+  .scan-head { grid-template-columns: auto 1fr; }
+  .scan-head .btn { grid-column: 1 / -1; }
+  .login { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .piv { flex: 1 1 0; min-width: 0; font-size: 10px; padding: 7px 0 6px; }
+  .piv span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .settings { grid-template-columns: minmax(0, 1fr); }
+  .settings > *, .card { min-width: 0; }
+  label.check.big span { min-width: 0; }
+}
+@media (max-width: 380px) { .piv-ico { width: 21px; height: 21px; } }
+
+/* Android: se ocultan las funciones que necesitan archivos del PC */
+.android .pc-only, .android .piv[data-view="install"], .android #fullscreen, .android #audioBadge { display: none !important; }

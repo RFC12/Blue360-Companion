@@ -1,4 +1,4 @@
-# Al subir una etiqueta vX.Y.Z se compila el instalador de Windows y se publica en Releases.
+# Al subir una etiqueta vX.Y.Z se compilan el instalador de Windows y el APK de Android y se publican en Releases.
 name: Release
 on:
   push:
@@ -30,3 +30,29 @@ jobs:
           # latest.yml y .blockmap los usa la app para actualizarse sola
           gh release create "$GITHUB_REF_NAME" 360-Companion-*.exe 360-Companion-Setup-*.exe.blockmap latest.yml SHA256SUMS.txt \
             --title "360 Companion ${GITHUB_REF_NAME#v}" --notes-file ../docs/RELEASE_NOTES.md
+
+  android:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - id: build
+        run: bash mobile/scripts/ci-build.sh
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+      - name: Subir el APK al Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd mobile/dist
+          sha256sum *.apk > SHA256SUMS-android.txt
+          gh release upload "$GITHUB_REF_NAME" *.apk SHA256SUMS-android.txt --clobber

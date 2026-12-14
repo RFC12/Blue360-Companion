@@ -2,7 +2,8 @@
 /* Consola: informacion completa, reinicio, xbdm, skin de Aurora y ajustes de DashLaunch (launch.ini). */
 (() => {
   const { api, h, t, call, icon } = App;
-  const TABS = [['info', 'cons.tInfo'], ['dashlaunch', 'cons.tDash'], ['skin', 'cons.tSkin'], ['audio', 'cons.tAudio']];
+  // El audio por entrada de linea o capturadora es solo del PC
+  const TABS = [['info', 'cons.tInfo'], ['dashlaunch', 'cons.tDash'], ['skin', 'cons.tSkin'], ['audio', 'cons.tAudio']].filter(([k]) => !(App.isAndroid && k === 'audio'));
   let tab = 'info';
 
   function row(label, value, mono) { return h('div', { class: 'status-row' }, h('span', { class: 'muted' }, label), h('span', { class: mono ? 'mono' : '' }, value === null || value === undefined || value === '' ? '—' : value)); }

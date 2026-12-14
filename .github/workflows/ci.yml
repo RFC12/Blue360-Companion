@@ -20,6 +20,10 @@ jobs:
         run: |
           npm install --no-save playwright-core@1
           xvfb-run -a node test/e2e-electron.js build/e2e
+      - name: Puente de Android (interfaz + Node de la app movil, simulados)
+        run: |
+          node mobile/scripts/build-www.js
+          xvfb-run -a node mobile/test/android-bridge.e2e.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

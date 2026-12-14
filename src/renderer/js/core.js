@@ -3,7 +3,7 @@
    Todo lo que viene de la consola se inserta como texto (nunca como HTML). */
 (() => {
   const api = window.companion;
-  const App = (window.App = { api, views: {}, state: { lang: 'es', theme: 'xbox', motion: true, conn: null, xbdm: false, current: 'home', gamesDir: '/Hdd1/Games' } });
+  const App = (window.App = { api, isAndroid: window.COMPANION_PLATFORM === 'android', views: {}, state: { lang: 'es', theme: 'xbox', motion: true, conn: null, xbdm: false, current: 'home', gamesDir: '/Hdd1/Games' } });
 
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];

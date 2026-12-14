@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.rfc12.companion360",
+  "appName": "360 Companion",
+  "webDir": "www",
+  "backgroundColor": "#0b0f0b",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "CapacitorNodeJS": { "nodeDir": "nodejs", "startMode": "auto" },
+    "CapacitorHttp": { "enabled": false }
+  }
+}
