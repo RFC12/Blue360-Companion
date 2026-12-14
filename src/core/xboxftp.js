@@ -54,6 +54,15 @@ class XboxFtp {
 
   get connected() { return !!this.client && !this.client.closed; }
 
+  /**
+   * La consola se reinicio o se apago: la conexion vieja puede quedar medio abierta (sin aviso de cierre) y colgaria
+   * la siguiente orden hasta su tiempo limite. Se cierra ya; la siguiente orden reconecta sola si el FTP esta abierto.
+   */
+  dropSession() {
+    if (this.client) { try { this.client.close(); } catch (_) { /* nada */ } }
+    this._cwd = null;
+  }
+
   log(line) {
     const stamp = new Date().toISOString().slice(11, 19);
     const text = `${stamp} ${String(line).replace(/\r?\n$/, '')}`;

@@ -50,8 +50,14 @@
           const bar = h('div', { class: 'bar' }, h('i', { style: 'width:0%' }));
           box.replaceChildren(head(), h('div', { class: 'pt-wait' }, h('span', { class: 'muted' }, t('pt.verifying')), bar));
           progressFn = (p) => { bar.firstChild.style.width = `${Math.round((p.done / p.total) * 100)}%`; };
-          const v = await call(api.patches.verifyLive());
-          data.liveHash = v.liveHash; data.files = v.files;
+          try {
+            const v = await call(api.patches.verifyLive());
+            data.liveHash = v.liveHash; data.files = v.files;
+          } catch (err) {
+            // si el archivo ya coincide, se sigue con eso (la comprobacion en vivo se repite al aplicar)
+            if (!data.files.some((f) => f.matches)) throw err;
+            data.liveErr = err.message;
+          }
         }
         const pref = data.prefs;
         const f0 = pref && data.files.find((f) => f.path === pref.file && f.matches);
@@ -72,23 +78,34 @@
       const parts = [head()];
       if (!data.files.length) {
         parts.push(h('p', { class: 'muted' }, t('pt.none')));
-        box.replaceChildren(...parts); return;
+        box.replaceChildren(...parts.filter(Boolean)); return;
       }
       if (data.error) parts.push(h('div', { class: 'note warn' }, icon('warn'), h('span', {}, t('pt.readErr', { e: data.error }))));
+      // GOD/Arcade cerrado, o carpeta que no coincide (p. ej. con actualizacion): la version real solo se ve con el
+      // juego en marcha. Arreglo automatico: abrirlo, esperar a que cargue y comprobar desde la memoria.
+      const canOpen = !data.running && opts.path && !data.liveHash && (data.kind !== 'xex' || data.tu || !match);
+      if (!match && canOpen) {
+        parts.push(h('div', { class: 'note' }, icon('bolt'), h('div', {},
+          h('b', {}, data.kind === 'xex' ? t('pt.autoFixXex') : t('pt.autoFixPkg')),
+          h('p', { class: 'small' }, t('pt.autoFixBody', { list: data.files.map((f) => f.name).join(' · ') })))),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: openAndVerify }, icon('play'), t('pt.openVerify'))));
+        box.replaceChildren(...parts.filter(Boolean)); return;
+      }
       if (!match) {
         parts.push(h('div', { class: 'note warn' }, icon('warn'), h('div', {},
           h('b', {}, hash ? t('pt.otherVersion', { hash }) : t('pt.unknownVersion')),
           h('p', { class: 'small' }, t('pt.otherBody', { list: data.files.map((f) => f.name).join(' · ') })),
           !data.running && opts.path ? h('p', { class: 'small muted' }, t('pt.tryLive')) : null)));
         if (data.running && !data.liveHash) parts.push(h('button', { class: 'btn', onclick: () => load(true) }, icon('search'), t('pt.checkLive')));
-        box.replaceChildren(...parts); return;
+        box.replaceChildren(...parts.filter(Boolean)); return;
       }
       parts.push(h('div', { class: 'pt-ok' }, h('span', { class: 'pill ok' }, icon('check'), t('pt.compatible')), h('span', { class: 'muted mono small' }, `${match.name} · ${hash}`)));
+      if (data.liveErr) parts.push(h('p', { class: 'muted small' }, t('pt.liveErr', { e: data.liveErr })));
       if (data.tu && data.kind === 'xex' && !data.liveHash) parts.push(h('div', { class: 'note' }, icon('pkg'), h('span', { class: 'small' }, t('pt.tuNote'))));
       const list = h('div', { class: 'pt-list' }, match.patches.map((p) => {
         const cb = h('input', { type: 'checkbox', checked: sel.has(p.id), onchange: () => { if (cb.checked) sel.add(p.id); else sel.delete(p.id); refreshButtons(); } });
         return h('label', { class: 'pt-item' + (/fps|frame/i.test(p.name) ? ' hot' : '') }, cb,
-          h('div', {}, h('b', {}, p.name), p.desc ? h('p', { class: 'muted small' }, p.desc) : null, p.author ? h('span', { class: 'muted small' }, t('pt.by', { a: p.author })) : null));
+          h('div', {}, h('b', {}, p.name), p.desc ? h('p', { class: 'muted small' }, p.desc) : null, p.author ? h('span', { class: 'muted small pt-by' }, t('pt.by', { a: p.author })) : null));
       }));
       const autoCb = h('input', { type: 'checkbox', checked: auto, onchange: () => { auto = autoCb.checked; savePrefs(match); } });
       const applyBtn = h('button', { class: 'btn primary', onclick: () => applyLive(match) }, icon('bolt'), t('pt.applyLive'));
@@ -101,11 +118,38 @@
       }
       refreshButtons();
       parts.push(list,
-        h('div', { class: 'row' }, applyBtn, copyBtn, undoBtn),
+        h('div', { class: 'row' }, ...[applyBtn, copyBtn, undoBtn].filter(Boolean)),
         h('label', { class: 'check small' }, autoCb, h('span', {}, t('pt.auto'))),
         data.applied ? h('p', { class: 'muted small' }, t('pt.appliedN', { n: data.applied })) : null,
         h('p', { class: 'muted small' }, t('pt.howTip')));
-      box.replaceChildren(...parts);
+      box.replaceChildren(...parts.filter(Boolean));
+    }
+
+    /** Abre el juego en la consola, espera a que este en marcha y comprueba su version leyendo la memoria. */
+    async function openAndVerify() {
+      if (busy) return;
+      busy = true;
+      const status = h('span', { class: 'muted' }, t('pt.opening'));
+      box.replaceChildren(head(), h('div', { class: 'pt-wait' }, App.loading(), status));
+      try {
+        await call(api.xbdm.launch(opts.path));
+        // el juego tarda en cargar su ejecutable: se espera a que la consola lo tenga en marcha
+        const until = Date.now() + 60000;
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 2500));
+          const st = await call(api.consola.state()).catch(() => null);
+          const r = st && st.running;
+          if (r && r.titleId && r.titleId.toUpperCase() === String(data.titleId).toUpperCase() && !r.isDash) break;
+          if (Date.now() > until) throw new Error(t('pt.openTimeout'));
+        }
+        status.textContent = t('pt.loadingGame');
+        await new Promise((r) => setTimeout(r, 8000));
+        busy = false;
+        await load(true);
+      } catch (err) {
+        busy = false;
+        box.replaceChildren(head(), App.errorBox(err), h('button', { class: 'btn ghost', onclick: () => openAndVerify() }, t('common.retry')));
+      }
     }
 
     function savePrefs(match) {

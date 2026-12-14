@@ -777,27 +777,28 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.es, {
   'games.fPatches': 'Con parches', 'common.retry': window.I18N.es['common.retry'] || 'Reintentar',
-  'pt.title': 'Parches (FPS y graficos)', 'pt.from': 'de Xenia Canary (game-patches)',
-  'pt.introXex': 'FPS desbloqueados, sin desenfoque de movimiento, mejor filtrado... La app comprueba que tu copia es exactamente la version de cada parche antes de dejar aplicarlo.',
-  'pt.introPkg': 'Para GOD y Arcade la version se comprueba leyendo el juego de la memoria: abrelo y pulsa Comprobar (unos 20 segundos).',
-  'pt.introLive': 'Comprueba la version del juego que esta en marcha y aplica sus parches de FPS o graficos al momento, sin reiniciarlo.',
-  'pt.check': 'Comprobar mi version y ver parches', 'pt.checkLive': 'Comprobar desde el juego',
-  'pt.reading': 'Leyendo el ejecutable (descifrar y descomprimir)...', 'pt.verifying': 'Leyendo el codigo del juego en la memoria de la consola...',
+  'pt.title': 'Parches (FPS y gráficos)', 'pt.from': 'de Xenia Canary (game-patches)',
+  'pt.introXex': 'FPS desbloqueados, sin desenfoque de movimiento, mejor filtrado... La app comprueba que tu copia es exactamente la versión de cada parche antes de dejar aplicarlo.',
+  'pt.introPkg': 'En los juegos GOD y Arcade la versión se comprueba leyendo el juego de la memoria: ábrelo y pulsa Comprobar (unos 20 segundos).',
+  'pt.introLive': 'Comprueba la versión del juego que está en marcha y aplica sus parches de FPS o gráficos al momento, sin reiniciarlo.',
+  'pt.check': 'Comprobar mi versión y ver parches', 'pt.checkLive': 'Comprobar desde el juego',
+  'pt.reading': 'Leyendo el ejecutable (descifrar y descomprimir)...', 'pt.verifying': 'Leyendo el código del juego en la memoria de la consola...',
   'pt.none': 'Xenia no tiene parches para este juego.', 'pt.readErr': 'No se pudo leer el ejecutable: {e}',
-  'pt.otherVersion': 'Tu copia es otra version (hash {hash})', 'pt.unknownVersion': 'No se pudo comprobar la version',
-  'pt.otherBody': 'Los parches de Xenia de este juego son para: {list}. Con otra version apuntarian a otro sitio del codigo y romperian el juego, asi que no se aplican.',
-  'pt.tryLive': 'Si tienes una actualizacion instalada, abre el juego y comprueba desde el juego: puede coincidir con el parche de esa actualizacion.',
+  'pt.otherVersion': 'Tu copia es otra versión (hash {hash})', 'pt.unknownVersion': 'No se pudo comprobar la versión',
+  'pt.otherBody': 'Los parches de Xenia de este juego son para: {list}. En otra versión apuntarían a otro sitio del código y romperían el juego, así que no se aplican.',
+  'pt.tryLive': 'Si tienes una actualización instalada, abre el juego y compruébalo desde el juego: puede coincidir con el parche de esa actualización.',
   'pt.compatible': 'Compatible con tu copia', 'pt.by': 'por {a}',
-  'pt.tuNote': 'Tienes una actualizacion (TU) instalada: la consola la aplica al arrancar y cambia el codigo. Usa "Aplicar en el juego", que comprueba la version real; la copia con parches es para el juego sin actualizar.',
+  'pt.tuNote': 'Tienes una actualización (TU) instalada: la consola la aplica al arrancar y cambia el código. Usa "Aplicar en el juego", que comprueba la versión real; la copia con parches es para el juego sin actualizar.',
   'pt.applyLive': 'Aplicar en el juego', 'pt.needRunning': 'Abre este juego en la consola para aplicarlo en vivo',
   'pt.copy': 'Crear copia con parches', 'pt.undo': 'Quitar parches',
-  'pt.auto': 'Aplicar siempre al abrir este juego (se comprueba la version cada vez)',
+  'pt.auto': 'Aplicar siempre al abrir este juego (se comprueba la versión cada vez)',
   'pt.appliedN': '{n} cambios aplicados en el juego en marcha. Se pierden al cerrarlo.',
-  'pt.howTip': 'En vivo no se toca ningun archivo. La copia es un .xex nuevo sin cifrar en la misma carpeta (el original queda igual). Si un juego se cuelga, quita su actualizacion y DLC o desmarca el parche.',
-  'pt.applying': 'Comprobando la version y aplicando...', 'pt.applied': 'Parches aplicados ({n} cambios)', 'pt.undone': 'Parches quitados ({n} cambios)',
-  'pt.copyQ': '¿Crear copia con parches?', 'pt.copyBody': 'Se crea un .xex nuevo, sin cifrar ni comprimir, con: {list}. El original no se modifica.',
+  'pt.howTip': 'En vivo no se toca ningún archivo. La copia es un .xex nuevo sin cifrar en la misma carpeta (el original queda igual). Si un juego se cuelga, quita su actualización y DLC o desmarca el parche.',
+  'pt.applying': 'Comprobando la versión y aplicando...', 'pt.applied': 'Parches aplicados ({n} cambios)', 'pt.undone': 'Parches quitados ({n} cambios)',
+  'pt.copyQ': '¿Crear copia con parches?', 'pt.copyBody': 'Se crea un .xex nuevo, sin cifrar, con: {list}. El original no se modifica.',
   'pt.copying': 'Creando la copia...', 'pt.copied': 'Copia creada: {name}', 'pt.playCopy': 'Jugar con parches',
-  'pt.autoDone': 'Parches aplicados a {name} ({n} cambios)', 'pt.autoHash': '{name} no es la version de tus parches guardados: no se aplicaron', 'pt.autoErr': 'No se pudieron aplicar los parches: {e}',
+  'pt.liveErr': 'No se pudo comprobar el juego en marcha ({e}); se usa la comprobación del archivo.',
+  'pt.autoDone': 'Parches aplicados a {name} ({n} cambios)', 'pt.autoHash': '{name} no es la versión de tus parches guardados: no se aplicaron', 'pt.autoErr': 'No se pudieron aplicar los parches: {e}',
 });
 Object.assign(window.I18N.en, {
   'games.fPatches': 'With patches', 'common.retry': window.I18N.en['common.retry'] || 'Retry',
@@ -821,5 +822,36 @@ Object.assign(window.I18N.en, {
   'pt.applying': 'Checking the version and applying...', 'pt.applied': 'Patches applied ({n} changes)', 'pt.undone': 'Patches removed ({n} changes)',
   'pt.copyQ': 'Create patched copy?', 'pt.copyBody': 'A new unencrypted, uncompressed .xex is created with: {list}. The original is not modified.',
   'pt.copying': 'Creating the copy...', 'pt.copied': 'Copy created: {name}', 'pt.playCopy': 'Play with patches',
+  'pt.liveErr': 'Could not check the running game ({e}); the file check is used.',
   'pt.autoDone': 'Patches applied to {name} ({n} changes)', 'pt.autoHash': '{name} is not the version of your saved patches: not applied', 'pt.autoErr': 'Could not apply the patches: {e}',
 });
+Object.assign(window.I18N.es, {
+  'live.lostWait': 'La consola {host} no responde (apagada o reiniciándose). Me reconecto sola en cuanto vuelva.',
+  'live.booting': 'La consola está arrancando… espero a que Aurora esté lista.',
+  'live.backSoon': 'La consola volvió. Reconectando…',
+  'live.rebooting': 'Reiniciando la consola… me reconecto sola en cuanto arranque.',
+  'live.retryNow': 'Probar ahora',
+});
+Object.assign(window.I18N.en, {
+  'live.lostWait': 'The console {host} isn’t responding (off or restarting). I’ll reconnect as soon as it’s back.',
+  'live.booting': 'The console is starting… waiting for Aurora to be ready.',
+  'live.backSoon': 'The console is back. Reconnecting…',
+  'live.rebooting': 'Restarting the console… I’ll reconnect as soon as it boots.',
+  'live.retryNow': 'Try now',
+});
+Object.assign(window.I18N.es, {
+  'pt.autoFixPkg': 'Hay parches para este juego: se comprueban con el juego abierto',
+  'pt.autoFixXex': 'Tu .xex no coincide tal cual; con la actualización instalada puede coincidir',
+  'pt.autoFixBody': 'Parches disponibles: {list}. La app abre el juego, espera a que cargue y compara su código en memoria (incluida la actualización que tengas instalada). Tarda menos de un minuto.',
+  'pt.openVerify': 'Abrir y comprobar', 'pt.opening': 'Abriendo el juego en la consola…', 'pt.loadingGame': 'El juego está cargando; en unos segundos se lee su código…',
+  'pt.openTimeout': 'El juego no llegó a abrirse en un minuto. Ábrelo desde la consola y pulsa Comprobar desde el juego.',
+});
+Object.assign(window.I18N.en, {
+  'pt.autoFixPkg': 'There are patches for this game: they are checked with the game running',
+  'pt.autoFixXex': 'Your .xex doesn’t match as is; with the installed update it may match',
+  'pt.autoFixBody': 'Available patches: {list}. The app starts the game, waits for it to load and compares its code in memory (including any update you have installed). It takes under a minute.',
+  'pt.openVerify': 'Start and check', 'pt.opening': 'Starting the game on the console…', 'pt.loadingGame': 'The game is loading; its code is read in a few seconds…',
+  'pt.openTimeout': 'The game didn’t start within a minute. Start it on the console and press Check from the game.',
+});
+Object.assign(window.I18N.es, { 'play.cheats': 'Trucos y parches', 'play.cheatsTitle': 'Trucos y parches · {name}' });
+Object.assign(window.I18N.en, { 'play.cheats': 'Cheats and patches', 'play.cheatsTitle': 'Cheats and patches · {name}' });

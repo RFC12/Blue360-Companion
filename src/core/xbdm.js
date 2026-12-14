@@ -728,4 +728,20 @@ async function sendFile(host, consolePath, data, opts = {}) {
   }
 }
 
-module.exports = { sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/**
+ * Llamada RPC (JRPC2/OpenRPC) esperando el resultado: la primera respuesta es "buf_addr=XXXXXXXX" y el resultado se
+ * pide reenviando "consolefeatures buf_addr=XXXXXXXX" hasta que deja de devolver el testigo. Devuelve el texto.
+ */
+async function rpcResult(host, cmd, { timeout = 8000, quiet = false } = {}) {
+  let r = await command(host, cmd, { timeout: 5000, quiet });
+  const end = Date.now() + timeout;
+  let m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
+  while (m && Date.now() < end) {
+    await wait(150);
+    r = await command(host, `consolefeatures buf_addr=${m[1]}`, { timeout: 5000, quiet: true });
+    m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
+  }
+  return { code: r.code, text: (r.text || '').trim(), pending: !!m };
+}
+
+module.exports = { rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

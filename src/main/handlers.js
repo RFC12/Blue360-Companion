@@ -340,6 +340,11 @@ handle('library:cancel', () => { scanCancel = true; return true; });
 handle('library:scan', async () => {
   scanCancel = false;
   const l = loadLib();
+  // sin el FTP de Aurora (consola reiniciandose, juego abierto) no se escanea: se perderia la biblioteca guardada
+  if (!ftp.target || !(await portOpen(ftp.target.host, ftp.target.port || 21, 2000))) {
+    const e = new Error('El FTP de Aurora no responde (la consola esta arrancando o hay un juego abierto). Tu biblioteca guardada no se toca; escanea cuando estes en Aurora.');
+    e.code = 'FTP_OFFLINE'; throw e;
+  }
   const defaults = await games.defaultRoots(ftp);
   const roots = [...defaults.filter((r) => !(l.hidden || []).includes(r)), ...(l.roots || [])];
   const cache = new Map((l.items || []).map((i) => [i.path, { size: i.size, titleId: i.titleId, name: i.name, version: i.version, disc: i.disc, kind: i.kind }]));
@@ -358,6 +363,11 @@ handle('library:scan', async () => {
     },
   });
   for (const it of items) delete it._thumb;
+  // un escaneo vacio con biblioteca guardada casi siempre es la consola desapareciendo a mitad: no se guarda
+  if (!items.length && (l.items || []).length && !(await portOpen(ftp.target.host, ftp.target.port || 21, 2000))) {
+    const e = new Error('La consola dejo de responder durante el escaneo. Tu biblioteca guardada no se toca.');
+    e.code = 'FTP_OFFLINE'; throw e;
+  }
   l.items = items;
   l.scannedAt = new Date().toISOString();
   saveLib(l);
@@ -437,6 +447,13 @@ watcher.start();
 handle('achievements:get', () => watcher.state);
 handle('achievements:refresh', () => watcher.tick());
 
+/** La consola volvio tras un reinicio o apagado: sesion FTP nueva y datos en cache olvidados. */
+handle('console:recovered', async () => {
+  ftp.dropSession();
+  liveVerify = null; liveApplied = [];
+  xexCache.clear();
+  return true;
+});
 handle('console:state', async () => {
   if (!ftp.target) return { connected: false };
   const host = ftp.target.host;

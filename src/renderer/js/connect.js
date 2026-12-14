@@ -155,16 +155,29 @@
     lostCount = gone ? lostCount + 1 : 0;
     if (lostCount >= 2 && !App.state.lost) {
       App.state.lost = true;
+      App.state.backCount = 0;
       document.documentElement.classList.add('console-lost');
-      App.toast(t('live.lost'));
-    } else if (!gone && App.state.lost) {
-      App.state.lost = false;
-      document.documentElement.classList.remove('console-lost');
-      App.toast(t('live.back'));
+      lostBanner(true);
       clearInterval(stateTimer);
-      stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 6000);
-      App.checkXbdm();
-      setTimeout(() => App.refresh(), 600); // la vista vuelve a leer la consola
+      stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 2000);
+    } else if (!gone && App.state.lost) {
+      // Al arrancar, xbdm contesta antes que Aurora: se espera a que la consola este lista de verdad (FTP de Aurora
+      // abierto, o un juego en marcha) dos veces seguidas antes de reconectar.
+      const r = s.running;
+      const ready = s.ftp || (r && r.path && !r.isDash);
+      App.state.backCount = ready ? (App.state.backCount || 0) + 1 : 0;
+      lostBanner(true, ready ? 'live.backSoon' : 'live.booting');
+      if (App.state.backCount >= 2) {
+        App.state.lost = false;
+        document.documentElement.classList.remove('console-lost');
+        await call(api.consola.recovered()).catch(() => {});
+        lostBanner(false);
+        App.toast(t('live.back'));
+        clearInterval(stateTimer);
+        stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 6000);
+        App.checkXbdm();
+        setTimeout(() => App.refresh(), 300); // la vista vuelve a leer la consola
+      }
     }
     App.state.live = s;
     if (s.xbdm !== App.state.xbdm) {
@@ -199,14 +212,30 @@
     if (wasFtp !== s.ftp) document.dispatchEvent(new CustomEvent('live-change', { detail: s }));
   };
 
+  /** Aviso fijo mientras la consola no esta: se reconecta sola, sin tener que desconectar. */
+  function lostBanner(on, key = 'live.lostWait') {
+    let el = document.getElementById('lostBanner');
+    if (!on) { if (el) el.remove(); return; }
+    if (!el) {
+      el = App.h('div', { id: 'lostBanner', class: 'lost-banner', role: 'status' },
+        App.h('div', { class: 'scan-ring busy', style: 'width:18px;height:18px' }, App.h('i'), App.h('i'), App.h('i'), App.h('i')),
+        App.h('span', { class: 'lb-text' }),
+        App.h('button', { class: 'btn ghost', onclick: () => App.refreshLive() }, t('live.retryNow')));
+      document.body.append(el);
+    }
+    el.querySelector('.lb-text').textContent = t(key, { host: App.state.conn ? App.state.conn.host : '' });
+  }
+
   /** Tras ordenar un reinicio: la app se queda conectada esperando a la consola (sin volver a la pantalla de conexion). */
   App.awaitReboot = () => {
     lostCount = 2;
     App.state.lost = true;
+    App.state.backCount = 0;
+    lostBanner(true, 'live.rebooting');
     document.documentElement.classList.add('console-lost');
     const el = $('#xbdmState'); el.textContent = t('live.lostPill'); el.className = 'xbdm lost';
     clearInterval(stateTimer);
-    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 3000);
+    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 2000);
     // cuando vuelva, refreshLive restaura el ritmo normal
   };
 

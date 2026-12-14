@@ -119,7 +119,19 @@
         App.achChip && App.achChip()),
       h('div', { class: 'np-actions' },
         h('button', { class: 'btn primary', onclick: quickSwitch }, icon('flow'), t('play.switchBtn')),
+        playing.titleId && (App.hasPatches(playing.titleId) || (App.trainerIds && App.trainerIds.has(playing.titleId.toUpperCase())))
+          ? h('button', { class: 'btn', onclick: () => cheatsSheet(playing, g) }, icon('bolt'), t('play.cheats')) : null,
         h('button', { class: 'btn ghost', onclick: () => App.rebootFlow(false) }, icon('home'), t('play.exit'))));
+  }
+
+  /** Trucos y parches del juego en marcha, sin salir de el. */
+  function cheatsSheet(run, g) {
+    const tid = run.titleId.toUpperCase();
+    App.sheet((close) => h('div', { class: 'cheats-sheet' },
+      h('h2', {}, t('play.cheatsTitle', { name: nameOf(run) })),
+      App.hasPatches(tid) ? App.patchBox({ live: true, titleId: tid }) : null,
+      App.trainerIds && App.trainerIds.has(tid) ? App.trainerBox(tid) : null,
+      h('div', { class: 'actions' }, h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onclick: close }, t('common.close')))));
   }
 
   /** Selector rapido: busca otro juego y lo abre cerrando el actual. */
@@ -237,7 +249,7 @@
   App.views.games = async (arg = {}) => {
     App.dropTarget = null;
     if (!App.trainerIds) App.loadTrainerIds();
-    if (!App.hasPatches('00000000') && !App._patchIdsLoaded) { App._patchIdsLoaded = true; App.loadPatchIds().then(() => { if (App.state.current === 'games') App.refresh(); }); }
+    if (!App._patchIdsLoaded) { App._patchIdsLoaded = true; App.loadPatchIds(); }
     const lib = await call(api.library.get());
     items = lib.items || [];
     const root = h('div', {});
