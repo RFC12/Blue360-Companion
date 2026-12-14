@@ -1,15 +1,20 @@
-Primera versión de **Blue360 Companion**: instala, configura y diagnostica Blue360 en tu Xbox 360 RGH/JTAG desde el PC.
+**Blue360 Companion 1.1**: la app pasa de gestionar Blue360 a gestionar toda tu Xbox 360 desde el PC.
+
+**Arreglado**
+- **Ya se puede navegar por la consola.** El servidor FTP de la Xbox 360 fecha sus listados así: `2009-01-01-10:10`. La versión anterior no los entendía y no podía entrar en las carpetas. Ahora un lector propio acepta ese formato, el Unix y el de MS-DOS, y las pruebas usan un servidor que responde exactamente como la consola.
+
+**Nuevo**
+- **Juegos:** biblioteca con portadas y nombres oficiales (XboxUnity), rejilla con inclinación 3D, carrusel 3D, búsqueda, filtros y rutas de búsqueda propias.
+- **Ejecutar en la consola** cualquier `.xex` desde la biblioteca o el explorador, si la consola carga `xbdm.xex`.
+- **Instalar** GOD, Arcade, Title Updates, DLC y juegos XEX arrastrándolos. Cada paquete va a `Content\0000000000000000\<TitleID>\<tipo>`.
+- **Archivos:** explorador completo con unidades, historial, ruta escribible, selección múltiple, arrastrar y soltar, carpetas enteras, editor de texto y cancelación de transferencias.
+- **Tienda:** temas de Aurora, scripts, filtros y homebrew desde sus repositorios oficiales.
+- **Diseño nuevo:** pivotes al estilo del panel de la Xbox 360, 5 temas (Xbox 360 verde por defecto) y animaciones que se pueden apagar.
+- **Diagnóstico** del FTP en Ajustes; la contraseña nunca aparece.
 
 **Descargas**
 - `Blue360-Companion-Setup-*.exe`: instalador para Windows 10/11.
-- `Blue360-Companion-Portable-*.exe`: versión portable, sin instalar.
-- `SHA256SUMS.txt`: huellas para comprobar las descargas.
+- `Blue360-Companion-Portable-*.exe`: versión portable.
+- `SHA256SUMS.txt`: huellas de las descargas.
 
-**Qué hace**
-- Encuentra tu consola en la red (FTP de Aurora/DashLaunch) y guarda la contraseña cifrada por Windows.
-- Te dice en una pantalla si Blue360 está instalado, activo y sin plugins que choquen.
-- Mapa de memoria de los plugins de `launch.ini`: ve qué plugins piden la misma zona y cuál no podrá arrancar.
-- Instala Blue360 (oficial, Ultimate o tus propios `.xex`) con respaldo previo y la misma lógica de `launch.ini` que el Manager.
-- Explorador de archivos, lector de registros con búsqueda y respaldos con restauración exacta.
-
-Windows puede mostrar un aviso de SmartScreen porque el instalador no tiene firma de código: pulsa "Más información" y "Ejecutar de todas formas".
+Windows puede mostrar SmartScreen porque el instalador no lleva firma de código: pulsa "Más información" y luego "Ejecutar de todas formas".

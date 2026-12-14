@@ -8,6 +8,7 @@
 const KEY_ENTRY_POINT = 0x00010100;
 const KEY_IMAGE_BASE = 0x00010201;
 const KEY_ORIGINAL_PE_NAME = 0x000183ff;
+const KEY_EXECUTION_INFO = 0x00040006;
 
 const MODULE_FLAGS = {
   0x01: 'titulo',
@@ -53,8 +54,24 @@ function parseXex(buf) {
       originalName = buf.toString('latin1', nameOff + 4, nameOff + len).replace(/\0.*$/, '');
     }
   }
+  // Informacion de ejecucion: MediaID, version, version base, TitleID, plataforma, tipo, disco N de M
+  let exec = null;
+  const execOff = headers[KEY_EXECUTION_INFO];
+  if (execOff && execOff + 0x18 <= buf.length) {
+    exec = {
+      mediaId: buf.readUInt32BE(execOff),
+      version: buf.readUInt32BE(execOff + 4),
+      baseVersion: buf.readUInt32BE(execOff + 8),
+      titleId: buf.readUInt32BE(execOff + 12),
+      discNumber: buf[execOff + 18],
+      discCount: buf[execOff + 19],
+    };
+  }
   return {
     moduleFlags,
+    titleId: exec ? exec.titleId : null,
+    titleIdHex: exec ? exec.titleId.toString(16).toUpperCase().padStart(8, '0') : null,
+    exec,
     flags: Object.entries(MODULE_FLAGS).filter(([bit]) => moduleFlags & Number(bit)).map(([, n]) => n),
     isDll: (moduleFlags & 0x08) !== 0,
     base,
@@ -62,7 +79,7 @@ function parseXex(buf) {
     end: base !== null && imageSize !== null ? base + imageSize : null,
     entryPoint: headers[KEY_ENTRY_POINT] !== undefined ? headers[KEY_ENTRY_POINT] : null,
     originalName,
-    headerBytesNeeded: Math.max(peOffset, securityOffset + 0x114),
+    headerBytesNeeded: Math.max(peOffset, securityOffset + 0x114, execOff ? execOff + 0x18 : 0),
   };
 }
 

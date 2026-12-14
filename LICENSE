@@ -24,5 +24,6 @@ SOFTWARE.
 Third-party components
 - Selawik font (src/renderer/assets/fonts): SIL Open Font License 1.1, see Selawik_OFL.txt.
 - basic-ftp (runtime dependency): MIT.
+- fflate (runtime dependency): MIT.
 - Electron: MIT.
 Blue360 is a project by sebastian09781 (MIT), based on BT360 by Tupapa2712. This app only manages its files.

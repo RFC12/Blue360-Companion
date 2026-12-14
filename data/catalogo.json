@@ -1,0 +1,469 @@
+{
+ "version": 1,
+ "updated": "2026-12-13",
+ "categories": {
+  "skin": "Temas de Aurora",
+  "script": "Scripts de Aurora",
+  "filter": "Filtros de Aurora",
+  "homebrew": "Homebrew",
+  "tool": "Herramientas para PC"
+ },
+ "items": [
+  {
+   "id": "catppuccin",
+   "category": "skin",
+   "name": "Catppuccin",
+   "author": "Catppuccin",
+   "license": "MIT",
+   "description": "Tema pastel suave para Aurora en 4 estilos y 15 colores de acento.",
+   "homepage": "https://github.com/catppuccin/aurora",
+   "variants": {
+    "flavor": {
+     "label": "Estilo",
+     "options": [
+      "Latte",
+      "Frappe",
+      "Macchiato",
+      "Mocha"
+     ],
+     "default": "Mocha"
+    },
+    "color": {
+     "label": "Color",
+     "options": [
+      "Rosewater",
+      "Flamingo",
+      "Pink",
+      "Mauve",
+      "Red",
+      "Maroon",
+      "Peach",
+      "Yellow",
+      "Green",
+      "Teal",
+      "Sky",
+      "Sapphire",
+      "Blue",
+      "Lavender",
+      "Gray"
+     ],
+     "default": "Green"
+    }
+   },
+   "install": {
+    "type": "file",
+    "url": "https://raw.githubusercontent.com/catppuccin/aurora/main/themes/Catppuccin-{flavor}-{color}.xzp",
+    "dest": "{aurora}/Skins"
+   },
+   "after": "En Aurora: pulsa B > Skin > Change y elige el tema. Luego Back > Restart."
+  },
+  {
+   "id": "xboxone-experience",
+   "category": "skin",
+   "name": "Xbox One Experience",
+   "author": "juanoliveira82",
+   "license": null,
+   "description": "Skin de Aurora inspirada en el panel de Xbox One.",
+   "homepage": "https://github.com/juanoliveira82/aurora-skins",
+   "install": {
+    "type": "file",
+    "url": "https://raw.githubusercontent.com/juanoliveira82/aurora-skins/master/XboxOneExperience-Skin/XboxOneExperience.xzp",
+    "dest": "{aurora}/Skins"
+   },
+   "after": "En Aurora: pulsa B > Skin > Change y elige el tema. Luego Back > Restart."
+  },
+  {
+   "id": "aurora-consoleinfo",
+   "category": "script",
+   "name": "Información de la consola",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Muestra datos del sistema y la consola.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/ConsoleInfo",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/ConsoleInfo",
+    "dest": "{aurora}/User/Scripts/Utility/ConsoleInfo"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-temperaturemanager",
+   "category": "script",
+   "name": "Gestor de temperatura",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Ajusta los ventiladores y vigila la temperatura.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/TemperatureManager",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/TemperatureManager",
+    "dest": "{aurora}/User/Scripts/Utility/TemperatureManager"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-tempviewer",
+   "category": "script",
+   "name": "Ver temperaturas",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Muestra las temperaturas de CPU, GPU, memoria y placa.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/TempViewer",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/TempViewer",
+    "dest": "{aurora}/User/Scripts/Utility/TempViewer"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-skindownloader",
+   "category": "script",
+   "name": "Descargador de skins",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Descarga skins para Aurora desde la consola.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/SkinDownloader",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/SkinDownloader",
+    "dest": "{aurora}/User/Scripts/Utility/SkinDownloader"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-tudownloader",
+   "category": "script",
+   "name": "Descargador de Title Updates",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Busca e instala Title Updates desde la consola.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/TUDownloader",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/TUDownloader",
+    "dest": "{aurora}/User/Scripts/Utility/TUDownloader"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-titleupdateenabler",
+   "category": "script",
+   "name": "Activar Title Updates",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Activa las actualizaciones ya instaladas de tus juegos.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/TitleUpdateEnabler",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/TitleUpdateEnabler",
+    "dest": "{aurora}/User/Scripts/Utility/TitleUpdateEnabler"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-tulocationfix",
+   "category": "script",
+   "name": "Reparar ubicación de TU",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Mueve los Title Updates a la carpeta donde Aurora los busca.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/TuLocationFix",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/TuLocationFix",
+    "dest": "{aurora}/User/Scripts/Utility/TuLocationFix"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-homebrewstore",
+   "category": "script",
+   "name": "Homebrew Store",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Tienda de juegos, apps y emuladores homebrew para Aurora.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/HomebrewStore",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/HomebrewStore",
+    "dest": "{aurora}/User/Scripts/Utility/HomebrewStore"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-discinstaller",
+   "category": "script",
+   "name": "Instalar disco",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Instala el juego del disco en el disco duro.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/DiscInstaller",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/DiscInstaller",
+    "dest": "{aurora}/User/Scripts/Utility/DiscInstaller"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-discripper",
+   "category": "script",
+   "name": "Copiar disco",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Copia el juego del disco a una carpeta.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/DiscRipper",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/DiscRipper",
+    "dest": "{aurora}/User/Scripts/Utility/DiscRipper"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-dvdeject",
+   "category": "script",
+   "name": "Expulsar disco",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Abre la bandeja desde Aurora.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/DVDEject",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/DVDEject",
+    "dest": "{aurora}/User/Scripts/Utility/DVDEject"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-exportgameslist",
+   "category": "script",
+   "name": "Exportar lista de juegos",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Guarda la lista de tus juegos en un archivo.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/ExportGamesList",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/ExportGamesList",
+    "dest": "{aurora}/User/Scripts/Utility/ExportGamesList"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-dbcleaner",
+   "category": "script",
+   "name": "Limpiar base de datos",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Borra de la base de datos de Aurora los juegos que ya no existen.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/DBCleaner",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/DBCleaner",
+    "dest": "{aurora}/User/Scripts/Utility/DBCleaner"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-freemydisk",
+   "category": "script",
+   "name": "Liberar espacio",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Ayuda a encontrar lo que ocupa espacio en el disco.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/FreeMyDisk",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/FreeMyDisk",
+    "dest": "{aurora}/User/Scripts/Utility/FreeMyDisk"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-networkspeedcheck",
+   "category": "script",
+   "name": "Velocidad de red",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Mide la velocidad de la conexión de la consola.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/NetworkSpeedCheck",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/NetworkSpeedCheck",
+    "dest": "{aurora}/User/Scripts/Utility/NetworkSpeedCheck"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-weather",
+   "category": "script",
+   "name": "Tiempo",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Muestra el pronóstico del tiempo en Aurora.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/Weather",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/Weather",
+    "dest": "{aurora}/User/Scripts/Utility/Weather"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-howlongtobeat",
+   "category": "script",
+   "name": "HowLongToBeat",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Cuánto dura cada juego según HowLongToBeat.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/HowLongToBeat",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/HowLongToBeat",
+    "dest": "{aurora}/User/Scripts/Utility/HowLongToBeat"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-xefuspoofer",
+   "category": "script",
+   "name": "Xefu Spoofer",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Elige qué emulador de Xbox original usar.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/XefuSpoofer",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/XefuSpoofer",
+    "dest": "{aurora}/User/Scripts/Utility/XefuSpoofer"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "aurora-textviewer",
+   "category": "script",
+   "name": "Visor de texto",
+   "author": "XboxUnity",
+   "license": null,
+   "description": "Lee archivos de texto desde Aurora.",
+   "homepage": "https://github.com/XboxUnity/AuroraScripts/tree/master/UtilityScripts/TextViewer",
+   "install": {
+    "type": "githubDir",
+    "repo": "XboxUnity/AuroraScripts",
+    "ref": "master",
+    "dir": "UtilityScripts/TextViewer",
+    "dest": "{aurora}/User/Scripts/Utility/TextViewer"
+   },
+   "after": "En Aurora: Back > Scripts > Utility Scripts."
+  },
+  {
+   "id": "coop-filters",
+   "category": "filter",
+   "name": "Filtros de juegos cooperativos",
+   "author": "Mte90",
+   "license": "GPL-3.0",
+   "description": "Filtros para ver solo los juegos con cooperativo local de 2 o 4 jugadores.",
+   "homepage": "https://github.com/Mte90/AuroraLocalCoopFilters",
+   "install": {
+    "type": "files",
+    "urls": [
+     "https://github.com/Mte90/AuroraLocalCoopFilters/releases/download/1.0.0/Coop2.lua",
+     "https://github.com/Mte90/AuroraLocalCoopFilters/releases/download/1.0.0/Coop4.lua"
+    ],
+    "dest": "{aurora}/User/Scripts/Content/Filters"
+   },
+   "after": "En Aurora: pulsa B > Filters y elige Coop2 o Coop4."
+  },
+  {
+   "id": "orbit",
+   "category": "homebrew",
+   "name": "Orbit",
+   "author": "noahjrc",
+   "license": "GPL-3.0",
+   "description": "Lanzador homebrew con estanterías de juegos y portadas.",
+   "homepage": "https://github.com/noahjrc/Orbit",
+   "install": {
+    "type": "githubRelease",
+    "repo": "noahjrc/Orbit",
+    "asset": "\\.zip$",
+    "dest": "{drive}/Apps"
+   },
+   "after": "Abre Apps/Orbit/Orbit.xex desde Aurora."
+  },
+  {
+   "id": "aurora",
+   "category": "homebrew",
+   "name": "Aurora",
+   "author": "Phoenix",
+   "license": null,
+   "description": "El panel alternativo más usado. Se descarga desde XboxUnity.",
+   "homepage": "https://consolemods.org/wiki/Xbox_360:Aurora",
+   "install": {
+    "type": "link"
+   }
+  },
+  {
+   "id": "aurora-asset-editor",
+   "category": "tool",
+   "name": "Aurora Asset Editor",
+   "author": "XboxUnity",
+   "license": "Unlicense",
+   "description": "Programa para PC que cambia portadas y fondos de los juegos de Aurora.",
+   "homepage": "https://github.com/XboxUnity/AuroraAssetEditor",
+   "install": {
+    "type": "link"
+   }
+  },
+  {
+   "id": "xecli",
+   "category": "tool",
+   "name": "XeCLI",
+   "author": "SaveEditors",
+   "license": "GPL-3.0",
+   "description": "Herramientas de terminal para consolas RGH/JTAG: xbdm, JRPC2 y FTP.",
+   "homepage": "https://github.com/SaveEditors/xecli",
+   "install": {
+    "type": "link"
+   }
+  }
+ ]
+}

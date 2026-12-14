@@ -1,0 +1,309 @@
+'use strict';
+/* Nucleo de la interfaz: utilidades, dialogos, menu contextual, transferencias y navegacion entre pivotes.
+   Todo lo que viene de la consola se inserta como texto (nunca como HTML). */
+(() => {
+  const api = window.companion;
+  const App = (window.App = { api, views: {}, state: { lang: 'es', theme: 'xbox', motion: true, conn: null, xbdm: false, current: 'home', gamesDir: '/Hdd1/Games' } });
+
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+  App.$ = $;
+  App.$$ = $$;
+
+  App.t = function t(key, vars = {}) {
+    const L = window.I18N[App.state.lang] || window.I18N.es;
+    const s = L[key] !== undefined ? L[key] : window.I18N.es[key] !== undefined ? window.I18N.es[key] : key;
+    return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
+  };
+  const t = App.t;
+
+  App.h = function h(tag, attrs = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style') el.style.cssText = v; // CSSOM: permitido por la CSP
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else el.setAttribute(k, v);
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid === null || kid === undefined || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  };
+  const h = App.h;
+
+  App.icon = (id, cls) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    if (cls) s.setAttribute('class', cls);
+    const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    u.setAttribute('href', `#i-${id}`);
+    s.append(u);
+    return s;
+  };
+  App.hex = (n) => (n === null || n === undefined ? '—' : '0x' + n.toString(16).toUpperCase().padStart(8, '0'));
+  App.size = (b) => {
+    if (b === null || b === undefined || Number.isNaN(b)) return '';
+    if (b < 1024) return `${b} B`;
+    if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
+    if (b < 1073741824) return `${(b / 1048576).toFixed(1)} MB`;
+    return `${(b / 1073741824).toFixed(2)} GB`;
+  };
+  App.call = async (promise) => {
+    const r = await promise;
+    if (!r.ok) throw new Error(r.error);
+    return r.data;
+  };
+  App.joinPath = (dir, name) => `${dir.replace(/\/$/, '')}/${name}`;
+  App.parent = (p) => p.replace(/\/[^/]+\/?$/, '') || '/';
+  App.base = (p) => p.split('/').filter(Boolean).pop() || '/';
+
+  /* ---------- Aviso ---------- */
+  let toastTimer;
+  App.toast = (msg, bad = false) => {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.className = 'toast' + (bad ? ' bad' : '');
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, bad ? 8000 : 4000);
+  };
+
+  /* ---------- Dialogos ---------- */
+  App.confirm = (title, body, yes, { danger = false } = {}) => new Promise((resolve) => {
+    const d = $('#confirm');
+    $('#confirmTitle').textContent = title;
+    const b = $('#confirmBody');
+    b.textContent = '';
+    if (body instanceof Node) b.append(body); else b.textContent = body || '';
+    const y = $('#confirmYes');
+    y.textContent = yes;
+    y.className = danger ? 'btn danger' : 'btn primary';
+    $('#confirmNo').textContent = t('common.cancel');
+    $('#confirmNo').hidden = false;
+    const done = (v) => { d.close(); resolve(v); };
+    y.onclick = () => done(true);
+    $('#confirmNo').onclick = () => done(false);
+    d.oncancel = () => resolve(false);
+    d.showModal();
+  });
+  App.prompt = (title, value, label) => new Promise((resolve) => {
+    const d = $('#confirm');
+    $('#confirmTitle').textContent = title;
+    const input = h('input', { value: value || '', spellcheck: 'false', 'aria-label': label || title });
+    const b = $('#confirmBody');
+    b.textContent = '';
+    b.append(input);
+    $('#confirmYes').textContent = t('common.ok');
+    $('#confirmYes').className = 'btn primary';
+    $('#confirmNo').textContent = t('common.cancel');
+    const done = (v) => { d.close(); resolve(v); };
+    $('#confirmYes').onclick = () => done(input.value.trim() || null);
+    $('#confirmNo').onclick = () => done(null);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(input.value.trim() || null); } });
+    d.oncancel = () => resolve(null);
+    d.showModal();
+    input.focus();
+    const dot = input.value.lastIndexOf('.');
+    input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
+  });
+  /** Hoja grande (editor, detalles). build(close) devuelve el contenido. */
+  App.sheet = (build) => {
+    const d = $('#sheet');
+    const body = $('#sheetBody');
+    body.textContent = '';
+    const close = () => d.close();
+    body.append(build(close));
+    d.showModal();
+    return close;
+  };
+
+  /* ---------- Menu contextual ---------- */
+  App.menu = (x, y, items) => {
+    const m = $('#ctx');
+    m.textContent = '';
+    for (const it of items) {
+      if (it === '-') { m.append(h('hr')); continue; }
+      if (!it) continue;
+      m.append(h('button', { class: it.danger ? 'danger' : '', disabled: it.disabled, role: 'menuitem', onclick: () => { hideMenu(); it.run(); } }, App.icon(it.icon || 'file'), it.label));
+    }
+    m.hidden = false;
+    const r = m.getBoundingClientRect();
+    m.style.left = `${Math.min(x, innerWidth - r.width - 8)}px`;
+    m.style.top = `${Math.min(y, innerHeight - r.height - 8)}px`;
+    const first = m.querySelector('button:not(:disabled)');
+    if (first) first.focus();
+  };
+  function hideMenu() { $('#ctx').hidden = true; }
+  addEventListener('click', (e) => { if (!$('#ctx').contains(e.target)) hideMenu(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
+  addEventListener('blur', hideMenu);
+
+  /* ---------- Inclinacion 3D al pasar el raton ---------- */
+  App.tilt = (el, target = el, max = 12) => {
+    el.addEventListener('pointermove', (e) => {
+      if (!App.state.motion) return;
+      const r = el.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      target.style.setProperty('--ry', `${(px * max).toFixed(2)}deg`);
+      target.style.setProperty('--rx', `${(-py * max).toFixed(2)}deg`);
+      el.style.setProperty('--mx', `${((px + 0.5) * 100).toFixed(1)}%`);
+      el.style.setProperty('--my', `${((py + 0.5) * 100).toFixed(1)}%`);
+    });
+    el.addEventListener('pointerleave', () => { target.style.setProperty('--ry', '0deg'); target.style.setProperty('--rx', '0deg'); });
+  };
+
+  /* ---------- Portadas (cache en memoria; el proceso principal guarda en disco) ---------- */
+  const artCache = new Map();
+  App.art = (tid) => {
+    if (!tid) return Promise.resolve({ icon: null, cover: null });
+    if (!artCache.has(tid)) artCache.set(tid, App.call(api.art.get(tid)).catch(() => ({ icon: null, cover: null })));
+    return artCache.get(tid);
+  };
+  App.coverEl = (game, { big = false } = {}) => {
+    const title = game.officialName || game.name || game.titleId || '?';
+    const ph = h('div', { class: 'ph' }, h('div', {}, title));
+    const box = h('div', { class: 'cover' }, ph, h('div', { class: 'shine' }));
+    App.art(game.titleId).then((a) => {
+      if (a.cover) {
+        const img = h('img', { src: a.cover, alt: '', draggable: 'false' });
+        img.addEventListener('load', () => ph.remove());
+        img.addEventListener('error', () => img.remove());
+        box.prepend(img);
+      } else if (a.icon) {
+        const img = h('img', { src: a.icon, alt: '' });
+        img.addEventListener('error', () => img.remove());
+        ph.firstChild.prepend(img);
+      }
+    });
+    if (big) box.classList.add('big');
+    return box;
+  };
+  App.kindLabel = (k) => ({ xex: 'XEX', god: 'GOD', xbla: 'Arcade', installed: t('kind.installed'), 'xbox-classic': 'Xbox', demo: 'Demo', tu: 'TU', dlc: 'DLC' }[k] || k);
+
+  /* ---------- Transferencias ---------- */
+  let tStart = 0;
+  let lastP = null;
+  let hideTimer;
+  function speed(p) {
+    if (!p || !p.elapsed || !p.done) return '';
+    const bps = p.done / (p.elapsed / 1000);
+    const left = p.total > p.done && bps > 0 ? (p.total - p.done) / bps : 0;
+    const eta = left > 0 ? ` · ${left > 90 ? `${Math.round(left / 60)} min` : `${Math.round(left)} s`}` : '';
+    return `${App.size(Math.round(bps))}/s${eta}`;
+  }
+  App.onTransfer = (p) => {
+    const dock = $('#dock');
+    clearTimeout(hideTimer);
+    dock.hidden = false;
+    $('#dockLabel').textContent = p.label || '';
+    const bar = $('#dockBar');
+    if (p.state === 'start') {
+      tStart = Date.now();
+      dock.className = 'dock';
+      $('#dockFile').textContent = t('dock.preparing');
+      bar.parentElement.classList.add('indet');
+      $('#dockBytes').textContent = '';
+      $('#dockSpeed').textContent = '';
+      $('#dockCancel').hidden = false;
+    } else if (p.state === 'progress') {
+      lastP = p;
+      bar.parentElement.classList.remove('indet');
+      const pct = p.total ? Math.min(100, (p.done / p.total) * 100) : 0;
+      bar.style.width = `${pct.toFixed(1)}%`;
+      if (p.file) $('#dockFile').textContent = `${p.index || ''}${p.count ? `/${p.count}` : ''}  ${p.file}`;
+      if (p.total > 1000 || p.file) $('#dockBytes').textContent = `${App.size(p.done)} / ${App.size(p.total)}`;
+      $('#dockSpeed').textContent = speed(p);
+    } else {
+      bar.parentElement.classList.remove('indet');
+      $('#dockCancel').hidden = true;
+      if (p.state === 'done') {
+        bar.style.width = '100%';
+        dock.className = 'dock done';
+        $('#dockFile').textContent = t('dock.done', { s: Math.max(1, Math.round((Date.now() - tStart) / 1000)) });
+      } else {
+        dock.className = 'dock failed';
+        $('#dockFile').textContent = p.state === 'cancelled' ? t('dock.cancelled') : p.error || '';
+      }
+      hideTimer = setTimeout(() => { dock.hidden = true; }, p.state === 'done' ? 3500 : 7000);
+    }
+  };
+  App.lastTransfer = () => lastP;
+
+  /* ---------- Navegacion entre pivotes ---------- */
+  const ORDER = ['home', 'games', 'files', 'install', 'blue360', 'store', 'settings'];
+  function placeGlow() {
+    const a = $('.piv.active');
+    const g = $('#pivGlow');
+    if (!a || !g) return;
+    g.style.left = `${a.offsetLeft}px`;
+    g.style.width = `${a.offsetWidth}px`;
+  }
+  addEventListener('resize', placeGlow);
+  App.loading = () => h('div', { class: 'loading' }, h('div', { class: 'scan-ring busy' }, h('i'), h('i'), h('i'), h('i')), t('common.loading'));
+  App.errorBox = (err) => h('div', { class: 'callout' }, App.icon('warn'), h('div', {}, h('b', {}, t('common.errorTitle')), h('p', {}, err.message || String(err))));
+  App.pageHead = (title, sub, ...actions) => h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, title), sub ? h('p', {}, sub) : null), h('span', { class: 'grow' }), actions.length ? h('div', { class: 'toolbar' }, actions) : null);
+
+  let navSeq = 0;
+  App.go = async (name, arg) => {
+    const prev = App.state.current;
+    App.state.current = name;
+    const seq = ++navSeq;
+    $$('.piv').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+    placeGlow();
+    const v = $('#view');
+    const dir = ORDER.indexOf(name) >= ORDER.indexOf(prev) ? '34px' : '-34px';
+    const page = h('div', { class: 'page', style: `--from:${dir}` });
+    v.textContent = '';
+    v.append(page);
+    page.append(App.loading());
+    try {
+      const node = await App.views[name](arg);
+      if (seq !== navSeq) return;
+      page.textContent = '';
+      page.append(node);
+    } catch (err) {
+      if (seq !== navSeq) return;
+      page.textContent = '';
+      page.append(App.errorBox(err));
+    }
+    v.scrollTop = 0;
+  };
+  App.refresh = () => App.go(App.state.current, App.state.lastArg);
+
+  App.applyTheme = () => {
+    document.documentElement.dataset.theme = App.state.theme;
+    document.documentElement.classList.toggle('no-motion', !App.state.motion);
+  };
+  App.applyStatic = () => {
+    document.documentElement.lang = App.state.lang;
+    $$('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+    $$('[data-t-title]').forEach((el) => { el.title = t(el.dataset.tTitle); el.setAttribute('aria-label', t(el.dataset.tTitle)); });
+    placeGlow();
+  };
+  App.placeGlow = placeGlow;
+
+  /* ---------- Arrastrar desde el Explorador ---------- */
+  let dragDepth = 0;
+  App.dropTarget = null; // {text, onDrop(paths)} que pone la vista activa
+  addEventListener('dragenter', (e) => {
+    if (!App.dropTarget || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
+    dragDepth++;
+    $('#dropText').textContent = App.dropTarget.text;
+    $('#dropVeil').hidden = false;
+  });
+  App.endDrag = () => { dragDepth = 0; $('#dropVeil').hidden = true; };
+  addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#dropVeil').hidden = true; } });
+  addEventListener('dragover', (e) => { if (App.dropTarget) e.preventDefault(); });
+  addEventListener('drop', (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    $('#dropVeil').hidden = true;
+    if (!App.dropTarget || !e.dataTransfer) return;
+    const paths = [...e.dataTransfer.files].map((f) => api.pathFor(f)).filter(Boolean);
+    if (paths.length) App.dropTarget.onDrop(paths, e);
+  });
+})();

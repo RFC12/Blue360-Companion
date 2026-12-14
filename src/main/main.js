@@ -11,6 +11,11 @@ const { XboxFtp } = require('../core/xboxftp');
 const discover = require('../core/discover');
 const b360 = require('../core/blue360');
 const { parseXex, HEAD_BYTES } = require('../core/xex');
+const { XboxFtp: FtpClass } = require('../core/xboxftp');
+const games = require('../core/games');
+const content = require('../core/content');
+const xbdm = require('../core/xbdm');
+const catalog = require('../core/catalog');
 
 const ftp = new XboxFtp();
 let win = null;
@@ -21,7 +26,7 @@ const backupsRoot = () => path.join(dataDir(), 'respaldos');
 
 /* ---------------- Ajustes y credenciales ---------------- */
 function loadSettings() {
-  try { return JSON.parse(fss.readFileSync(settingsFile(), 'utf8')); } catch (_) { return { consoles: [], lang: 'es' }; }
+  try { return JSON.parse(fss.readFileSync(settingsFile(), 'utf8')); } catch (_) { return { consoles: [], lang: 'es', theme: 'xbox', motion: true }; }
 }
 function saveSettings(s) {
   fss.mkdirSync(dataDir(), { recursive: true });
@@ -58,11 +63,11 @@ async function backupFile(name, buf, remotePath) {
 /* ---------------- Ventana ---------------- */
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 1040,
-    minHeight: 680,
-    backgroundColor: '#EEF1F4',
+    width: 1360,
+    height: 860,
+    minWidth: 1080,
+    minHeight: 700,
+    backgroundColor: '#0b0f0b',
     title: 'Blue360 Companion',
     icon: path.join(__dirname, '..', 'renderer', 'assets', 'icon.png'),
     autoHideMenuBar: true,
@@ -78,6 +83,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   ftp.onProgress = (info) => { if (win) win.webContents.send('progress', { bytes: info.bytes, name: info.name, type: info.type }); };
+  ftp.logFile = path.join(dataDir(), 'registro-ftp.log');
 }
 
 function send(channel, payload) { if (win) win.webContents.send(channel, payload); }
@@ -91,9 +97,13 @@ function handle(name, fn) {
 
 handle('settings:get', () => {
   const s = loadSettings();
-  return { lang: s.lang || 'es', consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
+  return { lang: s.lang || 'es', theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
+handle('settings:set', ({ key, value }) => {
+  if (!['theme', 'motion', 'gamesDir'].includes(key)) throw new Error('Ajuste desconocido');
+  const s = loadSettings(); s[key] = value; saveSettings(s); return value;
+});
 handle('settings:forget', (host) => { const s = loadSettings(); s.consoles = (s.consoles || []).filter((c) => c.host !== host); saveSettings(s); return true; });
 
 handle('discover:scan', async () => {
@@ -216,6 +226,158 @@ handle('backups:restore', async ({ dir, name }) => {
   await ftp.upload(entry.remote, buf);
   return entry.remote;
 });
+
+/* ---------------- Registro del protocolo FTP ---------------- */
+handle('ftp:log', () => ({ lines: ftp.logLines.slice(-300), file: ftp.logFile }));
+handle('ftp:logOpen', () => shell.showItemInFolder(ftp.logFile));
+
+/* ---------------- Transferencias con progreso ---------------- */
+let transferBusy = false;
+async function runTransfer(label, fn) {
+  if (transferBusy) throw new Error('Ya hay una transferencia en curso; espera a que termine o cancelala');
+  transferBusy = true;
+  const started = Date.now();
+  send('transfer', { state: 'start', label });
+  try {
+    const r = await fn((p) => send('transfer', { state: 'progress', label, ...p, elapsed: Date.now() - started }));
+    send('transfer', { state: 'done', label, ...r });
+    return r;
+  } catch (err) {
+    send('transfer', { state: err.cancelled ? 'cancelled' : 'error', label, error: err.message });
+    throw err;
+  } finally {
+    transferBusy = false;
+  }
+}
+handle('transfer:cancel', () => { ftp.cancel(); return true; });
+
+handle('files:uploadPaths', async ({ paths, dest }) => {
+  const plan = await FtpClass.planUpload(paths, dest);
+  return runTransfer(`Subiendo a ${dest}`, (onP) => ftp.uploadPlan(plan, onP));
+});
+handle('files:pickUpload', async ({ dest, folders }) => {
+  const r = await dialog.showOpenDialog(win, { title: folders ? 'Elige carpetas para subir' : 'Elige archivos para subir', properties: [folders ? 'openDirectory' : 'openFile', 'multiSelections'] });
+  if (r.canceled || !r.filePaths.length) return null;
+  const plan = await FtpClass.planUpload(r.filePaths, dest);
+  return runTransfer(`Subiendo a ${dest}`, (onP) => ftp.uploadPlan(plan, onP));
+});
+handle('files:downloadItems', async (items) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Elige donde guardar en el PC', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths.length) return null;
+  const plan = await ftp.planDownload(items, r.filePaths[0]);
+  await runTransfer('Descargando al PC', (onP) => ftp.downloadPlan(plan, onP));
+  return r.filePaths[0];
+});
+handle('files:removeRecursive', async ({ path: p, isDir }) => {
+  if (!isDir) {
+    newBackupSession('borrado');
+    const st = await ftp.stat(p);
+    if (st && st.size < 64 * 1024 * 1024) await backupFile(p.replace(/^\//, '').replace(/\//g, '_'), await ftp.download(p), p);
+    return ftp.remove(p);
+  }
+  return ftp.removeDir(p);
+});
+handle('files:readText', async (p) => {
+  const st = await ftp.stat(p);
+  if (st && st.size > 2 * 1024 * 1024) throw new Error('El archivo es demasiado grande para verlo aqui; descargalo');
+  return (await ftp.download(p)).toString('latin1');
+});
+handle('files:writeText', async ({ path: p, text }) => {
+  newBackupSession('edicion');
+  try { await backupFile(p.replace(/^\//, '').replace(/\//g, '_'), await ftp.download(p), p); } catch (_) { /* archivo nuevo */ }
+  await ftp.upload(p, Buffer.from(text, 'latin1'));
+  return true;
+});
+handle('files:xexInfo', async (p) => {
+  let head = await ftp.download(p, 16384);
+  let x = parseXex(head);
+  if (x.headerBytesNeeded > head.length && x.headerBytesNeeded < 1048576) { head = await ftp.download(p, x.headerBytesNeeded + 16); x = parseXex(head); }
+  const name = x.titleIdHex ? await art.titleName(x.titleIdHex) : null;
+  return { ...x, exec: x.exec, name };
+});
+
+/* ---------------- Ejecutar en la consola (xbdm) ---------------- */
+handle('xbdm:probe', () => (ftp.target ? xbdm.probe(ftp.target.host) : false));
+handle('xbdm:launch', (p) => {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  return xbdm.launch(ftp.target.host, p);
+});
+
+/* ---------------- Instalar juegos y contenido ---------------- */
+handle('content:pick', async (kind) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: kind === 'folder' ? 'Elige la carpeta del juego (con default.xex) o una carpeta con paquetes' : 'Elige paquetes GOD, Title Updates, DLC o .xex',
+    properties: [kind === 'folder' ? 'openDirectory' : 'openFile', 'multiSelections'],
+  });
+  return r.canceled ? null : r.filePaths;
+});
+handle('content:analyze', (paths) => content.analyze(paths));
+handle('content:install', async ({ units, opts }) => {
+  const plan = await content.plan(units, opts);
+  const r = await runTransfer('Instalando en la consola', (onP) => ftp.uploadPlan(plan, onP));
+  return { ...r, destinations: units.filter((u) => u.type !== 'unsupported').map((u) => content.destinationOf(u, opts)) };
+});
+
+/* ---------------- Biblioteca ---------------- */
+const art = new games.Art(path.join(dataDir(), 'arte'));
+const libFile = () => path.join(dataDir(), 'biblioteca', `${(ftp.target ? ftp.target.host : 'consola').replace(/[^\w.-]/g, '_')}.json`);
+function loadLib() { try { return JSON.parse(fss.readFileSync(libFile(), 'utf8')); } catch (_) { return { items: [], roots: [], hidden: [] }; } }
+function saveLib(l) { fss.mkdirSync(path.dirname(libFile()), { recursive: true }); fss.writeFileSync(libFile(), JSON.stringify(l)); }
+let scanCancel = false;
+
+handle('library:get', () => loadLib());
+handle('library:roots', async () => {
+  const l = loadLib();
+  const defaults = await games.defaultRoots(ftp);
+  return { defaults, custom: l.roots || [], hidden: l.hidden || [] };
+});
+handle('library:setRoots', ({ custom, hidden }) => { const l = loadLib(); l.roots = custom || []; l.hidden = hidden || []; saveLib(l); return true; });
+handle('library:cancel', () => { scanCancel = true; return true; });
+handle('library:scan', async () => {
+  scanCancel = false;
+  const l = loadLib();
+  const defaults = await games.defaultRoots(ftp);
+  const roots = [...defaults.filter((r) => !(l.hidden || []).includes(r)), ...(l.roots || [])];
+  const cache = new Map((l.items || []).map((i) => [i.path, { size: i.size, titleId: i.titleId, name: i.name, version: i.version, disc: i.disc, kind: i.kind }]));
+  const items = await games.scan(ftp, roots, {
+    cache,
+    cancelled: () => scanCancel,
+    onStatus: (p) => send('library:status', p),
+    onItem: async (it) => {
+      if (it._thumb && it.titleId) await art.putIcon(it.titleId, it._thumb).catch(() => {});
+      delete it._thumb;
+      if (it.kind === 'xex' && it.titleId) {
+        const official = await art.titleName(it.titleId).catch(() => null);
+        if (official && !/^(FFFF|0000)/.test(it.titleId)) it.officialName = official;
+      }
+      send('library:item', it);
+    },
+  });
+  for (const it of items) delete it._thumb;
+  l.items = items;
+  l.scannedAt = new Date().toISOString();
+  saveLib(l);
+  return { items, roots, cancelled: scanCancel };
+});
+handle('art:get', (tid) => art.get(tid));
+
+/* ---------------- Catalogo (temas de Aurora, scripts y homebrew) ---------------- */
+handle('catalog:load', () => catalog.load());
+handle('catalog:install', async ({ item, vars }) => {
+  const inis = [];
+  for (const p of b360.INI_CANDIDATES) { const st = await ftp.stat(p); if (st && !st.isDir) inis.push(await ftp.readText(st.path)); }
+  const aurora = await catalog.findAurora(ftp, inis);
+  send('transfer', { state: 'start', label: `Descargando ${item.name}` });
+  const got = await catalog.fetchItem(item, { ...vars, aurora, drive: '/Hdd1' }, (f) => send('transfer', { state: 'progress', label: `Descargando ${item.name}`, done: Math.round(f * 1000), total: 1000 }));
+  try {
+    const plan = await FtpClass.planUpload(got.entries, got.dest);
+    await runTransfer(`Instalando ${item.name}`, (onP) => ftp.uploadPlan(plan, onP));
+    return { dest: got.dest, aurora };
+  } finally {
+    fs.rm(got.tmp, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
 handle('app:open', (url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return true; });
 handle('app:info', () => ({ version: app.getVersion(), electron: process.versions.electron }));
 

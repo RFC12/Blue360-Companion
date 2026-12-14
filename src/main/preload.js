@@ -1,6 +1,6 @@
 'use strict';
 /* Puente minimo entre la interfaz y el proceso principal: solo estas funciones, nada de Node en la ventana. */
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const call = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
 const on = (ch, fn) => {
@@ -10,9 +10,15 @@ const on = (ch, fn) => {
 };
 
 contextBridge.exposeInMainWorld('companion', {
-  settings: { get: () => call('settings:get'), lang: (l) => call('settings:lang', l), forget: (h) => call('settings:forget', h) },
+  settings: {
+    get: () => call('settings:get'), lang: (l) => call('settings:lang', l), forget: (h) => call('settings:forget', h),
+    set: (key, value) => call('settings:set', { key, value }),
+  },
   discover: { scan: () => call('discover:scan'), onFound: (f) => on('discover:found', f), onProgress: (f) => on('discover:progress', f) },
-  ftp: { connect: (o) => call('ftp:connect', o), disconnect: () => call('ftp:disconnect'), list: (d) => call('ftp:list', d) },
+  ftp: {
+    connect: (o) => call('ftp:connect', o), disconnect: () => call('ftp:disconnect'), list: (d) => call('ftp:list', d),
+    log: () => call('ftp:log'), logOpen: () => call('ftp:logOpen'),
+  },
   console: { status: () => call('console:status') },
   plugins: { inspect: () => call('plugins:inspect'), toggle: (o) => call('plugins:toggle', o) },
   releases: { list: () => call('releases:list') },
@@ -25,10 +31,24 @@ contextBridge.exposeInMainWorld('companion', {
   },
   logs: { list: () => call('logs:list'), read: (p) => call('logs:read', p), save: (o) => call('logs:save', o) },
   files: {
-    download: (p) => call('files:download', p), upload: (d) => call('files:upload', d), mkdir: (p) => call('files:mkdir', p),
-    rename: (o) => call('files:rename', o), remove: (o) => call('files:remove', o),
+    mkdir: (p) => call('files:mkdir', p), rename: (o) => call('files:rename', o), remove: (o) => call('files:removeRecursive', o),
+    uploadPaths: (o) => call('files:uploadPaths', o), pickUpload: (o) => call('files:pickUpload', o),
+    downloadItems: (items) => call('files:downloadItems', items), readText: (p) => call('files:readText', p),
+    writeText: (o) => call('files:writeText', o), xexInfo: (p) => call('files:xexInfo', p),
   },
+  transfer: { cancel: () => call('transfer:cancel'), on: (f) => on('transfer', f) },
+  xbdm: { probe: () => call('xbdm:probe'), launch: (p) => call('xbdm:launch', p) },
+  content: { pick: (k) => call('content:pick', k), analyze: (p) => call('content:analyze', p), install: (o) => call('content:install', o) },
+  library: {
+    get: () => call('library:get'), roots: () => call('library:roots'), setRoots: (o) => call('library:setRoots', o),
+    scan: () => call('library:scan'), cancel: () => call('library:cancel'),
+    onItem: (f) => on('library:item', f), onStatus: (f) => on('library:status', f),
+  },
+  art: { get: (tid) => call('art:get', tid) },
+  catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },
   backups: { list: () => call('backups:list'), open: (d) => call('backups:open', d), restore: (o) => call('backups:restore', o) },
   app: { open: (u) => call('app:open', u), info: () => call('app:info') },
+  /** Ruta en el PC de un archivo arrastrado a la ventana. */
+  pathFor: (file) => { try { return webUtils.getPathForFile(file); } catch (_) { return null; } },
   onProgress: (f) => on('progress', f),
 });

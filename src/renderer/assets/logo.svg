@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="ball" cx="38%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e6ebe6"/><stop offset="1" stop-color="#9aa59c"/>
+    </radialGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9bd43a"/><stop offset="1" stop-color="#0e8a1e"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="35%" cy="22%" r="40%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="236" fill="url(#ball)"/>
+  <!-- marca propia: "B" de Blue360 dentro de una orbita -->
+  <ellipse cx="256" cy="268" rx="214" ry="70" fill="none" stroke="url(#g)" stroke-width="22" stroke-opacity=".9" transform="rotate(-18 256 268)"/>
+  <path stroke="#ffffff" stroke-width="10" paint-order="stroke" d="M190 120h92c50 0 80 24 80 62 0 25-14 43-36 51 30 8 48 30 48 60 0 44-34 74-92 74h-92z M240 162v66h36c22 0 34-12 34-33s-12-33-34-33z M240 268v74h42c25 0 39-13 39-37s-14-37-39-37z" fill="url(#g)" fill-rule="evenodd"/>
+  <circle cx="256" cy="256" r="236" fill="url(#shine)"/>
+</svg>

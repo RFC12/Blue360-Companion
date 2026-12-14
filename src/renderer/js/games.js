@@ -1,0 +1,192 @@
+'use strict';
+/* Juegos: biblioteca con portadas, carrusel 3D, busqueda, filtros, ficha de juego y rutas de busqueda. */
+(() => {
+  const { api, h, t, call, icon } = App;
+  let items = [];
+  let mode = 'grid';
+  let filter = 'all';
+  let query = '';
+  let scanning = false;
+
+  const FILTERS = [['all', 'games.fAll'], ['xex', 'games.fXex'], ['god', 'games.fGod'], ['xbla', 'games.fXbla'], ['apps', 'games.fApps']];
+  const isApp = (g) => /\/(apps|homebrew|emulators|emuladores)\//i.test(g.path);
+  const title = (g) => g.officialName || g.name || g.titleId || '?';
+  function visible() {
+    const q = query.toLowerCase();
+    return items.filter((g) => {
+      if (filter === 'apps' && !isApp(g)) return false;
+      if (filter === 'xex' && (g.kind !== 'xex' || isApp(g))) return false;
+      if (filter === 'god' && g.kind !== 'god') return false;
+      if (filter === 'xbla' && g.kind !== 'xbla') return false;
+      if (q && !(`${title(g)} ${g.titleId || ''} ${g.path}`.toLowerCase().includes(q))) return false;
+      return true;
+    }).sort((a, b) => title(a).localeCompare(title(b), undefined, { numeric: true }));
+  }
+
+  function card(g, i) {
+    const cov = App.coverEl(g);
+    const b = h('button', { class: 'game appear', style: `animation-delay:${Math.min(i, 24) * 22}ms`, onclick: () => openGame(g), oncontextmenu: (e) => { e.preventDefault(); gameMenu(g, e.clientX, e.clientY); } },
+      cov,
+      h('div', { class: 'game-name' }, title(g)),
+      h('div', { class: 'game-meta' }, h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)), g.disc ? h('span', {}, `${t('games.disc')} ${g.disc}`) : null, h('span', {}, g.path.split('/')[1])));
+    App.tilt(b, cov, 14);
+    return b;
+  }
+
+  async function launch(g) {
+    if (g.kind !== 'xex') { App.toast(t('games.launchGod'), true); return; }
+    if (!App.state.xbdm) { explainXbdm(); return; }
+    if (!(await App.confirm(t('games.launchQ', { name: title(g) }), t('games.launchBody'), t('games.launch')))) return;
+    try { await call(api.xbdm.launch(g.path)); App.toast(t('games.launched', { name: title(g) })); } catch (err) { App.toast(err.message, true); }
+  }
+  App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
+
+  function explainXbdm() {
+    App.sheet((close) => h('div', {},
+      h('h3', {}, t('xbdm.needTitle')),
+      h('p', { class: 'muted' }, t('xbdm.need1')),
+      h('ol', { class: 'muted' }, h('li', {}, t('xbdm.step1')), h('li', {}, t('xbdm.step2')), h('li', {}, t('xbdm.step3'))),
+      h('p', { class: 'muted' }, t('xbdm.need2')),
+      h('div', { class: 'dialog-actions' },
+        h('button', { class: 'btn ghost', onclick: async () => { close(); await App.checkXbdm(); App.toast(App.state.xbdm ? t('xbdm.on') : t('xbdm.off'), !App.state.xbdm); } }, t('xbdm.recheck')),
+        h('button', { class: 'btn primary', onclick: () => { close(); App.go('blue360', 'plugins'); } }, t('xbdm.toPlugins')))));
+  }
+  App.explainXbdm = explainXbdm;
+
+  function gameMenu(g, x, y) {
+    App.menu(x, y, [
+      { icon: 'play', label: t('games.launch'), disabled: g.kind !== 'xex', run: () => launch(g) },
+      { icon: 'info', label: t('games.details'), run: () => openGame(g) },
+      { icon: 'folder', label: t('games.openFolder'), run: () => App.go('files', { path: g.dir }) },
+      { icon: 'pkg', label: t('games.addTu'), run: () => App.go('install', { hint: g.titleId }) },
+    ]);
+  }
+
+  function openGame(g) {
+    App.sheet((close) => {
+      const cover = App.coverEl(g);
+      const wrap = h('div', { style: 'perspective:900px' }, cover);
+      App.tilt(wrap, cover, 10);
+      cover.style.transform = 'rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))';
+      return h('div', { class: 'detail' }, wrap,
+        h('div', {},
+          h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)),
+          h('h2', {}, title(g)),
+          g.officialName && g.name && g.officialName !== g.name ? h('p', { class: 'muted' }, g.name) : null,
+          h('dl', {},
+            h('dt', {}, 'TitleID'), h('dd', { class: 'mono' }, g.titleId || '—'),
+            h('dt', {}, t('games.path')), h('dd', { class: 'mono' }, g.path),
+            g.disc ? [h('dt', {}, t('games.disc')), h('dd', {}, g.disc)] : null,
+            null),
+          h('div', { class: 'actions' },
+            h('button', { class: 'btn primary', disabled: g.kind !== 'xex', title: g.kind !== 'xex' ? t('games.launchGod') : '', onclick: () => { close(); launch(g); } }, icon('play'), t('games.launch')),
+            h('button', { class: 'btn', onclick: () => { close(); App.go('files', { path: g.dir }); } }, icon('folder'), t('games.openFolder')),
+            h('button', { class: 'btn', onclick: () => { close(); App.go('install', { hint: g.titleId }); } }, icon('pkg'), t('games.addTu')),
+            g.titleId ? h('button', { class: 'btn ghost', onclick: () => api.app.open('https://xboxunity.net/') }, icon('link'), 'XboxUnity') : null,
+            h('span', { class: 'grow' }),
+            h('button', { class: 'btn ghost', onclick: close }, t('common.close')))));
+    });
+  }
+
+  async function rootsSheet() {
+    let r;
+    try { r = await call(api.library.roots()); } catch (err) { App.toast(err.message, true); return; }
+    const hidden = new Set(r.hidden);
+    const custom = [...r.custom];
+    App.sheet((close) => {
+      const list = h('div', { class: 'roots' });
+      const paint = () => {
+        list.textContent = '';
+        for (const p of r.defaults) {
+          const cb = h('input', { type: 'checkbox', checked: !hidden.has(p) });
+          cb.addEventListener('change', () => { if (cb.checked) hidden.delete(p); else hidden.add(p); });
+          list.append(h('label', { class: 'root-row' }, cb, h('span', { class: 'mono' }, p), h('span', { class: 'pill' }, t('games.rootDefault'))));
+        }
+        custom.forEach((p, i) => list.append(h('div', { class: 'root-row' }, icon('folder'), h('span', { class: 'mono' }, p),
+          h('button', { class: 'icon-btn small', 'aria-label': t('common.remove'), onclick: () => { custom.splice(i, 1); paint(); } }, icon('close')))));
+      };
+      paint();
+      const input = h('input', { placeholder: '/Usb0/MisJuegos', spellcheck: 'false' });
+      return h('div', {},
+        h('h3', {}, t('games.roots')),
+        h('p', { class: 'muted' }, t('games.rootsSub')),
+        list,
+        h('div', { class: 'toolbar', style: 'margin-top:12px' }, input,
+          h('button', { class: 'btn', onclick: () => { const v = input.value.trim().replace(/\\/g, '/').replace(/\/$/, ''); if (v) { custom.push(v.startsWith('/') ? v : `/${v}`); input.value = ''; paint(); } } }, icon('plus'), t('games.addRoot')),
+          h('button', { class: 'btn ghost', onclick: async () => {
+            close();
+            App.go('files', { pick: async (p) => { custom.push(p); await call(api.library.setRoots({ custom, hidden: [...hidden] })); App.go('games', { scan: true }); } });
+          } }, icon('folder'), t('games.browseRoot'))),
+        h('div', { class: 'dialog-actions' },
+          h('button', { class: 'btn ghost', onclick: close }, t('common.cancel')),
+          h('button', { class: 'btn primary', onclick: async () => { await call(api.library.setRoots({ custom, hidden: [...hidden] })); close(); App.go('games', { scan: true }); } }, t('games.saveScan'))));
+    });
+  }
+
+  App.views.games = async (arg = {}) => {
+    App.dropTarget = null;
+    const lib = await call(api.library.get());
+    items = lib.items || [];
+    const root = h('div', {});
+    const body = h('div', {});
+    const scanbar = h('div', { class: 'scanbar' });
+    const search = h('input', { type: 'search', placeholder: t('games.search'), value: query });
+    search.addEventListener('input', () => { query = search.value; paint(); });
+    const chips = h('div', { class: 'chips' }, FILTERS.map(([k, label]) => h('button', { class: 'chip' + (filter === k ? ' on' : ''), onclick: (e) => { filter = k; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.currentTarget)); paint(); } }, t(label))));
+    const seg = h('div', { class: 'seg' },
+      h('button', { class: mode === 'grid' ? 'on' : '', 'aria-label': t('games.grid'), onclick: (e) => { mode = 'grid'; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, icon('grid')),
+      h('button', { class: mode === 'flow' ? 'on' : '', 'aria-label': t('games.flow'), onclick: (e) => { mode = 'flow'; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, icon('flow')));
+    const scanBtn = h('button', { class: 'btn primary', onclick: () => (scanning ? call(api.library.cancel()) : doScan()) }, icon('refresh'), t('games.scan'));
+
+    const head = App.pageHead(t('games.title'), items.length ? t('games.count', { n: items.length }) : t('games.sub'),
+        h('div', { class: 'search' }, icon('search'), search), seg,
+        h('button', { class: 'btn ghost', onclick: rootsSheet }, icon('folder'), t('games.roots')), scanBtn);
+    root.append(head,
+      h('div', { class: 'toolbar', style: 'margin-bottom:14px' }, chips),
+      scanbar, body);
+
+    function paint() {
+      const list = visible();
+      body.textContent = '';
+      if (!items.length && !scanning) {
+        body.append(h('div', { class: 'empty' }, icon('pad'), h('h3', {}, t('games.none')), h('p', {}, t('games.noneSub')), h('button', { class: 'btn primary big', onclick: doScan }, icon('refresh'), t('games.scan'))));
+        return;
+      }
+      if (!list.length) { body.append(h('div', { class: 'empty' }, icon('search'), h('p', {}, t('games.noMatch')))); return; }
+      if (mode === 'flow') body.append(App.coverflow(list, { onOpen: openGame }));
+      body.append(h('div', { class: 'shelf' }, list.map(card)));
+    }
+
+    async function doScan() {
+      scanning = true;
+      scanBtn.replaceChildren(icon('close'), t('games.stop'));
+      const fresh = [];
+      items = [];
+      body.textContent = '';
+      const shelf = h('div', { class: 'shelf' });
+      body.append(shelf);
+      const offItem = api.library.onItem((g) => { fresh.push(g); items = fresh; if (matches(g)) shelf.append(card(g, 0)); });
+      const offStatus = api.library.onStatus((p) => { scanbar.replaceChildren(h('div', { class: 'scan-ring busy', style: 'width:18px;height:18px' }, h('i'), h('i'), h('i'), h('i')), t('games.scanning'), h('span', { class: 'mono' }, p)); });
+      try {
+        const r = await call(api.library.scan());
+        items = r.items;
+        scanbar.replaceChildren(t(r.cancelled ? 'games.scanStopped' : 'games.scanDone', { n: r.items.length, r: r.roots.length }));
+      } catch (err) {
+        scanbar.replaceChildren(h('span', { style: 'color:var(--danger)' }, err.message));
+      } finally {
+        offItem(); offStatus();
+        scanning = false;
+        scanBtn.replaceChildren(icon('refresh'), t('games.scan'));
+        const subEl = head.querySelector('p');
+        if (subEl) subEl.textContent = t('games.count', { n: items.length });
+        paint();
+      }
+    }
+    const matches = (g) => visible().includes(g) || (filter === 'all' && !query);
+
+    paint();
+    if (arg && arg.scan) setTimeout(doScan, 50);
+    if (arg && arg.open) { const g = items.find((x) => x.path === arg.open); if (g) setTimeout(() => openGame(g), 60); }
+    return root;
+  };
+})();

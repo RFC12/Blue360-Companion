@@ -1,0 +1,60 @@
+'use strict';
+/* Ajustes: temas, animaciones, idioma, datos guardados y diagnostico del FTP. */
+(() => {
+  const { api, h, t, call, icon } = App;
+
+  const THEMES = () => [
+    ['xbox', 'Xbox 360', ['#0e1710', '#182a1d', '#5dc21e', '#107c10']],
+    ['nxe', 'NXE', ['#e9eee9', '#ffffff', '#107c10', '#5dc21e']],
+    ['midnight', t('settings.thMidnight'), ['#0f1218', '#1a202b', '#3fd98a', '#5865f2']],
+    ['blue360', 'Blue360', ['#0c1424', '#15223a', '#4c9bff', '#5dc21e']],
+    ['contrast', t('settings.thContrast'), ['#000000', '#0a0a0a', '#7cfc00', '#ffffff']],
+  ];
+
+  function preview([bg, surface, accent, accent2]) {
+    return h('div', { class: 'prev', style: `background:${bg}` },
+      h('i', { style: `left:10px;top:10px;width:46px;height:6px;background:${accent};box-shadow:0 0 8px ${accent}` }),
+      h('i', { style: `left:10px;top:24px;width:58px;height:42px;background:${surface}` }),
+      h('i', { style: `left:74px;top:24px;width:30px;height:42px;background:${accent2};opacity:.85` }),
+      h('i', { style: `left:110px;top:24px;width:30px;height:42px;background:${surface}` }));
+  }
+
+  App.views.settings = async () => {
+    App.dropTarget = null;
+    const s = await call(api.settings.get());
+    const info = await call(api.app.info());
+    const themes = h('div', { class: 'themes' }, THEMES().map(([id, name, colors]) => h('button', {
+      class: 'theme-card' + (App.state.theme === id ? ' on' : ''),
+      onclick: async (e) => {
+        App.state.theme = id;
+        App.applyTheme();
+        themes.querySelectorAll('.theme-card').forEach((c) => c.classList.toggle('on', c === e.currentTarget));
+        await call(api.settings.set('theme', id));
+      },
+    }, preview(colors), h('b', {}, name))));
+
+    const motion = h('input', { type: 'checkbox', checked: App.state.motion });
+    motion.addEventListener('change', async () => { App.state.motion = motion.checked; App.applyTheme(); await call(api.settings.set('motion', motion.checked)); });
+
+    const lang = h('div', { class: 'seg' }, ['es', 'en'].map((l) => h('button', { class: App.state.lang === l ? 'on' : '', onclick: async () => { App.state.lang = l; await call(api.settings.lang(l)); App.applyStatic(); App.go('settings'); } }, l === 'es' ? 'Español' : 'English')));
+
+    const diag = h('div', { class: 'diag', hidden: true });
+    const diagBtn = h('button', { class: 'btn ghost', onclick: async () => {
+      const r = await call(api.ftp.log());
+      diag.textContent = r.lines.join('\n') || t('settings.diagEmpty');
+      diag.hidden = false;
+      diag.scrollTop = diag.scrollHeight;
+    } }, icon('doc'), t('settings.diagShow'));
+
+    return h('div', {}, App.pageHead(t('settings.title')), h('div', { class: 'settings' },
+      h('section', { class: 'card' }, h('h3', {}, t('settings.theme')), h('p', { class: 'muted' }, t('settings.themeSub')), themes),
+      h('section', { class: 'card' }, h('h3', {}, t('settings.motion')), h('label', { class: 'check' }, motion, t('settings.motionSub'))),
+      h('section', { class: 'card' }, h('h3', {}, t('settings.lang')), lang),
+      h('section', { class: 'card' }, h('h3', {}, t('settings.diag')), h('p', { class: 'muted' }, t('settings.diagSub')),
+        h('div', { class: 'toolbar' }, diagBtn, h('button', { class: 'btn ghost', onclick: () => api.ftp.logOpen() }, icon('folder'), t('settings.diagOpen'))), diag),
+      h('section', { class: 'card' }, h('h3', {}, t('settings.data')), h('p', { class: 'muted' }, t('settings.dataSub')), h('p', { class: 'mono' }, s.dataDir),
+        h('div', { class: 'toolbar' }, h('button', { class: 'btn danger', onclick: async () => { for (const c of s.consoles) await call(api.settings.forget(c.host)); App.toast(t('settings.forgot')); } }, t('settings.forget')))),
+      h('section', { class: 'card' }, h('h3', {}, t('settings.about')), h('p', {}, t('settings.aboutBody', { v: info.version })),
+        h('p', {}, h('a', { href: '#', onclick: (e) => { e.preventDefault(); api.app.open('https://github.com/RFC12/Blue360-Companion'); } }, 'github.com/RFC12/Blue360-Companion')))));
+  };
+})();

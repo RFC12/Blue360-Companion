@@ -1,69 +1,169 @@
 'use strict';
-/* Prueba de punta a punta con la app Electron real contra un FTP que imita Aurora (sin consola).
- *   xvfb-run node test/e2e-electron.js   (Linux)   |   node test/e2e-electron.js   (Windows)
- * Necesita: npm install --no-save playwright-core */
+/*
+ * Prueba de punta a punta con la app Electron real contra una consola simulada (FTP con el formato de la Xbox 360
+ * y un xbdm falso). Recorre todas las pestanas, navega carpetas, instala un GOD y un juego, lanza un .xex
+ * y guarda capturas. Falla si la ventana registra cualquier error.
+ *
+ *   xvfb-run -a node test/e2e-electron.js [carpeta_capturas]     (necesita: npm install --no-save playwright-core)
+ * Juegos y portadas inventados (tools/make_demo_art.py).
+ */
 const { _electron: electron } = require('playwright-core');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { FtpSrv } = require('ftp-srv');
+const net = require('node:net');
+const { start, xexWithTitle, stfs } = require('./helpers/xboxserver');
 
-const HEAD = fs.readFileSync(path.join(__dirname, 'fixtures', 'bt360_oficial_head.bin'));
-function fakeXex(base, size, total = 20000) {
-  const b = Buffer.alloc(total); HEAD.copy(b);
-  const sec = b.readUInt32BE(0x10); b.writeUInt32BE(size, sec + 4); b.writeUInt32BE(base, sec + 0x110);
-  const n = b.readUInt32BE(0x14);
-  for (let i = 0; i < n; i++) if (b.readUInt32BE(0x18 + i * 8) === 0x10201) b.writeUInt32BE(base, 0x1c + i * 8);
-  return b;
-}
+const out = path.resolve(process.argv[2] || 'build/e2e');
+const ART = path.join(__dirname, 'fixtures', 'demo-art');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function check(cond, msg) { if (!cond) throw new Error(msg); }
 
 (async () => {
-  const out = path.resolve(process.argv[2] || 'build/e2e');
   fs.mkdirSync(out, { recursive: true });
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xbox-'));
-  fs.mkdirSync(path.join(root, 'Hdd1'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'Hdd1', 'launch.ini'), '[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\nplugin2 = Hdd:\\bt360.xex\r\nplugin3 = Hdd:\\otro.xex\r\n');
-  fs.writeFileSync(path.join(root, 'Hdd1', 'xbdm.xex'), fakeXex(0x91f00000, 0x80000));
-  fs.writeFileSync(path.join(root, 'Hdd1', 'bt360.xex'), fakeXex(0x91430000, 0x100000));
-  fs.writeFileSync(path.join(root, 'Hdd1', 'otro.xex'), fakeXex(0x91500000, 0x80000));
-  fs.writeFileSync(path.join(root, 'Hdd1', 'blue360_xsdk_prueba.log'), '==== Blue360 xsdk: plugin de prueba cargado\r\nlatido 1\r\n');
-  const port = 2121;
-  const server = new FtpSrv({ url: `ftp://127.0.0.1:${port}`, pasv_url: '127.0.0.1', pasv_min: 30000, pasv_max: 30050, greeting: 'FtpDll Ready',
-    log: require('bunyan').createLogger({ name: 'e2e', level: 'fatal' }) });
-  server.on('login', ({ username, password }, ok, ko) => (username === 'xboxftp' && password === 'prueba' ? ok({ root }) : ko(new Error('530'))));
-  await server.listen();
+  /* ---------- consola simulada ---------- */
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'x360-'));
+  const put = (p, data) => { const f = path.join(root, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
+  const HEAD = fs.readFileSync(path.join(__dirname, 'fixtures', 'bt360_oficial_head.bin'));
+  const plug = (base, size) => { const b = Buffer.alloc(20000); HEAD.copy(b); const sec = b.readUInt32BE(0x10); b.writeUInt32BE(size, sec + 4); b.writeUInt32BE(base, sec + 0x110); const n = b.readUInt32BE(0x14); for (let i = 0; i < n; i++) if (b.readUInt32BE(0x18 + i * 8) === 0x10201) b.writeUInt32BE(base, 0x1c + i * 8); return b; };
+  put('Hdd1/launch.ini', '[Paths]\r\nDefault = Hdd:\\Aurora\\Aurora.xex\r\n[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\nplugin2 = Hdd:\\bt360.xex\r\nplugin3 = Hdd:\\otro.xex\r\n');
+  put('Hdd1/xbdm.xex', plug(0x91f00000, 0x80000));
+  put('Hdd1/bt360.xex', plug(0x91430000, 0x100000));
+  put('Hdd1/otro.xex', plug(0x91500000, 0x80000));
+  put('Hdd1/bt360_20261213_143012.log', '==== BT360 v3.4.0\r\nHCI: CSR8510 listo\r\nUSB BULK OUT: Error status=0xC0051011\r\n');
+  put('Hdd1/Aurora/Aurora.xex', xexWithTitle(0xffff0055));
+  put('Hdd1/Aurora/Skins/.keep', '');
+  ['Nebula Drift', 'Iron Harbor', 'Pixel Rally 2', 'Echoes of Vale'].forEach((n, i) => {
+    put(`Hdd1/Games/${n}/default.xex`, xexWithTitle(0xd0000001 + i));
+    put(`Hdd1/Games/${n}/media/data.pak`, Buffer.alloc(2048, i));
+  });
+  [['D0000005', 'Frostline'], ['D0000006', 'Sunset Circuit']].forEach(([tid, n]) => {
+    put(`Hdd1/Content/0000000000000000/${tid}/00007000/0A1B2C3D4E5F${tid}`, stfs({ titleId: parseInt(tid, 16), name: n }));
+    put(`Hdd1/Content/0000000000000000/${tid}/00007000/0A1B2C3D4E5F${tid}.data/Data0000`, Buffer.alloc(4096));
+  });
+  put('Hdd1/Content/0000000000000000/D0000007/000D0000/ABCDEF0011', stfs({ titleId: 0xd0000007, type: 0xd0000, name: 'Deep Signal', svod: false }));
+  put('Hdd1/Apps/Kite Kingdom/default.xex', xexWithTitle(0xd0000008));
+  put('Usb0/Juegos/.keep', '');
+  put('Game/.keep', '');
+  const { server, port } = await start(root);
 
+  /* ---------- xbdm falso ---------- */
+  const xbdmCmds = [];
+  const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => { xbdmCmds.push(d.toString()); s.write('200- OK\r\n'); }); });
+  await new Promise((r) => xbdm.listen(0, '127.0.0.1', r));
+
+  /* ---------- archivos "del PC" para instalar ---------- */
+  const pc = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-'));
+  const god = path.join(pc, '0123456789ABCDEF0123456789ABCDEF01234567');
+  fs.writeFileSync(god, stfs({ titleId: 0xd0000002, name: 'Iron Harbor GOD' }));
+  fs.mkdirSync(god + '.data');
+  fs.writeFileSync(path.join(god + '.data', 'Data0000'), Buffer.alloc(900000, 3));
+  const tu = path.join(pc, 'tu00000003_00000000');
+  fs.writeFileSync(tu, stfs({ titleId: 0xd0000001, type: 0xb0000, name: 'Title Update 3', svod: false }));
+  const newGame = path.join(pc, 'Frostline XEX');
+  fs.mkdirSync(path.join(newGame, 'media'), { recursive: true });
+  fs.writeFileSync(path.join(newGame, 'default.xex'), xexWithTitle(0xd0000005));
+  fs.writeFileSync(path.join(newGame, 'media', 'level.pak'), Buffer.alloc(300000, 9));
+
+  /* ---------- app ---------- */
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'companion-'));
-  const app = await electron.launch({ args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu'] });
+  fs.mkdirSync(path.join(userData, 'arte'), { recursive: true });
+  for (const f of fs.readdirSync(ART)) fs.copyFileSync(path.join(ART, f), path.join(userData, 'arte', f));
+  const app = await electron.launch({
+    args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu'],
+    env: { ...process.env, BLUE360_XBDM_PORT: String(xbdm.address().port) },
+  });
   const win = await app.firstWindow();
+  await win.setViewportSize({ width: 1360, height: 860 }).catch(() => {});
   const errors = [];
   win.on('pageerror', (e) => errors.push(String(e)));
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await win.waitForSelector('#connect:not([hidden])');
-  // Las capturas son de ayuda: en algunos servidores de CI sin GPU fallan sin que la app tenga la culpa.
   const shot = async (name) => {
+    await sleep(450);
     try { await win.screenshot({ path: path.join(out, name), timeout: 10000 }); } catch (e) { console.warn(`aviso: sin captura ${name}: ${e.message.split('\n')[0]}`); }
   };
-  await shot('1_conectar.png');
-  await win.fill('#host', `127.0.0.1`);
-  // el puerto 2121 no es el de la consola: se conecta por el puente con un puerto distinto
-  await win.evaluate(() => { window.__port = 2121; });
-  const r = await win.evaluate(() => window.companion.ftp.connect({ host: '127.0.0.1', port: 2121, user: 'xboxftp', password: 'prueba', remember: false }));
-  if (!r.ok) throw new Error('conexion: ' + r.error);
-  const wrong = await win.evaluate(() => window.companion.ftp.connect({ host: '127.0.0.1', port: 2121, user: 'xboxftp', password: 'mal', remember: false }));
-  if (wrong.ok || !/contrasena/.test(wrong.error)) throw new Error('la contrasena mala deberia fallar con un mensaje claro: ' + JSON.stringify(wrong));
-  await win.evaluate(() => window.companion.ftp.connect({ host: '127.0.0.1', port: 2121, user: 'xboxftp', password: 'prueba', remember: false }));
-  // mostrar la app conectada como lo haria el formulario
-  await win.evaluate(() => { document.querySelector('#connect').hidden = true; document.querySelector('#shell').hidden = false; document.querySelector('#consoleHost').textContent = '127.0.0.1'; });
-  for (const v of ['home', 'plugins', 'files', 'logs', 'install']) {
-    await win.click(`.nav[data-view="${v}"]`);
-    await win.waitForTimeout(v === 'install' ? 2500 : 900);
-    await shot(`2_${v}.png`);
-  }
-  const insp = await win.evaluate(() => window.companion.plugins.inspect());
-  if (!insp.ok || insp.data.overlaps.length !== 1) throw new Error('inspect: ' + JSON.stringify(insp).slice(0, 300));
+  const go = async (view, arg) => { await win.evaluate(([v, a]) => App.go(v, a), [view, arg || null]); await sleep(500); };
+
+  await win.waitForSelector('#connect:not([hidden])');
+  await win.fill('#host', '192.168.0.90');
+  await shot('conectar.png');
+
+  // Contrasena mala: mensaje claro
+  const wrong = await win.evaluate((p) => window.companion.ftp.connect({ host: '127.0.0.1', port: p, user: 'xboxftp', password: 'mal', remember: false }), port);
+  check(!wrong.ok && /contrasena/.test(wrong.error), 'contrasena mala sin mensaje claro: ' + JSON.stringify(wrong));
+  const r = await win.evaluate((p) => window.companion.ftp.connect({ host: '127.0.0.1', port: p, user: 'xboxftp', password: 'secreto', remember: false }), port);
+  check(r.ok, 'no conecta: ' + r.error);
+  await win.evaluate(() => { App.state.conn = { host: '192.168.0.90', server: 'Aurora / DashLaunch' }; App.showShell(); });
+  await win.waitForSelector('#shell:not([hidden])');
+  await sleep(800);
+  check(await win.evaluate(() => App.state.xbdm), 'no detecto el xbdm falso');
+
+  // Juegos: escaneo completo
+  await go('games', { scan: true });
+  await win.waitForFunction(() => /encontrados/.test(document.querySelector('.scanbar').textContent), null, { timeout: 30000 });
+  const nGames = await win.locator('.shelf .game').count();
+  check(nGames === 8, `se esperaban 8 juegos y hay ${nGames}`);
+  const names = await win.locator('.game-name').allTextContents();
+  check(names.includes('Frostline') && names.includes('Nebula Drift'), 'faltan nombres: ' + names.join(', '));
+  await win.waitForFunction(() => document.querySelectorAll('.shelf .cover img').length >= 6, null, { timeout: 8000 }).catch(() => {});
+  await shot('juegos.png');
+  await win.click('.seg button:nth-child(2)');
+  await sleep(300);
+  await win.locator('.flow').press('ArrowRight');
+  await win.locator('.flow').press('ArrowRight');
+  await shot('juegos-carrusel.png');
+
+  // Inicio con el carrusel y los mosaicos
+  await go('home');
+  await win.waitForSelector('.verdict', { timeout: 10000 });
+  await shot('inicio.png');
+
+  // Archivos: navegar carpetas (el error original) y lanzar un .xex
+  await go('files', { path: '/Hdd1/Games' });
+  const rows = await win.locator('.fm-row').allTextContents();
+  check(rows.some((t) => t.includes('Nebula Drift')), 'no lista /Hdd1/Games: ' + rows.join('|'));
+  await win.locator('.fm-row', { hasText: 'Nebula Drift' }).dblclick();
+  await win.waitForFunction(() => [...document.querySelectorAll('.fm-row')].some((r) => r.textContent.includes('default.xex')), null, { timeout: 8000 });
+  await win.locator('.fm-row', { hasText: 'default.xex' }).click();
+  await shot('archivos.png');
+  await win.locator('.fm-row', { hasText: 'default.xex' }).locator('.run-btn').click();
+  await win.waitForSelector('#confirm[open]');
+  await win.click('#confirmYes');
+  await win.waitForFunction(() => /Iniciando/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
+  check(xbdmCmds.some((c) => c.includes('magicboot title="Hdd:\\Games\\Nebula Drift\\default.xex"')), 'xbdm no recibio magicboot: ' + xbdmCmds.join('|'));
+  await go('files', { path: '/' });
+  check((await win.locator('.fm-row').count()) === 3, 'la raiz debe tener Game, Hdd1 y Usb0');
+
+  // Instalar: GOD + TU + juego XEX
+  await go('install');
+  await win.evaluate((paths) => App.dropTarget.onDrop(paths), [god, tu, newGame]);
+  await win.waitForFunction(() => document.querySelectorAll('.unit').length === 3, null, { timeout: 8000 });
+  await shot('instalar.png');
+  await win.locator('.install-bar .btn.primary').click();
+  await win.waitForSelector('.callout.good', { timeout: 30000 });
+  check(fs.statSync(path.join(root, 'Hdd1/Content/0000000000000000/D0000002/00007000', path.basename(god) + '.data', 'Data0000')).size === 900000, 'GOD mal instalado');
+  check(fs.existsSync(path.join(root, 'Hdd1/Content/0000000000000000/D0000001/000B0000/tu00000003_00000000')), 'TU mal instalado');
+  check(fs.statSync(path.join(root, 'Hdd1/Games/Frostline XEX/media/level.pak')).size === 300000, 'juego XEX mal instalado');
+
+  // Blue360, tienda y ajustes
+  await go('blue360', 'plugins');
+  await win.waitForSelector('.memmap', { timeout: 10000 });
+  await shot('blue360.png');
+  await go('store');
+  await win.waitForSelector('.store-grid .item', { timeout: 15000 });
+  await shot('tienda.png');
+  await go('settings');
+  await shot('ajustes.png');
+  await win.locator('.theme-card', { hasText: 'NXE' }).click();
+  await go('games');
+  await shot('tema-nxe.png');
+  await win.locator('.game').first().click();
+  await win.waitForSelector('#sheet[open] .detail');
+  await shot('ficha.png');
+
   await app.close();
   await server.close();
+  xbdm.close();
   if (errors.length) { console.error('Errores en la ventana:', errors); process.exit(1); }
-  console.log(`E2E OK: conectado, ${insp.data.plugins.length} plugins, ${insp.data.overlaps.length} choque; capturas en ${out}`);
+  console.log(`E2E OK: ${nGames} juegos, navegacion, xbdm, instalacion GOD/TU/XEX, vistas; capturas en ${out}`);
 })().catch((e) => { console.error('E2E FALLO:', e); process.exit(1); });
