@@ -202,6 +202,31 @@ async function memoryHashNoFile(memSlice) {
   return { hash: (await xxhash3(slice)).toUpperCase().padStart(16, '0'), thunks };
 }
 
+/**
+ * Tramo de codigo leido de la cabecera PE que hay al principio de la imagen en memoria (sin el .xex): de la primera
+ * a la ultima seccion ejecutable, redondeado a paginas como hace el cargador.
+ */
+function codeRangeFromPe(peHead, base) {
+  if (peHead.toString('latin1', 0, 2) !== 'MZ') return null;
+  const pe = peHead.readUInt32LE(0x3c);
+  if (pe + 24 > peHead.length || peHead.toString('latin1', pe, pe + 4) !== 'PE\0\0') return null;
+  const nsec = peHead.readUInt16LE(pe + 6);
+  const optSize = peHead.readUInt16LE(pe + 20);
+  const ps = heapPageSize(base);
+  let lo = Infinity; let hi = 0;
+  for (let i = 0; i < nsec; i++) {
+    const o = pe + 24 + optSize + i * 40;
+    if (o + 40 > peHead.length) break;
+    const vsize = peHead.readUInt32LE(o + 8);
+    const va = peHead.readUInt32LE(o + 12);
+    const ch = peHead.readUInt32LE(o + 36);
+    if (!(ch & 0x20000020)) continue; // IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE
+    lo = Math.min(lo, va); hi = Math.max(hi, va + vsize);
+  }
+  if (!hi) return null;
+  return { start: base + Math.floor(lo / ps) * ps, end: base + Math.ceil(hi / ps) * ps };
+}
+
 const KEY_IMPORT_LIBRARIES = 0x000103ff;
 const KERNEL_MODULES = new Set(['xboxkrnl.exe', 'xam.xex', 'xbdm.xex']);
 
@@ -281,4 +306,4 @@ function applyToImage(image, base, writes) {
   return undo;
 }
 
-module.exports = { memoryHashNoFile, codeRange, memoryHash, importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
+module.exports = { codeRangeFromPe, memoryHashNoFile, codeRange, memoryHash, importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
