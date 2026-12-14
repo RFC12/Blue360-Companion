@@ -53,7 +53,7 @@
   };
   App.call = async (promise) => {
     const r = await promise;
-    if (!r.ok) throw new Error(r.error);
+    if (!r.ok) { const e = new Error(r.error); e.code = r.code; throw e; }
     return r.data;
   };
   App.joinPath = (dir, name) => `${dir.replace(/\/$/, '')}/${name}`;
