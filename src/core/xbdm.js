@@ -626,4 +626,26 @@ async function setmem(host, addr, bytes, { verify = true } = {}) {
   return Buffer.from(got.buf).equals(Buffer.from(bytes));
 }
 
-module.exports = { setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/** Lee un tramo grande de memoria con varias conexiones a la vez (xbdm atiende varias); onProgress(leidos, total). */
+async function readRange(host, start, end, { workers = 4, block = 0x40000, onProgress } = {}) {
+  const total = end - start;
+  const out = Buffer.alloc(total);
+  let next = start;
+  let done = 0;
+  const worker = async () => {
+    for (;;) {
+      const a = next;
+      if (a >= end) return;
+      next += block;
+      const n = Math.min(block, end - a);
+      const r = await getmem(host, a, n, { chunk: 0x10000 });
+      r.buf.copy(out, a - start);
+      done += n;
+      if (onProgress) onProgress(done, total);
+    }
+  };
+  await Promise.all(Array.from({ length: workers }, worker));
+  return out;
+}
+
+module.exports = { readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
