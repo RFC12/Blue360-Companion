@@ -469,10 +469,14 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
   // un GOD/Arcade en marcha se ve como \Device\Package_...: se compara el TitleID de la cabecera del paquete
   // (abrir el mismo paquete otra vez hace que la consola conteste "no encontrado")
   if (isPackage(ftpPath) && inGame && before.titleId) {
-    const head = await getFilePart(host, toConsolePath(ftpPath), 0x360, 4).catch(() => null);
-    if (head && head.length === 4 && head.readUInt32BE(0).toString(16).toUpperCase().padStart(8, '0') === before.titleId) {
-      return { method: 'already', inGame, now: before, tries: [] };
+    const inPath = /\/([0-9A-F]{8})\/[0-9A-F]{8}\/[^/]+$/i.exec(ftpPath);
+    let same = inPath && inPath[1].toUpperCase() === before.titleId;
+    if (!same && /^\\Device\\Package_/i.test(before.consolePath || '')) {
+      // un paquete montado esta bloqueado: si no se puede leer, es el que esta en marcha
+      const head = await getFilePart(host, toConsolePath(ftpPath), 0x360, 4).catch((e) => (e.code === 414 ? 'locked' : null));
+      same = head === 'locked' || (Buffer.isBuffer(head) && head.length === 4 && head.readUInt32BE(0).toString(16).toUpperCase().padStart(8, '0') === before.titleId);
     }
+    if (same) return { method: 'already', inGame, now: before, tries: [] };
   }
   const tries = [];
   let state = before; // donde esta la consola ahora (cambia si un intento la deja en el panel)
