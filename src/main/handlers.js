@@ -698,6 +698,7 @@ handle('settings:autoUpdate', (v) => { const s = loadSettings(); s.autoUpdate = 
 
 handle('app:open', (url) => { if (/^https:\/\//.test(url)) P.openExternal(url); return true; });
 handle('app:fullscreen', () => P.fullscreen());
+handle('app:log', (line) => { ftp.log(`ui: ${String(line).slice(0, 300)}`); return true; });
 handle('app:info', () => ({ version: P.version, platform: P.name, electron: process.versions.electron || null }));
 
 return { ftp, loadSettings, saveSettings, handle, send };

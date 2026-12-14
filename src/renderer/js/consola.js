@@ -23,7 +23,7 @@
     const ok = await App.confirm(t(cold ? 'cons.rebootQ' : 'cons.dashQ'), t(cold ? 'cons.rebootBody' : 'cons.dashBody'), t(cold ? 'cons.reboot' : 'cons.restartDash'), { danger: cold });
     if (!ok) return;
     try {
-      if (cold) { await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200); }
+      if (cold) { await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); App.awaitReboot(); }
       else { App.toast(t('cons.dashRestarting')); await call(api.consola.restartDash(App.state.live && App.state.live.running)); App.toast(t('live.backAurora')); setTimeout(App.refreshLive, 1500); }
     } catch (err) { App.toast(err.message, true); }
   }
@@ -34,7 +34,7 @@
 
   async function offerReboot() {
     if (App.state.xbdm && await App.confirm(t('cons.applyQ'), t('jrpc.rebootBody'), t('cons.reboot'))) {
-      await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200);
+      await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); App.awaitReboot();
     }
   }
 
@@ -288,7 +288,7 @@
       try {
         await call(api.consola.dlApply(list));
         App.toast(t('cons.saved'));
-        if (App.state.xbdm && await App.confirm(t('cons.applyQ'), t('cons.applyBody'), t('cons.reboot'))) { await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200); return; }
+        if (App.state.xbdm && await App.confirm(t('cons.applyQ'), t('cons.applyBody'), t('cons.reboot'))) { await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); App.awaitReboot(); return; }
         App.go('consola', 'dashlaunch');
       } catch (err) { App.toast(err.message, true); }
     });

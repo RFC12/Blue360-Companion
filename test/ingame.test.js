@@ -14,7 +14,7 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
       state.cmds.push(c);
       const inGame = !/aurora/i.test(state.running);
       const m = c.match(/magicboot title="([^"]+)"/);
-      if (m && !inGame) state.running = m[1];
+      if (m && !inGame && !state.ignoreMagic) state.running = m[1];
       const j = c.match(/ord=420 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\1\\0\\"/);
       if (j && jrpc) {
         const txt = Buffer.from(j[2], 'hex').toString('latin1');
@@ -96,14 +96,16 @@ test('GOD sin JRPC2: pide activarlo, no finge', async () => {
   srv.close();
 });
 
-test('con el estado que ya conoce la interfaz no consulta antes de lanzar', async () => {
+test('consulta el estado real antes de lanzar aunque la interfaz tenga uno guardado (Aurora viejo)', async () => {
   const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
   const x = fresh();
-  const hint = { path: '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', isDash: false, jrpc: true, titleId: '4156084E', at: Date.now() };
-  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 4000, hint });
-  assert.strictEqual(r.method, 'jrpc');
-  assert.ok(/ord=420/.test(state.cmds[0]), 'la primera orden debe ser el cambio');
-  srv.close();
+  // la interfaz cree que sigue en Aurora (dato de hace segundos), pero ya hay un juego cargado
+  const hint = { path: '/Hdd1/Aurora 0.7b.2/Aurora.xex', isDash: true, jrpc: true, titleId: null, at: Date.now() };
+  try {
+    const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 4000, hint });
+    assert.strictEqual(r.method, 'jrpc', 'dentro de un juego debe usar JRPC, no magicboot');
+    assert.ok(!state.cmds.some((c) => /^magicboot/.test(c)), 'no debe intentar magicboot primero');
+  } finally { srv.close(); }
 });
 
 test('OpenRPC: la app fija la version revisada (SHA-256) y el hueco de JRPC2 se reutiliza', () => {
@@ -115,4 +117,25 @@ test('OpenRPC: la app fija la version revisada (SHA-256) y el hueco de JRPC2 se 
   const out = dl.apply(ini, [{ section: 'Plugins', key: 'plugin2', value: 'Hdd:\\OpenRPC.xex' }]);
   assert.match(out, /plugin2 = Hdd:\\OpenRPC\.xex/);
   assert.match(out, /plugin1 = Hdd:\\xbdm\.xex/);
+});
+
+test('juego GOD/Arcade con ruta rara: el TitleID decide que es un juego y cambia por JRPC', async () => {
+  const { srv, state } = await fakeConsole({ start: 'game:\\default.xex' });
+  const x = fresh();
+  try {
+    const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 4000 });
+    assert.strictEqual(r.method, 'jrpc');
+    assert.match(state.running, /PROTOTYPE/);
+  } finally { srv.close(); }
+});
+
+test('si la consola ignora magicboot estando en Aurora, reintenta por JRPC y comprueba el cambio', async () => {
+  const { srv, state } = await fakeConsole();
+  state.ignoreMagic = true;
+  const x = fresh();
+  try {
+    const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 4000 });
+    assert.strictEqual(r.method, 'jrpc');
+    assert.deepStrictEqual(r.tries, ['magicboot', 'jrpc']);
+  } finally { srv.close(); }
 });

@@ -284,7 +284,10 @@
     v.append(page);
     page.append(App.loading());
     try {
-      const node = await App.views[name](arg);
+      App.state.renderingView = name;
+      const pending = App.views[name](arg);
+      App.state.renderingView = null;
+      const node = await pending;
       if (seq !== navSeq) return;
       page.textContent = '';
       page.append(node);
@@ -326,7 +329,13 @@
 
   /* ---------- Arrastrar desde el Explorador ---------- */
   let dragDepth = 0;
-  App.dropTarget = null; // {text, onDrop(paths)} que pone la vista activa
+  // Cada vista registra su destino; solo cuenta el de la vista visible (una vista que termina de cargar tarde
+  // no puede borrar ni pisar el de otra)
+  const dropTargets = {};
+  Object.defineProperty(App, 'dropTarget', {
+    get: () => dropTargets[App.state.current] || null,
+    set: (v) => { const k = App.state.renderingView || App.state.current; if (v) dropTargets[k] = v; else delete dropTargets[k]; },
+  });
   addEventListener('dragenter', (e) => {
     if (!App.dropTarget || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
     dragDepth++;
@@ -340,8 +349,12 @@
     e.preventDefault();
     dragDepth = 0;
     $('#dropVeil').hidden = true;
-    if (!App.dropTarget || !e.dataTransfer) return;
-    const paths = [...e.dataTransfer.files].map((f) => api.pathFor(f)).filter(Boolean);
-    if (paths.length) App.dropTarget.onDrop(paths, e);
+    if (!e.dataTransfer) return;
+    const files = [...e.dataTransfer.files];
+    const paths = files.map((f) => api.pathFor(f)).filter(Boolean);
+    if (api.log) api.log(`arrastrar: vista=${App.state.current} destino=${App.dropTarget ? 'si' : 'no'} archivos=${files.length} rutas=${paths.length}`);
+    if (!App.dropTarget) return;
+    if (!paths.length) { if (files.length) App.toast(t('files.dropNoPath'), true); return; }
+    App.dropTarget.onDrop(paths, e);
   });
 })();

@@ -147,7 +147,12 @@
       try { const r = await call(api.files.pickUpload({ dest: cwd, folders })); if (r) { App.toast(t('files.uploadedN', { n: r.files })); reload(); } } catch (err) { if (!/cancelad/i.test(err.message)) App.toast(err.message, true); }
     }
     async function uploadPaths(paths, dest = cwd) {
-      try { const r = await call(api.files.uploadPaths({ paths, dest })); App.toast(t('files.uploadedN', { n: r.files })); reload(); } catch (err) { if (!/cancelad/i.test(err.message)) App.toast(err.message, true); }
+      try {
+        const r = await call(api.files.uploadPaths({ paths, dest }));
+        // si se solto sobre una carpeta, el archivo esta dentro de ella: se dice donde
+        App.toast(dest === cwd ? t('files.uploadedN', { n: r.files }) : t('files.uploadedInto', { n: r.files, name: dest.split('/').pop() }));
+        reload();
+      } catch (err) { if (!/cancelad/i.test(err.message)) App.toast(err.message, true); }
     }
     async function download(list) {
       try { const p = await call(api.files.downloadItems(list.map((i) => ({ path: i.path, isDir: i.isDir, size: i.size })))); if (p) App.toast(t('files.saved', { path: p })); } catch (err) { if (!/cancelad/i.test(err.message)) App.toast(err.message, true); }
@@ -271,7 +276,7 @@
         row.addEventListener('dblclick', () => open(it));
         row.addEventListener('contextmenu', (e) => { e.preventDefault(); menuFor(it, e.clientX, e.clientY); });
         if (it.isDir) {
-          row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('drop'); });
+          row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('drop'); App.$('#dropText').textContent = t('files.dropInto', { name: it.name }); });
           row.addEventListener('dragleave', () => row.classList.remove('drop'));
           row.addEventListener('drop', (e) => {
             e.preventDefault(); e.stopPropagation();

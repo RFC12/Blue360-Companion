@@ -933,3 +933,7 @@ label.check.big small { font-size: 12.5px; }
 .rpc-card p { margin: 0 0 6px; font-size: 13.5px; flex: 1; }
 .rpc-card .btn { align-self: flex-start; }
 .small { font-size: 12.5px; }
+
+.xbdm.lost { color: var(--danger) !important; }
+.console-lost .console-chip .dot, .console-lost .console-chip > span:first-child { background: var(--danger); box-shadow: none; }
+.console-lost #view { opacity: .55; transition: opacity .3s; }

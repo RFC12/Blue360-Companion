@@ -264,6 +264,7 @@ function fromConsolePath(p) {
  * Lo que se esta ejecutando ahora: "xbeinfo running" (ruta del .xex) y, si JRPC2 esta cargado, el TitleID.
  * Si es un juego GOD/Arcade, la ruta es la del paquete. Devuelve null si no hay xbdm.
  */
+const PANEL_TITLES = new Set(['FFFE07D1', 'FFFE07DE', 'FFFF0055', 'FFFE0000']);
 async function running(host) {
   let r;
   try { r = await command(host, 'xbeinfo running', { timeout: 4000, quiet: true }); } catch (e) { if (e.code === 'NO_XBDM') return null; throw e; }
@@ -275,8 +276,10 @@ async function running(host) {
   out.jrpc = /^(0x)?[0-9a-f]{1,8}$/i.test(v);
   if (out.jrpc && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
   const file = (out.path || '').split('/').pop().toLowerCase();
-  // Paneles conocidos: Aurora/FSD/el panel oficial no son "un juego en curso"
-  out.isDash = /^(aurora|fsd|freestyle|dash|xshell)\.xex$/i.test(file) || out.titleId === 'FFFE07D1' || /\/aurora[^/]*\//i.test(out.path || '');
+  const dashPath = /^(aurora|fsd|freestyle|dash|xshell)\.xex$/i.test(file) || /\/aurora[^/]*\//i.test(out.path || '');
+  // Con JRPC2/OpenRPC manda el TitleID: un juego GOD/Arcade puede no dar una ruta util en xbeinfo.
+  // TitleID 0 (Aurora/FSD) o los del panel = panel; cualquier otro = juego en curso.
+  out.isDash = out.jrpc ? (!out.titleId || PANEL_TITLES.has(out.titleId)) : dashPath;
   return out;
 }
 
@@ -367,35 +370,40 @@ const fresh = (h) => h && h.at && Date.now() - h.at < 15000;
  * `hint` es el ultimo estado que ya conoce la interfaz (evita una consulta antes de lanzar).
  */
 async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null } = {}) {
-  const before = fresh(hint) ? hint : await running(host).catch(() => null);
+  // El estado se consulta siempre al momento (2 ordenes, unos milisegundos): el que guarda la interfaz puede tener
+  // varios segundos y ser de antes de que el juego terminara de cargar, que era lo que hacia fallar el cambio.
+  const before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
   if (!before) { const e = new Error('xbdm no responde: comprueba que la consola esta encendida'); e.code = 'NO_XBDM'; throw e; }
-  const inGame = !!(before.path && !before.isDash);
+  const inGame = !before.isDash;
+  const tries = [];
+  const attempt = async (method, fn, ms) => {
+    tries.push(method);
+    await fn();
+    const now = await waitChange(host, before, ms);
+    return now ? { method, inGame, now, tries } : null;
+  };
+  let r = null;
   if (isPackage(ftpPath)) {
     if (!before.jrpc) {
-      const e = new Error('Para abrir juegos GOD y Arcade desde la app hace falta JRPC2 cargado en DashLaunch (Consola > Informacion > Añadir JRPC2).');
+      const e = new Error('Para abrir juegos GOD y Arcade desde la app hace falta un plugin RPC (JRPC2 u OpenRPC) cargado en DashLaunch.');
       e.code = 'NEED_JRPC'; throw e;
     }
-    await contentLaunch(host, ftpPath, 'device');
-    let now = await waitChange(host, before, waitMs);
-    if (now) return { method: 'jrpc-content', inGame, now };
-    await contentLaunch(host, ftpPath, 'drive'); // segunda forma de la ruta: Hdd1:\...
-    now = await waitChange(host, before, 8000);
-    if (now) return { method: 'jrpc-content-drive', inGame, now };
-    const e = new Error('La consola no abrio el paquete. Abrelo desde Aurora y avisame para revisar el registro.');
-    e.code = 'NO_SWITCH'; throw e;
+    r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device'), waitMs))
+      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000));
+  } else if (!inGame) {
+    // Desde Aurora: magicboot (comprobado); si la consola lo ignora, JRPC2/OpenRPC
+    r = (await attempt('magicboot', () => launch(host, ftpPath), before.jrpc ? 7000 : waitMs))
+      || (before.jrpc ? await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs) : null);
+  } else {
+    // Dentro de un juego magicboot se ignora: primero JRPC2/OpenRPC, y magicboot con ruta de dispositivo como respaldo
+    if (before.jrpc) r = await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs);
+    if (!r) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
+    if (!r && before.jrpc) r = await attempt('jrpc-retry', () => xamLaunch(host, ftpPath), waitMs);
   }
-  if (!inGame) { await launch(host, ftpPath); return { method: 'magicboot', inGame: false }; }
-  if (before.jrpc) {
-    await xamLaunch(host, ftpPath);
-    const now = await waitChange(host, before, waitMs);
-    if (now) return { method: 'jrpc', inGame: true, now };
-  }
-  await launchDevice(host, ftpPath);
-  const now = await waitChange(host, before, waitMs);
-  if (now) return { method: 'magicboot-device', inGame: true, now };
+  if (r) return r;
   const e = new Error(before.jrpc
-    ? 'La consola no cambio de juego (probado con JRPC2 y magicboot). Sal a Aurora desde el mando y vuelve a intentarlo.'
-    : 'Dentro de un juego la consola ignora magicboot. Activa JRPC2 (Consola > Informacion) para poder cambiar de juego, o sal a Aurora desde el mando.');
+    ? `La consola no cambio de juego (probado: ${tries.join(', ')}). Puede estar en una pantalla de carga o guardando: espera unos segundos y vuelve a intentarlo, o sal a Aurora desde el mando.`
+    : 'Dentro de un juego la consola ignora magicboot. Activa JRPC2 u OpenRPC (Consola > Informacion) para poder cambiar de juego, o sal a Aurora desde el mando.');
   e.code = before.jrpc ? 'NO_SWITCH' : 'NEED_JRPC';
   throw e;
 }

@@ -348,6 +348,40 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.waitForSelector('#sheet[open] .detail');
   await shot('ficha.png');
 
+  // Reinicio de la consola: la app no vuelve a la pantalla de conexion, espera y se recupera sola
+  await win.evaluate(() => App.awaitReboot());
+  check(await win.evaluate(() => document.documentElement.classList.contains('console-lost')), 'debe marcar la consola como perdida');
+  await win.waitForFunction(() => /volvi/.test(document.querySelector('#toast').textContent), null, { timeout: 15000 });
+  check(!(await win.evaluate(() => document.documentElement.classList.contains('console-lost'))), 'debe recuperarse sola');
+  check(await win.evaluate(() => !document.querySelector('#shell').hidden), 'debe seguir en la app, no en la pantalla de conexion');
+  console.log('reinicio: OK');
+
+  // Arrastrar archivos reales desde el sistema (como desde el Explorador de Windows) sobre Archivos y sobre una carpeta
+  {
+    const src = path.join(os.tmpdir(), `arrastrado-${Date.now()}.bin`); fs.writeFileSync(src, Buffer.alloc(3000, 5));
+    fs.mkdirSync(path.join(root, 'Hdd1', 'Games', 'DropDir'), { recursive: true });
+    const openDlg = await win.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.id));
+    if (openDlg.length) console.log('dialogos abiertos antes de arrastrar:', openDlg);
+    await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+    await win.evaluate(() => App.go('files', { path: '/Hdd1/Games' }));
+    await win.waitForSelector('.fm-row', { timeout: 15000 });
+    await sleep(800);
+    const cdp = await win.context().newCDPSession(win);
+    const data = { items: [], files: [src], dragOperationsMask: 1 };
+    const head = await win.locator('.fm-head').boundingBox();
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: head.x + 200, y: head.y + head.height / 2, data });
+    await win.waitForFunction(() => /subidos/.test(document.querySelector('#toast').textContent), null, { timeout: 15000 });
+    check(fs.existsSync(path.join(root, 'Hdd1', 'Games', path.basename(src))), 'arrastrar sobre Archivos debe subir a la carpeta abierta');
+    await sleep(1500); // la lista se vuelve a leer tras la subida
+    await win.locator('.fm-row', { hasText: 'DropDir' }).scrollIntoViewIfNeeded();
+    await sleep(300);
+    const row = await win.locator('.fm-row', { hasText: 'DropDir' }).boundingBox();
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: row.x + 60, y: row.y + row.height / 2, data });
+    await win.waitForFunction(() => /dentro de la carpeta DropDir/.test(document.querySelector('#toast').textContent), null, { timeout: 15000 });
+    check(fs.existsSync(path.join(root, 'Hdd1', 'Games', 'DropDir', path.basename(src))), 'arrastrar sobre una carpeta debe subir dentro');
+    console.log('arrastrar: OK');
+  }
+
   // Conexion automatica: se guarda la consola con contrasena y la app entra sola al abrirse otra vez
   const saved = await win.evaluate((p) => window.companion.ftp.connect({ host: '127.0.0.1', port: p, user: 'xboxftp', password: 'secreto', remember: true }), port);
   check(saved.ok, 'no conecta con recordar: ' + saved.error);

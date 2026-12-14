@@ -673,3 +673,19 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.es, { 'rpc.change': 'Cambiar' });
 Object.assign(window.I18N.en, { 'rpc.change': 'Change' });
+Object.assign(window.I18N.es, {
+  'files.dropInto': 'Suelta para subir dentro de {name}', 'files.uploadedInto': '{n} archivos subidos dentro de la carpeta {name}',
+  'files.dropNoPath': 'Windows no entregó la ruta de esos archivos. Si abriste la app como administrador, ábrela normal; o usa Subir archivos.',
+});
+Object.assign(window.I18N.en, {
+  'files.dropInto': 'Drop to upload into {name}', 'files.uploadedInto': '{n} files uploaded into the folder {name}',
+  'files.dropNoPath': 'Windows didn’t provide the path of those files. If you opened the app as administrator, open it normally; or use Upload files.',
+});
+Object.assign(window.I18N.es, {
+  'live.lost': 'La consola no responde (se está reiniciando o está apagada). Me reconecto sola cuando vuelva.',
+  'live.back': 'La consola volvió: datos actualizados', 'live.lostPill': 'sin respuesta',
+});
+Object.assign(window.I18N.en, {
+  'live.lost': 'The console isn’t responding (restarting or off). I’ll reconnect when it’s back.',
+  'live.back': 'The console is back: data refreshed', 'live.lostPill': 'not responding',
+});

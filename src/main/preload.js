@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('companion', {
     setAuto: (v) => call('settings:autoUpdate', v), on: (f) => on('update', f),
   },
   /** Ruta en el PC de un archivo arrastrado a la ventana. */
+  log: (line) => { call('app:log', String(line).slice(0, 300)); },
   pathFor: (file) => { try { return webUtils.getPathForFile(file); } catch (_) { return null; } },
   onProgress: (f) => on('progress', f),
 });

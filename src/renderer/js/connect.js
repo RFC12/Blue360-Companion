@@ -140,6 +140,9 @@
 
   /* Estado en vivo: juego en curso y si el FTP de Aurora esta abierto (se cierra dentro de los juegos). */
   let stateTimer = null;
+  let lostCount = 0;
+  // Al volver a la app (Android en segundo plano, ventana minimizada) se mira la consola al momento
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); });
   App.state.live = { ftp: true, running: null };
   App.refreshLive = async () => {
     if (!App.state.conn) return;
@@ -147,12 +150,31 @@
     try { s = await call(api.consola.state()); } catch (_) { return; }
     if (!s.connected) return;
     const wasFtp = App.state.live.ftp;
+    // Consola perdida (reinicio, apagado, fuera de la red): ni FTP ni xbdm contestan dos veces seguidas
+    const gone = !s.ftp && !s.xbdm;
+    lostCount = gone ? lostCount + 1 : 0;
+    if (lostCount >= 2 && !App.state.lost) {
+      App.state.lost = true;
+      document.documentElement.classList.add('console-lost');
+      App.toast(t('live.lost'));
+    } else if (!gone && App.state.lost) {
+      App.state.lost = false;
+      document.documentElement.classList.remove('console-lost');
+      App.toast(t('live.back'));
+      clearInterval(stateTimer);
+      stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 6000);
+      App.checkXbdm();
+      setTimeout(() => App.refresh(), 600); // la vista vuelve a leer la consola
+    }
     App.state.live = s;
     if (s.xbdm !== App.state.xbdm) {
       App.state.xbdm = s.xbdm;
       const el = $('#xbdmState');
       el.textContent = s.xbdm ? t('xbdm.on') : t('xbdm.off');
       el.className = 'xbdm' + (s.xbdm ? ' on' : '');
+    }
+    if (App.state.lost) {
+      const el = $('#xbdmState'); el.textContent = t('live.lostPill'); el.className = 'xbdm lost';
     }
     const pill = $('#inGame');
     const r = s.running;
@@ -170,9 +192,20 @@
     if (wasFtp !== s.ftp) document.dispatchEvent(new CustomEvent('live-change', { detail: s }));
   };
 
+  /** Tras ordenar un reinicio: la app se queda conectada esperando a la consola (sin volver a la pantalla de conexion). */
+  App.awaitReboot = () => {
+    lostCount = 2;
+    App.state.lost = true;
+    document.documentElement.classList.add('console-lost');
+    const el = $('#xbdmState'); el.textContent = t('live.lostPill'); el.className = 'xbdm lost';
+    clearInterval(stateTimer);
+    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 3000);
+    // cuando vuelva, refreshLive restaura el ritmo normal
+  };
+
   App.showShell = () => {
     clearInterval(stateTimer);
-    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 6000);
+    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, App.state.lost ? 3000 : 6000);
     setTimeout(App.refreshLive, 1500);
     $('#connect').hidden = true;
     $('#shell').hidden = false;
