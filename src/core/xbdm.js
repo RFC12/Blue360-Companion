@@ -626,8 +626,52 @@ async function setmem(host, addr, bytes, { verify = true } = {}) {
   return Buffer.from(got.buf).equals(Buffer.from(bytes));
 }
 
+/**
+ * Lectura binaria de memoria ("getmemex"): "203- binary response follows" y bloques de hasta 1024 bytes, cada uno con
+ * una cabecera de 2 bytes little-endian (longitud; el bit 0x8000 marca memoria no legible). Formato comprobado en
+ * consola real: unas 3 veces mas rapido que getmem, que devuelve texto hexadecimal.
+ */
+function getmemBin(host, addr, length, { timeout = 30000, port = PORT } = {}) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host, port });
+    const out = Buffer.alloc(length);
+    const readable = Buffer.alloc(length, 1);
+    let buf = Buffer.alloc(0);
+    let stage = 'greet';
+    let got = 0;
+    const timer = setTimeout(() => fail(new Error('xbdm dejo de responder al leer memoria')), timeout);
+    function fail(e) { clearTimeout(timer); sock.destroy(); reject(e); }
+    sock.on('error', (e) => fail(Object.assign(new Error('La consola no tiene xbdm activo (puerto 730).'), { code: 'NO_XBDM', cause: e })));
+    sock.on('data', (d) => {
+      buf = buf.length ? Buffer.concat([buf, d]) : d;
+      for (;;) {
+        if (stage === 'greet' || stage === 'resp') {
+          const i = buf.indexOf('\r\n');
+          if (i < 0) return;
+          const l = buf.toString('latin1', 0, i);
+          buf = buf.subarray(i + 2);
+          if (stage === 'greet') { sock.write(`getmemex addr=0x${(addr >>> 0).toString(16)} length=0x${length.toString(16)}\r\n`); stage = 'resp'; continue; }
+          if (!/^203-/.test(l)) { const e = new Error(`getmemex fallo: ${l}`); e.code = parseInt(l, 10); return fail(e); }
+          stage = 'data';
+        } else {
+          if (got >= length) { clearTimeout(timer); sock.destroy(); return resolve({ buf: out, readable }); }
+          if (buf.length < 2) return;
+          const h = buf.readUInt16LE(0);
+          const n = Math.min(h & 0x7fff, length - got);
+          if (buf.length < 2 + n) return;
+          buf.copy(out, got, 2, 2 + n);
+          if (h & 0x8000) readable.fill(0, got, got + n);
+          got += n;
+          buf = buf.subarray(2 + n);
+          if (!n) return fail(new Error('getmemex: bloque vacio'));
+        }
+      }
+    });
+  });
+}
+
 /** Lee un tramo grande de memoria con varias conexiones a la vez (xbdm atiende varias); onProgress(leidos, total). */
-async function readRange(host, start, end, { workers = 4, block = 0x40000, onProgress } = {}) {
+async function readRange(host, start, end, { workers = 1, block = 0x40000, onProgress } = {}) {
   const total = end - start;
   const out = Buffer.alloc(total);
   let next = start;
@@ -638,7 +682,7 @@ async function readRange(host, start, end, { workers = 4, block = 0x40000, onPro
       if (a >= end) return;
       next += block;
       const n = Math.min(block, end - a);
-      const r = await getmem(host, a, n, { chunk: 0x10000 });
+      const r = await getmemBin(host, a, n).catch(() => getmem(host, a, n, { chunk: 0x10000 }));
       r.buf.copy(out, a - start);
       done += n;
       if (onProgress) onProgress(done, total);
@@ -648,4 +692,4 @@ async function readRange(host, start, end, { workers = 4, block = 0x40000, onPro
   return out;
 }
 
-module.exports = { readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = { getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
