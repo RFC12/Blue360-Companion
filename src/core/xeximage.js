@@ -146,7 +146,7 @@ function heapPageSize(base) { return base >= 0x80000000 && base < 0x90000000 ? 0
  * Hash de modulo de Xenia (el "hash" de los .patch.toml): XXH3-64 del tramo de codigo de la imagen cargada,
  * calculado igual que UserModule::CalculateHash de Xenia Canary.
  */
-async function moduleHash(header, image) {
+async function moduleHash(header, image, buf) {
   const { xxhash3 } = require('hash-wasm');
   const codeIdx = header.pages.map((p, i) => (p.type === 1 ? i : -1)).filter((i) => i >= 0);
   if (!codeIdx.length) return null;
