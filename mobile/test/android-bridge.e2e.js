@@ -30,6 +30,8 @@ const check = (c, m) => { if (!c) throw new Error(m); };
   const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => {
     const c = d.toString(); cmds.push(c);
     const m = c.match(/magicboot title="([^"]+)"/); if (m) running = m[1];
+    // XamLoaderLaunchTitleEx (421), lo que usa la app con plugin RPC
+    const ex = c.match(/ord=421 .*params="A\\0\\A\\4\\7\/\d+\\([0-9A-F]+)00\\/); if (ex) running = Buffer.from(ex[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\nname="${running}"\r\n.\r\n`);
     else if (/type=16 /.test(c)) s.write(`200- ${/aurora/i.test(running) ? '0' : 'D0000001'}\r\n`);
     else if (/^dirlist/.test(c)) s.write('402- file not found\r\n');
@@ -93,7 +95,7 @@ const check = (c, m) => { if (!c) throw new Error(m); };
   // lanzar desde la biblioteca
   await page.evaluate(() => App.launchXex('/Hdd1/Games/Nebula Drift/default.xex', 'Nebula Drift'));
   await sleep(1500);
-  check(cmds.some((c) => c.includes('magicboot title="Hdd1:\\Games\\Nebula Drift\\default.xex"')), 'no lanzo por xbdm desde Android');
+  check(cmds.some((c) => c.includes('magicboot title="Hdd1:\\Games\\Nebula Drift\\default.xex"') || (/ord=421/.test(c) && c.includes(Buffer.from('Nebula Drift').toString('hex').toUpperCase()))), 'no lanzo por xbdm desde Android');
   // Internet por la pila de Android (busqueda de actualizacion)
   await page.evaluate(() => window.companion.update.check());
   check(httpLog.some((u) => /api\.github\.com/.test(u)), 'las peticiones a Internet deben ir por CapacitorHttp');
