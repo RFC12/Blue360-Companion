@@ -20,6 +20,16 @@ test.before(async () => {
   mk('Hdd1/Content/0000000000000000/545107D1/00007000/ABCDEF0123.data/Data0000', Buffer.alloc(4096));
   mk('Hdd1/Content/0000000000000000/545107D1/000B0000/tu00000001_00000000', stfs({ titleId: 0x545107d1, type: 0xb0000, name: 'TU', svod: false }));
   mk('Usb0/Juegos/Otro/default.xex', xexWithTitle(0x415607e6));
+  // Carpetas propias del usuario fuera de Games/Content
+  mk('Hdd1/XPLAY 500/0000000000000000/4D530919/00007000/ABCDEF9999', stfs({ titleId: 0x4d530919, name: 'Pack Uno' }));
+  mk('Hdd1/XPLAY 500/0000000000000000/4D530919/00007000/ABCDEF9999.data/Data0000', Buffer.alloc(10));
+  mk('Hdd1/Packs/Accion/5848085B/00007000/1234567890ABCDEF', stfs({ titleId: 0x5848085b, name: 'Pack Dos' }));
+  mk('Hdd1/Packs/Sueltos/0011223344556677889900AABBCCDDEEFF001122', stfs({ titleId: 0x41560817, name: 'Suelto GOD' }));
+  mk('Hdd1/Packs/Sueltos/0011223344556677889900AABBCCDDEEFF001122.data/Data0000', Buffer.alloc(10));
+  mk('Hdd1/E0000ABCDEF12345/4D5307E6/00000001/partida', Buffer.alloc(10));
+  mk('Hdd1/Aurora 0.7b.2/Aurora.xex', xexWithTitle(0xffff0055));
+  mk('Hdd1/Aurora 0.7b.2/Data/GameData/x/default.xex', xexWithTitle(0x11111111));
+  mk('Hdd1/Cache/default.xex', xexWithTitle(0x22222222));
   mk('Game/.keep', '');
   srv = await start(root);
   ftp = new XboxFtp();
@@ -39,9 +49,9 @@ test('navega carpetas con el listado real de la Xbox (fechas 2009-01-01-10:10)',
   assert.ok(!ftp.logLines.some((l) => /secreto/.test(l)), 'la contrasena no aparece en el registro');
 });
 
-test('encuentra juegos XEX y GOD en las rutas predeterminadas', async () => {
+test('recorre todo el disco: Games, Content, carpetas propias, GOD sueltos y paneles', async () => {
   const roots = await games.defaultRoots(ftp);
-  assert.deepStrictEqual(roots, ['/Hdd1/Games', '/Hdd1/Apps', '/Hdd1/Content/0000000000000000', '/Usb0/Juegos']);
+  assert.deepStrictEqual(roots, ['/Hdd1', '/Usb0']);
   const found = await games.scan(ftp, roots);
   const by = Object.fromEntries(found.map((g) => [g.titleId, g]));
   assert.strictEqual(by['4D5307E6'].kind, 'xex');
@@ -50,7 +60,13 @@ test('encuentra juegos XEX y GOD en las rutas predeterminadas', async () => {
   assert.strictEqual(by['545107D1'].name, 'Forza Motorsport 4');
   assert.ok(by['545107D1']._thumb, 'saca la miniatura del paquete');
   assert.ok(by['415607E6'], 'busca tambien en el USB');
-  assert.strictEqual(found.length, 4, 'el Title Update no es un juego');
+  assert.strictEqual(by['4D530919'].name, 'Pack Uno', 'carpeta 0000000000000000 dentro de una carpeta propia');
+  assert.strictEqual(by['5848085B'].name, 'Pack Dos', 'carpeta TitleID suelta');
+  assert.strictEqual(by['41560817'].name, 'Suelto GOD', 'GOD suelto con su .data');
+  assert.ok(by['FFFF0055'], 'Aurora aparece como app');
+  assert.ok(!by['11111111'] && !by['22222222'], 'no entra en Aurora ni en Cache');
+  assert.ok(!found.some((g) => g.path.includes('E0000ABCDEF12345')), 'no mezcla partidas de perfiles');
+  assert.strictEqual(found.filter((g) => g.titleId === '545107D1').length, 1, 'el Title Update no es un juego');
 });
 
 test('instala un GOD y un juego extraido en sus carpetas correctas', async () => {

@@ -153,7 +153,7 @@
       el.style.setProperty('--mx', `${((px + 0.5) * 100).toFixed(1)}%`);
       el.style.setProperty('--my', `${((py + 0.5) * 100).toFixed(1)}%`);
     });
-    el.addEventListener('pointerleave', () => { target.style.setProperty('--ry', '0deg'); target.style.setProperty('--rx', '0deg'); });
+    el.addEventListener('pointerleave', () => { target.style.removeProperty('--ry'); target.style.removeProperty('--rx'); });
   };
 
   /* ---------- Portadas (cache en memoria; el proceso principal guarda en disco) ---------- */
@@ -163,16 +163,27 @@
     if (!artCache.has(tid)) artCache.set(tid, App.call(api.art.get(tid)).catch(() => ({ icon: null, cover: null })));
     return artCache.get(tid);
   };
+  /* Caja de juego en 3D: cara frontal + lomo. Las portadas de XboxUnity son la funda completa
+     (trasera, lomo y frontal): se muestra la mitad derecha, que es la frontal, y el centro en el lomo. */
   App.coverEl = (game, { big = false } = {}) => {
     const title = game.officialName || game.name || game.titleId || '?';
     const ph = h('div', { class: 'ph' }, h('div', {}, title));
-    const box = h('div', { class: 'cover' }, ph, h('div', { class: 'shine' }));
+    const front = h('div', { class: 'face front' }, ph, h('div', { class: 'shine' }));
+    const spine = h('div', { class: 'face spine' }, h('span', {}, title));
+    const box = h('div', { class: 'cover' }, h('div', { class: 'case' }, spine, front));
     App.art(game.titleId).then((a) => {
       if (a.cover) {
         const img = h('img', { src: a.cover, alt: '', draggable: 'false' });
-        img.addEventListener('load', () => ph.remove());
+        img.addEventListener('load', () => {
+          ph.remove();
+          if (img.naturalWidth / img.naturalHeight > 1.15) {
+            box.classList.add('wrap');
+            const s = h('img', { src: a.cover, alt: '', draggable: 'false' });
+            spine.replaceChildren(s);
+          }
+        });
         img.addEventListener('error', () => img.remove());
-        box.prepend(img);
+        front.prepend(img);
       } else if (a.icon) {
         const img = h('img', { src: a.icon, alt: '' });
         img.addEventListener('error', () => img.remove());
@@ -234,7 +245,7 @@
   App.lastTransfer = () => lastP;
 
   /* ---------- Navegacion entre pivotes ---------- */
-  const ORDER = ['home', 'games', 'files', 'install', 'blue360', 'store', 'settings'];
+  const ORDER = ['home', 'games', 'files', 'install', 'consola', 'blue360', 'store', 'settings'];
   function placeGlow() {
     const a = $('.piv.active');
     const g = $('#pivGlow');
@@ -273,6 +284,21 @@
     v.scrollTop = 0;
   };
   App.refresh = () => App.go(App.state.current, App.state.lastArg);
+
+  /* ---------- Escala para pantallas grandes, pantalla completa y ultrawide ---------- */
+  App.applyScale = () => {
+    const w = window.outerWidth || innerWidth;
+    const hgt = window.outerHeight || innerHeight;
+    const mode = App.state.scale || 'auto';
+    const auto = Math.max(1, Math.min(w / 1500, hgt / 920, 1.8));
+    const z = mode === 'auto' ? auto : Number(mode) || 1;
+    api.setZoom(Math.round(z * 100) / 100);
+    const ratio = w / Math.max(1, hgt);
+    document.documentElement.classList.toggle('ultrawide', ratio >= 2.05);
+    document.documentElement.classList.toggle('superwide', ratio >= 3.0);
+  };
+  let scaleTimer;
+  addEventListener('resize', () => { clearTimeout(scaleTimer); scaleTimer = setTimeout(() => { App.applyScale(); placeGlow(); }, 120); });
 
   App.applyTheme = () => {
     document.documentElement.dataset.theme = App.state.theme;

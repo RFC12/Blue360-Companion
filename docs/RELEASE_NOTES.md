@@ -1,17 +1,16 @@
-**Blue360 Companion 1.2**: ya puedes explorar tu consola por dentro.
+**Blue360 Companion 1.3**: consola, DashLaunch y toda tu biblioteca.
 
 **Arreglado**
-- **Las carpetas no se abrían: siempre aparecía la raíz** (Game, Hdd1, HddX…). El FTP de Aurora ignora la ruta de `LIST /Hdd1` y devuelve siempre la raíz. Ahora la app entra en cada carpeta (`CWD`) antes de listar, descargar, subir, renombrar o borrar. Si la consola vuelve a responder con la raíz, la app reintenta entrando carpeta a carpeta.
-- Por el mismo motivo, el escaneo de juegos y el estado de Blue360 no encontraban nada. Las dos cosas quedan arregladas.
+- **Salen todos tus juegos.** El escaneo ahora recorre el disco entero, no solo Games y Content. Encuentra juegos XEX en cualquier carpeta, cualquier `0000000000000000` (por ejemplo dentro de `XPLAY 500`), carpetas TitleID sueltas y GOD sueltos con su `.data`. No entra en Aurora, Cache ni en las partidas de los perfiles.
+- **Iniciar juegos:** la app ya detectaba que falta xbdm. Ahora la pestaña Consola tiene un botón que añade tu `Hdd:\xbdm.xex` a DashLaunch, con copia de seguridad. Tras reiniciar la consola una vez, puedes lanzar XEX y, de forma experimental, GOD y Arcade.
 
 **Nuevo**
-- **Actualizaciones dentro de la app:** al abrir te avisa de la versión nueva con sus novedades. Con un clic se descarga, se instala y la app se reinicia sola (versión instalada). La portable avisa y abre la descarga.
-- **Inicio rediseñado:** portada con tus juegos de fondo, logo animado, estado de la consola, cifras de tu biblioteca, carrusel 3D y accesos de colores. También puedes arrastrar juegos directamente al Inicio para instalarlos.
-- **Tienda con imágenes:** vista previa de cada tema (Catppuccin cambia según el estilo que elijas), icono de cada script de Aurora y arte para el resto.
-
-**Importante:** si tienes la 1.1.0, instala esta versión a mano una sola vez. Las siguientes se instalarán solas desde la app.
+- **Consola:** kernel, tipo, discos con espacio libre (con xbdm), plugins, panel de arranque y carpetas de Aurora y DashLaunch. Botones para reiniciar la consola o el panel, siempre con confirmación.
+- **DashLaunch:** todos los ajustes de `launch.ini` agrupados y explicados (rutas de arranque, red, comportamiento, fallos y temperaturas). Solo se reescriben las líneas que cambias, con copia en el PC y `launch.ini.bak` en la consola. Al guardar te ofrece reiniciar.
+- **Skin de Aurora:** muestra la skin activa y las instaladas y la cambia en la base de ajustes de Aurora (con copia previa). Luego ofrece reiniciar el panel.
+- **Carátulas en 3D:** cada juego es una caja con lomo. Las fundas de XboxUnity se recortan para enseñar la cara frontal.
+- **Pantalla completa (F11) y ultrawide:** la interfaz se escala sola en pantallas grandes, 4K, 21:9 y 32:9, y el carrusel muestra más juegos cuanto más ancha es la ventana. En Ajustes puedes fijar el tamaño.
 
 **Descargas**
-- `Blue360-Companion-Setup-*.exe`: instalador para Windows 10/11, que se actualiza solo.
+- `Blue360-Companion-Setup-*.exe`: instalador; desde la 1.2.0 se actualiza solo.
 - `Blue360-Companion-Portable-*.exe`: versión portable.
-- `SHA256SUMS.txt`: huellas de las descargas.

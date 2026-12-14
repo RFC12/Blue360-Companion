@@ -1,6 +1,6 @@
 'use strict';
 /* Puente minimo entre la interfaz y el proceso principal: solo estas funciones, nada de Node en la ventana. */
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, webUtils, webFrame } = require('electron');
 
 const call = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
 const on = (ch, fn) => {
@@ -38,6 +38,12 @@ contextBridge.exposeInMainWorld('companion', {
   },
   transfer: { cancel: () => call('transfer:cancel'), on: (f) => on('transfer', f) },
   xbdm: { probe: () => call('xbdm:probe'), launch: (p) => call('xbdm:launch', p) },
+  consola: {
+    info: () => call('console:info'), reboot: (o) => call('console:reboot', o), restartDash: () => call('console:restartDash'),
+    dlRead: () => call('dashlaunch:read'), dlApply: (c) => call('dashlaunch:apply', c),
+    enableXbdm: (o) => call('dashlaunch:enableXbdm', o), pickXbdm: () => call('dashlaunch:pickXbdm'),
+    skin: () => call('aurora:status'), setSkin: (f) => call('aurora:setSkin', f),
+  },
   content: { pick: (k) => call('content:pick', k), analyze: (p) => call('content:analyze', p), install: (o) => call('content:install', o) },
   library: {
     get: () => call('library:get'), roots: () => call('library:roots'), setRoots: (o) => call('library:setRoots', o),
@@ -47,7 +53,8 @@ contextBridge.exposeInMainWorld('companion', {
   art: { get: (tid) => call('art:get', tid) },
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },
   backups: { list: () => call('backups:list'), open: (d) => call('backups:open', d), restore: (o) => call('backups:restore', o) },
-  app: { open: (u) => call('app:open', u), info: () => call('app:info') },
+  app: { open: (u) => call('app:open', u), info: () => call('app:info'), fullscreen: () => call('app:fullscreen') },
+  setZoom: (f) => { try { webFrame.setZoomFactor(f); } catch (_) { /* nada */ } },
   update: {
     check: () => call('update:check'), download: () => call('update:download'), install: () => call('update:install'),
     setAuto: (v) => call('settings:autoUpdate', v), on: (f) => on('update', f),

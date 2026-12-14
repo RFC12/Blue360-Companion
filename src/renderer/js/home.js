@@ -104,18 +104,23 @@
       return n;
     });
     function layout() {
+      // separacion segun el ancho: en ultrawide se ven mas cajas a cada lado
+      const w = flow.clientWidth || 1200;
+      const first = Math.max(150, w * 0.11);
+      const step = Math.max(62, w * 0.05);
+      const visible = Math.max(6, Math.floor((w / 2 - first) / step) + 2);
       nodes.forEach((n, i) => {
         const d = i - idx;
         const a = Math.abs(d);
         let tr;
         if (d === 0) tr = 'translateX(-50%) translateZ(70px)';
-        else tr = `translateX(calc(-50% + ${Math.sign(d) * (150 + (a - 1) * 70)}px)) translateZ(${-a * 40}px) rotateY(${-Math.sign(d) * 55}deg)`;
+        else tr = `translateX(calc(-50% + ${Math.sign(d) * (first + (a - 1) * step)}px)) translateZ(${-a * 40}px) rotateY(${-Math.sign(d) * 55}deg)`;
         n.style.transform = tr;
         n.style.zIndex = String(100 - a);
-        n.style.opacity = a > 6 ? '0' : String(1 - a * 0.08);
+        n.style.opacity = a > visible ? '0' : String(Math.max(0.2, 1 - a * (0.5 / visible)));
         n.style.filter = d === 0 ? 'none' : `brightness(${Math.max(0.45, 0.85 - a * 0.07)})`;
         n.classList.toggle('center', d === 0);
-        n.style.pointerEvents = a > 6 ? 'none' : '';
+        n.style.pointerEvents = a > visible ? 'none' : '';
       });
       const g = games[idx];
       cap.firstChild.textContent = g.officialName || g.name || g.titleId || '';
@@ -142,6 +147,8 @@
     let sx = null;
     flow.addEventListener('pointerdown', (e) => { sx = e.clientX; });
     flow.addEventListener('pointerup', (e) => { if (sx !== null && Math.abs(e.clientX - sx) > 40) move(e.clientX < sx ? 1 : -1); sx = null; });
+    requestAnimationFrame(layout);
+    new ResizeObserver(() => layout()).observe(flow);
     layout();
     flow.setIndex = (i) => { idx = i; layout(); };
     return flow;

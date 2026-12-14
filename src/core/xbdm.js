@@ -64,8 +64,83 @@ function toConsolePath(ftpPath) {
   return `${d}:\\${parts.join('\\')}`;
 }
 
+/** Ruta de dispositivo para paquetes (GOD/Arcade): \Device\Harddisk0\Partition1\... */
+function toDevicePath(ftpPath) {
+  const parts = ftpPath.split('/').filter(Boolean);
+  const drive = parts.shift().toLowerCase();
+  const dev = { hdd1: '\\Device\\Harddisk0\\Partition1', usb0: '\\Device\\Mass0', usb1: '\\Device\\Mass1', usb2: '\\Device\\Mass2' }[drive];
+  if (!dev) throw new Error(`No se puede lanzar desde ${drive}`);
+  return `${dev}\\${parts.join('\\')}`;
+}
+
+/** Envia un comando y devuelve {code, text, lines} (las respuestas 202 traen varias lineas hasta "."). */
+async function command(host, cmd, { timeout = 6000 } = {}) {
+  let c;
+  try { c = await open(host); } catch (_) {
+    const e = new Error('La consola no tiene xbdm activo (puerto 730).');
+    e.code = 'NO_XBDM';
+    throw e;
+  }
+  try {
+    c.sock.write(`${cmd}\r\n`);
+    const first = await c.readLine(timeout);
+    const code = parseInt(first.slice(0, 3), 10);
+    const lines = [];
+    if (code === 202) {
+      for (;;) { const l = await c.readLine(timeout); if (l === '.') break; lines.push(l); }
+    }
+    return { code, text: first.slice(5), lines };
+  } finally { c.sock.destroy(); }
+}
+
+/** key=value o key="valor con espacios" -> objeto. */
+function parseKv(text) {
+  const out = {};
+  const re = /(\w+)=("([^"]*)"|\S+)/g;
+  let m;
+  while ((m = re.exec(text))) out[m[1].toLowerCase()] = m[3] !== undefined ? m[3] : m[2];
+  return out;
+}
+
+/** Informacion de la consola por xbdm (lo que responda; cada comando es opcional). */
+async function info(host) {
+  const out = {};
+  const tryCmd = async (cmd) => { try { return await command(host, cmd); } catch (e) { if (e.code === 'NO_XBDM') throw e; return null; } };
+  const name = await tryCmd('dbgname');
+  if (name && name.code < 400) out.name = name.text;
+  const sys = await tryCmd('systeminfo');
+  if (sys && sys.code < 400) out.system = parseKv([sys.text, ...sys.lines].join(' '));
+  const ver = await tryCmd('dmversion');
+  if (ver && ver.code < 400) out.xbdmVersion = ver.text;
+  const type = await tryCmd('consoletype');
+  if (type && type.code < 400) out.consoleType = type.text;
+  const drives = [];
+  const dl = await tryCmd('drivelist');
+  for (const l of (dl && dl.lines) || []) { const kv = parseKv(l); if (kv.drivename) drives.push(kv.drivename); }
+  out.drives = [];
+  for (const d of drives) {
+    const fs = await tryCmd(`drivefreespace name="${d}:\\"`);
+    if (!fs || fs.code >= 400) continue;
+    const kv = parseKv([fs.text, ...fs.lines].join(' '));
+    const n = (hi, lo) => (parseInt(kv[hi] || '0', 16) * 4294967296) + parseInt(kv[lo] || '0', 16);
+    out.drives.push({ name: d, free: n('freetocallerhi', 'freetocallerlo'), total: n('totalbyteshi', 'totalbyteslo') });
+  }
+  return out;
+}
+
+/** Reinicia la consola (cold = reinicio completo; si no, vuelve al panel por defecto). */
+async function reboot(host, { cold = true } = {}) {
+  try {
+    const r = await command(host, cold ? 'magicboot cold' : 'magicboot', { timeout: 3000 });
+    return r;
+  } catch (e) {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'reiniciando' }; // la consola corta la conexion al reiniciar
+  }
+}
+
 async function launch(host, ftpPath) {
-  if (!/\.xex$/i.test(ftpPath)) throw new Error('Solo se pueden ejecutar archivos .xex');
+  if (!/\.xex$/i.test(ftpPath)) return launchPackage(host, ftpPath);
   const title = toConsolePath(ftpPath);
   const dir = title.replace(/[^\\]+$/, '');
   let c;
@@ -86,4 +161,15 @@ async function launch(host, ftpPath) {
   }
 }
 
-module.exports = { probe, launch, toConsolePath, PORT };
+/** Paquetes GOD/Arcade: magicboot con la ruta de dispositivo del contenedor (experimental). */
+async function launchPackage(host, ftpPath) {
+  const title = toDevicePath(ftpPath);
+  const r = await command(host, `magicboot title="${title}"`, { timeout: 8000 }).catch((e) => {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'la consola se reinicio para lanzar el titulo' };
+  });
+  if (r.code >= 400) throw new Error(`La consola rechazo el paquete (${r.code} ${r.text}). Los GOD se inician desde Aurora.`);
+  return { title, reply: r.text, experimental: true };
+}
+
+module.exports = { probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

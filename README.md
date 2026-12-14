@@ -39,6 +39,8 @@ Cada archivo se sube como `.part` y se renombra al terminar, así una copia cort
 
 **Tienda.** Catálogo de temas de Aurora (Catppuccin en sus 60 variantes, Xbox One Experience), scripts de utilidad de XboxUnity, filtros cooperativos y el lanzador Orbit. Todo se descarga del repositorio de su autor y se instala en la carpeta de Aurora que la app encuentra en tu `launch.ini`. El catálogo vive en [`data/catalogo.json`](data/catalogo.json) y la app lo actualiza desde GitHub.
 
+**Consola.** Información de tu Xbox (kernel, discos y espacio libre con xbdm, plugins, carpetas de Aurora y DashLaunch), reinicio de la consola o del panel, y un botón para activar xbdm desde tu `xbdm.xex`. **DashLaunch:** todos los ajustes de `launch.ini` con su explicación; solo se reescriben las líneas que cambias y siempre queda copia. **Skin de Aurora:** ver la activa y las instaladas y cambiarla.
+
 **Blue360.** Mapa de memoria de los plugins de `launch.ini` (qué plugins chocan y cuál no arrancará), instalación del plugin con respaldo previo, registros con búsqueda y respaldos con restauración exacta.
 
 **Actualizaciones.** Al abrir, la app avisa si hay una versión nueva y muestra sus novedades. La versión instalada se descarga, se instala y se vuelve a abrir sola. La portable avisa y abre la descarga.
@@ -50,6 +52,7 @@ Cada archivo se sube como `.part` y se renombra al terminar, así una copia cort
 | <img src="docs/img/juegos.png" alt="Biblioteca de juegos"> | <img src="docs/img/archivos.png" alt="Explorador de archivos"> |
 | <img src="docs/img/instalar.png" alt="Instalador"> | <img src="docs/img/inicio-vacio.png" alt="Inicio sin biblioteca"> |
 | <img src="docs/img/blue360.png" alt="Plugins y mapa de memoria"> | <img src="docs/img/tema-nxe.png" alt="Tema NXE"> |
+| <img src="docs/img/consola.png" alt="Consola"> | <img src="docs/img/dashlaunch.png" alt="DashLaunch"> |
 
 <sub>Capturas de la app real contra una consola simulada, con juegos y portadas inventados (<code>tools/make_demo_art.py</code>).</sub>
 

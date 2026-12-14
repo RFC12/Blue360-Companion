@@ -19,27 +19,22 @@ const GAME_TYPES = { '00007000': 'god', '000D0000': 'xbla', '00004000': 'install
 const DRIVES = ['Hdd1', 'Usb0', 'Usb1', 'Usb2', 'HddX', 'UsbMu0', 'Mu0'];
 const XEX_HEAD = 16384;
 
-/** Rutas predeterminadas que existen en esta consola. */
+/**
+ * Rutas predeterminadas: cada disco entero (Hdd1, Usb0...). El escaneo recorre todo el disco buscando juegos,
+ * sin depender de que esten en Games o Content: hay quien los guarda en carpetas propias (packs, "XPLAY 500"...).
+ */
 async function defaultRoots(ftp) {
   let drives = [];
   try { drives = (await ftp.list('/')).filter((i) => i.isDir).map((i) => i.name); } catch (_) { drives = ['Hdd1']; }
-  const want = DRIVES.filter((d) => drives.some((x) => x.toLowerCase() === d.toLowerCase()));
-  const roots = [];
-  for (const d of want) {
-    let top = [];
-    try { top = await ftp.list(`/${d}`); } catch (_) { continue; }
-    const has = (n) => top.find((i) => i.isDir && i.name.toLowerCase() === n.toLowerCase());
-    for (const n of ['Games', 'Juegos', 'Apps', 'Homebrew', 'Emulators', 'Emuladores']) {
-      const hit = has(n);
-      if (hit) roots.push(hit.path);
-    }
-    const content = has('Content');
-    if (content) roots.push(posix.join(content.path, '0000000000000000'));
-  }
-  return roots;
+  return DRIVES.map((d) => drives.find((x) => x.toLowerCase() === d.toLowerCase())).filter(Boolean).map((d) => `/${d}`);
 }
 
 const isTid = (n) => /^[0-9A-F]{8}$/i.test(n);
+const isProfileRoot = (n) => /^[0-9A-F]{16}$/i.test(n);
+const isGodName = (n) => /^[0-9A-F]{16,42}$/i.test(n);
+// Carpetas que nunca tienen juegos y pueden tener miles de archivos
+const SKIP = /^(\$?\$systemupdate|\$\$ystemupdate|cache\d*|compatibility|mindex|gamedata|screenshots|downloads|backgrounds|skins|layouts|databases|\..*)$/i;
+const MAX_DEPTH = 6;
 
 /**
  * Recorre las rutas y emite cada juego en cuanto lo encuentra.
@@ -48,77 +43,115 @@ const isTid = (n) => /^[0-9A-F]{8}$/i.test(n);
 async function scan(ftp, roots, { cache = new Map(), onItem, onStatus, cancelled = () => false } = {}) {
   const items = [];
   const seen = new Set();
+  const visited = new Set();
   const emit = (it) => {
     if (seen.has(it.path.toLowerCase())) return;
     seen.add(it.path.toLowerCase());
     items.push(it);
     if (onItem) onItem(it);
   };
-
+  const ctx = { cache, emit, onStatus, cancelled, visited };
   for (const root of roots) {
     if (cancelled()) break;
-    if (onStatus) onStatus(root);
-    if (/\/content\/0{16}$/i.test(root)) await scanContent(ftp, root, { cache, emit, onStatus, cancelled });
-    else await scanFolders(ftp, root, 0, { cache, emit, onStatus, cancelled });
+    await walk(ftp, root, 0, ctx);
   }
   return items;
 }
 
-async function scanContent(ftp, root, ctx) {
-  let tids = [];
-  try { tids = (await ftp.list(root)).filter((i) => i.isDir && isTid(i.name)); } catch (_) { return; }
-  for (const t of tids) {
-    if (ctx.cancelled()) return;
-    let types = [];
-    try { types = (await ftp.list(t.path)).filter((i) => i.isDir && GAME_TYPES[i.name.toUpperCase()]); } catch (_) { continue; }
-    for (const ty of types) {
-      let files = [];
-      try { files = (await ftp.list(ty.path)).filter((i) => !i.isDir && !/\.part$/i.test(i.name)); } catch (_) { continue; }
-      for (const f of files) {
-        if (ctx.onStatus) ctx.onStatus(f.path);
-        const base = { path: f.path, dir: ty.path, kind: GAME_TYPES[ty.name.toUpperCase()], titleId: t.name.toUpperCase(), size: f.size, name: null };
-        const cached = ctx.cache.get(f.path);
-        if (cached && cached.size === f.size) { ctx.emit({ ...base, ...cached }); continue; }
-        try {
-          const info = parseStfs(await ftp.download(f.path, f.size && f.size <= 262144 ? Infinity : HEADER_BYTES)); // pequeno: entero, sin cortar la conexion
-          const it = { ...base, titleId: info.titleIdHex, name: info.displayName || info.titleName || null, hasThumb: !!(info.thumbnail || info.titleThumbnail) };
-          it._thumb = info.titleThumbnail || info.thumbnail || null;
-          ctx.emit(it);
-        } catch (_) {
-          ctx.emit(base);
-        }
-      }
+async function walk(ftp, dir, depth, ctx) {
+  const key = dir.toLowerCase();
+  if (ctx.cancelled() || ctx.visited.has(key)) return;
+  ctx.visited.add(key);
+  if (ctx.onStatus) ctx.onStatus(dir);
+  let list = [];
+  try { list = await ftp.list(dir); } catch (_) { return; }
+  const names = new Set(list.map((i) => i.name.toLowerCase()));
+
+  // 1) Juego o app extraida: no se mira dentro
+  const xex = list.find((i) => !i.isDir && i.name.toLowerCase() === 'default.xex');
+  if (xex) { await xexItem(ftp, dir, xex, ctx); return; }
+  // Paneles (Aurora, FSD...): se anotan como app y no se recorren (tienen miles de archivos)
+  const dash = list.find((i) => !i.isDir && /^(aurora|fsd|freestyle|default_fsd)\.xex$/i.test(i.name));
+  if (dash) { await xexItem(ftp, dir, dash, ctx); return; }
+
+  // 2) Paquetes GOD/STFS sueltos: archivo con nombre hexadecimal y su carpeta .data al lado
+  for (const f of list) {
+    if (!f.isDir && isGodName(f.name) && names.has(`${f.name.toLowerCase()}.data`)) {
+      await stfsItem(ftp, dir, f, null, ctx);
     }
+  }
+
+  for (const sub of list.filter((i) => i.isDir)) {
+    if (ctx.cancelled()) return;
+    if (SKIP.test(sub.name) || /\.data$/i.test(sub.name)) continue;
+    if (isProfileRoot(sub.name)) {
+      // Solo la carpeta comun de todos los perfiles tiene juegos; las de cada perfil son partidas guardadas
+      if (/^0{16}$/.test(sub.name)) await contentRoot(ftp, sub.path, ctx);
+      continue;
+    }
+    if (isTid(sub.name)) { await titleDir(ftp, sub.path, sub.name.toUpperCase(), ctx); continue; }
+    if (depth + 1 <= MAX_DEPTH) await walk(ftp, sub.path, depth + 1, ctx);
   }
 }
 
-async function scanFolders(ftp, dir, depth, ctx) {
-  if (ctx.cancelled()) return;
-  let list = [];
-  try { list = await ftp.list(dir); } catch (_) { return; }
-  const xex = list.find((i) => !i.isDir && i.name.toLowerCase() === 'default.xex');
-  if (xex) {
-    if (ctx.onStatus) ctx.onStatus(xex.path);
-    const base = { path: xex.path, dir, kind: 'xex', titleId: null, size: xex.size, name: posix.basename(dir) };
-    const cached = ctx.cache.get(xex.path);
-    if (cached && cached.size === xex.size) { ctx.emit({ ...base, ...cached }); return; }
-    try {
-      let head = await ftp.download(xex.path, XEX_HEAD);
-      let x = parseXex(head);
-      if (x.headerBytesNeeded > head.length && x.headerBytesNeeded < 1024 * 1024) {
-        head = await ftp.download(xex.path, x.headerBytesNeeded + 16);
-        x = parseXex(head);
-      }
-      ctx.emit({ ...base, titleId: x.titleIdHex, version: x.exec ? x.exec.version : null, disc: x.exec && x.exec.discCount > 1 ? `${x.exec.discNumber}/${x.exec.discCount}` : null });
-    } catch (_) {
-      ctx.emit(base);
-    }
-    return; // dentro de un juego no se buscan mas juegos
+async function contentRoot(ftp, dir, ctx) {
+  if (ctx.visited.has(dir.toLowerCase())) return;
+  ctx.visited.add(dir.toLowerCase());
+  let tids = [];
+  try { tids = (await ftp.list(dir)).filter((i) => i.isDir && isTid(i.name)); } catch (_) { return; }
+  for (const t of tids) {
+    if (ctx.cancelled()) return;
+    await titleDir(ftp, t.path, t.name.toUpperCase(), ctx);
   }
-  if (depth >= 3) return;
-  for (const sub of list.filter((i) => i.isDir)) {
-    if (/^(\$systemupdate|cache|content|\.|_)/i.test(sub.name) || /\.data$/i.test(sub.name)) continue;
-    await scanFolders(ftp, sub.path, depth + 1, ctx);
+}
+
+/** <TitleID>/<tipo>/<paquete>: emite los tipos que son juegos. */
+async function titleDir(ftp, dir, tid, ctx) {
+  if (ctx.visited.has(dir.toLowerCase())) return;
+  ctx.visited.add(dir.toLowerCase());
+  if (ctx.onStatus) ctx.onStatus(dir);
+  let types = [];
+  try { types = (await ftp.list(dir)).filter((i) => i.isDir && GAME_TYPES[i.name.toUpperCase()]); } catch (_) { return; }
+  for (const ty of types) {
+    let files = [];
+    try { files = (await ftp.list(ty.path)).filter((i) => !i.isDir && !/\.part$/i.test(i.name)); } catch (_) { continue; }
+    for (const f of files) await stfsItem(ftp, ty.path, f, { tid, kind: GAME_TYPES[ty.name.toUpperCase()] }, ctx);
+  }
+}
+
+async function stfsItem(ftp, dir, f, hint, ctx) {
+  if (ctx.onStatus) ctx.onStatus(f.path);
+  const base = { path: f.path, dir, kind: hint ? hint.kind : 'god', titleId: hint ? hint.tid : null, size: f.size, name: null };
+  const cached = ctx.cache.get(f.path);
+  if (cached && cached.size === f.size) { ctx.emit({ ...base, ...cached }); return; }
+  try {
+    // pequeno: entero, sin cortar la conexion
+    const info = parseStfs(await ftp.download(f.path, f.size && f.size <= 262144 ? Infinity : HEADER_BYTES));
+    const kind = hint ? hint.kind : (GAME_TYPES[info.contentTypeHex] || null);
+    if (!kind) return; // TU, DLC, temas... no son juegos
+    const it = { ...base, kind, titleId: info.titleIdHex, name: info.displayName || info.titleName || null, hasThumb: !!(info.titleThumbnail || info.thumbnail) };
+    it._thumb = info.titleThumbnail || info.thumbnail || null;
+    ctx.emit(it);
+  } catch (_) {
+    if (hint) ctx.emit(base);
+  }
+}
+
+async function xexItem(ftp, dir, xex, ctx) {
+  if (ctx.onStatus) ctx.onStatus(xex.path);
+  const base = { path: xex.path, dir, kind: 'xex', titleId: null, size: xex.size, name: posix.basename(dir) };
+  const cached = ctx.cache.get(xex.path);
+  if (cached && cached.size === xex.size) { ctx.emit({ ...base, ...cached }); return; }
+  try {
+    let head = await ftp.download(xex.path, XEX_HEAD);
+    let x = parseXex(head);
+    if (x.headerBytesNeeded > head.length && x.headerBytesNeeded < 1024 * 1024) {
+      head = await ftp.download(xex.path, x.headerBytesNeeded + 16);
+      x = parseXex(head);
+    }
+    ctx.emit({ ...base, titleId: x.titleIdHex, version: x.exec ? x.exec.version : null, disc: x.exec && x.exec.discCount > 1 ? `${x.exec.discNumber}/${x.exec.discCount}` : null });
+  } catch (_) {
+    ctx.emit(base);
   }
 }
 

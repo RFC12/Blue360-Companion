@@ -34,9 +34,9 @@
   }
 
   async function launch(g) {
-    if (g.kind !== 'xex') { App.toast(t('games.launchGod'), true); return; }
-    if (!App.state.xbdm) { explainXbdm(); return; }
-    if (!(await App.confirm(t('games.launchQ', { name: title(g) }), t('games.launchBody'), t('games.launch')))) return;
+    if (!App.state.xbdm) { await App.checkXbdm(); if (!App.state.xbdm) { explainXbdm(); return; } }
+    const pkg = g.kind !== 'xex';
+    if (!(await App.confirm(t('games.launchQ', { name: title(g) }), t(pkg ? 'games.launchPkgBody' : 'games.launchBody'), t('games.launch')))) return;
     try { await call(api.xbdm.launch(g.path)); App.toast(t('games.launched', { name: title(g) })); } catch (err) { App.toast(err.message, true); }
   }
   App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
@@ -49,13 +49,13 @@
       h('p', { class: 'muted' }, t('xbdm.need2')),
       h('div', { class: 'dialog-actions' },
         h('button', { class: 'btn ghost', onclick: async () => { close(); await App.checkXbdm(); App.toast(App.state.xbdm ? t('xbdm.on') : t('xbdm.off'), !App.state.xbdm); } }, t('xbdm.recheck')),
-        h('button', { class: 'btn primary', onclick: () => { close(); App.go('blue360', 'plugins'); } }, t('xbdm.toPlugins')))));
+        h('button', { class: 'btn primary', onclick: () => { close(); App.go('consola', 'info'); } }, icon('bolt'), t('cons.xbdmEnable')))));
   }
   App.explainXbdm = explainXbdm;
 
   function gameMenu(g, x, y) {
     App.menu(x, y, [
-      { icon: 'play', label: t('games.launch'), disabled: g.kind !== 'xex', run: () => launch(g) },
+      { icon: 'play', label: t('games.launch'), run: () => launch(g) },
       { icon: 'info', label: t('games.details'), run: () => openGame(g) },
       { icon: 'folder', label: t('games.openFolder'), run: () => App.go('files', { path: g.dir }) },
       { icon: 'pkg', label: t('games.addTu'), run: () => App.go('install', { hint: g.titleId }) },
@@ -67,7 +67,6 @@
       const cover = App.coverEl(g);
       const wrap = h('div', { style: 'perspective:900px' }, cover);
       App.tilt(wrap, cover, 10);
-      cover.style.transform = 'rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))';
       return h('div', { class: 'detail' }, wrap,
         h('div', {},
           h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)),
@@ -79,7 +78,7 @@
             g.disc ? [h('dt', {}, t('games.disc')), h('dd', {}, g.disc)] : null,
             null),
           h('div', { class: 'actions' },
-            h('button', { class: 'btn primary', disabled: g.kind !== 'xex', title: g.kind !== 'xex' ? t('games.launchGod') : '', onclick: () => { close(); launch(g); } }, icon('play'), t('games.launch')),
+            h('button', { class: 'btn primary', onclick: () => { close(); launch(g); } }, icon('play'), t('games.launch')),
             h('button', { class: 'btn', onclick: () => { close(); App.go('files', { path: g.dir }); } }, icon('folder'), t('games.openFolder')),
             h('button', { class: 'btn', onclick: () => { close(); App.go('install', { hint: g.titleId }); } }, icon('pkg'), t('games.addTu')),
             g.titleId ? h('button', { class: 'btn ghost', onclick: () => api.app.open('https://xboxunity.net/') }, icon('link'), 'XboxUnity') : null,

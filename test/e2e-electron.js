@@ -26,13 +26,25 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const put = (p, data) => { const f = path.join(root, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   const HEAD = fs.readFileSync(path.join(__dirname, 'fixtures', 'bt360_oficial_head.bin'));
   const plug = (base, size) => { const b = Buffer.alloc(20000); HEAD.copy(b); const sec = b.readUInt32BE(0x10); b.writeUInt32BE(size, sec + 4); b.writeUInt32BE(base, sec + 0x110); const n = b.readUInt32BE(0x14); for (let i = 0; i < n; i++) if (b.readUInt32BE(0x18 + i * 8) === 0x10201) b.writeUInt32BE(base, 0x1c + i * 8); return b; };
-  put('Hdd1/launch.ini', '[Paths]\r\nDefault = Hdd:\\Aurora\\Aurora.xex\r\n[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\nplugin2 = Hdd:\\bt360.xex\r\nplugin3 = Hdd:\\otro.xex\r\n');
+  put('Hdd1/launch.ini', '; launch.xex V3.0\r\n[Paths]\r\nDefault = Hdd:\\Aurora\\Aurora.xex\r\n[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\nplugin2 = Hdd:\\bt360.xex\r\nplugin3 = Hdd:\\otro.xex\r\n[Settings]\r\npingpatch = true\r\nliveblock = true\r\n');
   put('Hdd1/xbdm.xex', plug(0x91f00000, 0x80000));
   put('Hdd1/bt360.xex', plug(0x91430000, 0x100000));
   put('Hdd1/otro.xex', plug(0x91500000, 0x80000));
   put('Hdd1/bt360_20261213_143012.log', '==== BT360 v3.4.0\r\nHCI: CSR8510 listo\r\nUSB BULK OUT: Error status=0xC0051011\r\n');
   put('Hdd1/Aurora/Aurora.xex', xexWithTitle(0xffff0055));
-  put('Hdd1/Aurora/Skins/.keep', '');
+  put('Hdd1/Aurora/Skins/Catppuccin-Mocha-Green.xzp', Buffer.alloc(3000));
+  put('Hdd1/Aurora/Skins/Neon Blades.xzp', Buffer.alloc(5000));
+  {
+    const init = require('sql.js');
+    const S = await init({ locateFile: (f) => require.resolve(`sql.js/dist/${f}`) });
+    const db = new S.Database();
+    db.run('CREATE TABLE SystemSettings (Id INTEGER PRIMARY KEY, Name TEXT, Value TEXT)');
+    db.run("INSERT INTO SystemSettings (Name, Value) VALUES ('Skin', 'Neon Blades.xzp'), ('Language', 'es')");
+    put('Hdd1/Aurora/User/Data/DataBases/settings.db', Buffer.from(db.export()));
+    db.close();
+  }
+  put('Hdd1/XPLAY 500/0000000000000000/D0000006/00007000/1111222233334444', stfs({ titleId: 0xd0000006, name: 'Sunset Circuit' }));
+  put('Hdd1/XPLAY 500/0000000000000000/D0000006/00007000/1111222233334444.data/Data0000', Buffer.alloc(100));
   ['Nebula Drift', 'Iron Harbor', 'Pixel Rally 2', 'Echoes of Vale'].forEach((n, i) => {
     put(`Hdd1/Games/${n}/default.xex`, xexWithTitle(0xd0000001 + i));
     put(`Hdd1/Games/${n}/media/data.pak`, Buffer.alloc(2048, i));
@@ -110,7 +122,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await go('games', { scan: true });
   await win.waitForFunction(() => /encontrados/.test(document.querySelector('.scanbar').textContent), null, { timeout: 30000 });
   const nGames = await win.locator('.shelf .game').count();
-  check(nGames === 8, `se esperaban 8 juegos y hay ${nGames}`);
+  check(nGames === 10, `se esperaban 10 (8 juegos, Aurora y el GOD de XPLAY 500) y hay ${nGames}`);
   const names = await win.locator('.game-name').allTextContents();
   check(names.includes('Frostline') && names.includes('Nebula Drift'), 'faltan nombres: ' + names.join(', '));
   await win.waitForFunction(() => document.querySelectorAll('.shelf .cover img').length >= 6, null, { timeout: 8000 }).catch(() => {});
@@ -153,6 +165,40 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   check(fs.statSync(path.join(root, 'Hdd1/Content/0000000000000000/D0000002/00007000', path.basename(god) + '.data', 'Data0000')).size === 900000, 'GOD mal instalado');
   check(fs.existsSync(path.join(root, 'Hdd1/Content/0000000000000000/D0000001/000B0000/tu00000003_00000000')), 'TU mal instalado');
   check(fs.statSync(path.join(root, 'Hdd1/Games/Frostline XEX/media/level.pak')).size === 300000, 'juego XEX mal instalado');
+
+  // Consola: informacion, DashLaunch y skin de Aurora
+  await go('consola', 'info');
+  await win.waitForSelector('.cons-grid', { timeout: 15000 });
+  await shot('consola.png');
+  await go('consola', 'dashlaunch');
+  await win.waitForSelector('.cons-opts', { timeout: 10000 });
+  const opt = (k) => win.locator('.opt').filter({ has: win.locator('span.mono', { hasText: new RegExp(`^${k}$`) }) }).locator('.switch');
+  await opt('pingpatch').click();
+  await opt('contpatch').click();
+  await shot('dashlaunch.png');
+  await win.locator('.page-head .btn.primary').click();
+  await win.waitForSelector('#confirm[open]');
+  await win.click('#confirmYes');
+  await win.waitForSelector('#confirm[open]', { timeout: 8000 }); // pregunta si reiniciar
+  await win.click('#confirmNo');
+  await sleep(600);
+  const ini = fs.readFileSync(path.join(root, 'Hdd1/launch.ini'), 'latin1');
+  check(/pingpatch = false/.test(ini) && /contpatch = true/.test(ini) && /liveblock = true/.test(ini) && ini.startsWith('; launch.xex V3.0'), 'launch.ini mal editado: ' + ini);
+  check(fs.existsSync(path.join(root, 'Hdd1/launch.ini.bak')), 'falta launch.ini.bak');
+  await go('consola', 'skin');
+  await win.waitForSelector('.skin-card', { timeout: 10000 });
+  await shot('skin.png');
+  await win.locator('.skin-card', { hasText: 'Catppuccin' }).locator('button').click();
+  await win.waitForSelector('#confirm[open]');
+  await win.click('#confirmYes');
+  await win.waitForSelector('#confirm[open]', { timeout: 8000 });
+  await win.click('#confirmNo');
+  await sleep(500);
+  {
+    const aur = require('../src/core/aurora');
+    const v = await aur.readSkin(fs.readFileSync(path.join(root, 'Hdd1/Aurora/User/Data/DataBases/settings.db')));
+    check(v.value === 'Catppuccin-Mocha-Green.xzp', 'skin no cambiada: ' + JSON.stringify(v));
+  }
 
   // Blue360, tienda y ajustes
   await go('blue360', 'plugins');

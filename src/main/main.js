@@ -17,6 +17,8 @@ const content = require('../core/content');
 const xbdm = require('../core/xbdm');
 const catalog = require('../core/catalog');
 const updater = require('./updater');
+const dashlaunch = require('../core/dashlaunch');
+const aurora = require('../core/aurora');
 
 const ftp = new XboxFtp();
 let win = null;
@@ -98,11 +100,11 @@ function handle(name, fn) {
 
 handle('settings:get', () => {
   const s = loadSettings();
-  return { lang: s.lang || 'es', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
+  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
-  if (!['theme', 'motion', 'gamesDir'].includes(key)) throw new Error('Ajuste desconocido');
+  if (!['theme', 'motion', 'gamesDir', 'scale'].includes(key)) throw new Error('Ajuste desconocido');
   const s = loadSettings(); s[key] = value; saveSettings(s); return value;
 });
 handle('settings:forget', (host) => { const s = loadSettings(); s.consoles = (s.consoles || []).filter((c) => c.host !== host); saveSettings(s); return true; });
@@ -379,6 +381,116 @@ handle('catalog:install', async ({ item, vars }) => {
   }
 });
 
+
+/* ---------------- Consola: informacion, DashLaunch, xbdm, skin de Aurora ---------------- */
+async function activeIni() {
+  for (const p of b360.INI_CANDIDATES) {
+    const st = await ftp.stat(p);
+    if (st && !st.isDir) return { path: st.path, text: await ftp.readText(st.path) };
+  }
+  return null;
+}
+async function writeIni(ini, next, label) {
+  newBackupSession(label);
+  await backupFile(ini.path.replace(/^\//, '').replace(/\//g, '_'), Buffer.from(ini.text, 'latin1'), ini.path);
+  await ftp.upload(`${ini.path}.bak`, Buffer.from(ini.text, 'latin1'));
+  await ftp.upload(ini.path, Buffer.from(next, 'latin1'));
+  const check = await ftp.readText(ini.path);
+  if (check.replace(/\r/g, '') !== next.replace(/\r/g, '')) throw new Error('launch.ini no quedo como se esperaba; se guardo copia en el PC y en launch.ini.bak');
+}
+const toFtp = (p) => {
+  const m = /^([A-Za-z0-9]+):\\(.*)$/.exec(p || '');
+  if (!m) return null;
+  const d = /^hdd$/i.test(m[1]) ? 'Hdd1' : /^usb$/i.test(m[1]) ? 'Usb0' : m[1];
+  return `/${d}/${m[2].replace(/\\/g, '/')}`;
+};
+
+handle('console:info', async () => {
+  const drives = (await ftp.list('/')).filter((i) => i.isDir).map((i) => i.name);
+  const ini = await activeIni();
+  const r = ini ? dashlaunch.read(ini.text) : null;
+  const def = r ? (r.options.find((o) => o.key === 'Default') || {}).value : null;
+  const hddTop = drives.includes('Hdd1') ? await ftp.list('/Hdd1').catch(() => []) : [];
+  const has = (re) => hddTop.filter((i) => re.test(i.name)).map((i) => i.name);
+  let x = null;
+  try { x = await xbdm.info(ftp.target.host); } catch (_) { x = null; }
+  const lib = loadLib();
+  return {
+    host: ftp.target.host, server: 'FTP', drives,
+    iniPath: ini ? ini.path : null, dashboard: def, dashboardFtp: toFtp(def),
+    plugins: r ? r.plugins : [],
+    dashlaunchDirs: has(/dash.?launch/i), auroraDirs: has(/aurora/i),
+    xbdmFile: hddTop.some((i) => /^xbdm\.xex$/i.test(i.name)), jrpcFile: hddTop.some((i) => /^jrpc2?\.xex$/i.test(i.name)),
+    games: (lib.items || []).length, xbdm: x,
+  };
+});
+
+handle('dashlaunch:read', async () => {
+  const ini = await activeIni();
+  if (!ini) throw new Error('No se encontro launch.ini en Hdd1 ni en los USB');
+  return { iniPath: ini.path, ...dashlaunch.read(ini.text) };
+});
+handle('dashlaunch:apply', async (changes) => {
+  const ini = await activeIni();
+  if (!ini) throw new Error('No se encontro launch.ini');
+  const next = dashlaunch.apply(ini.text, changes);
+  await writeIni(ini, next, 'dashlaunch');
+  return { iniPath: ini.path, ...dashlaunch.read(next) };
+});
+handle('dashlaunch:enableXbdm', async ({ localPath } = {}) => {
+  const ini = await activeIni();
+  if (!ini) throw new Error('No se encontro launch.ini');
+  if (localPath) await ftp.upload('/Hdd1/xbdm.xex', await fs.readFile(localPath));
+  else if (!(await ftp.stat('/Hdd1/xbdm.xex'))) throw new Error('No hay xbdm.xex en Hdd1: elige tu archivo xbdm.xex');
+  const r = dashlaunch.read(ini.text);
+  if (r.plugins.some((p) => /xbdm\.xex$/i.test(p.value))) return { already: true, iniPath: ini.path };
+  const used = new Set(r.plugins.filter((p) => p.value).map((p) => p.key.toLowerCase()));
+  const free = [1, 2, 3, 4, 5].find((n) => !used.has(`plugin${n}`));
+  if (!free) throw new Error('Los 5 huecos de plugins estan ocupados; libera uno en Blue360 > Plugins');
+  const next = dashlaunch.apply(ini.text, [{ section: 'Plugins', key: `plugin${free}`, value: 'Hdd:\\xbdm.xex' }]);
+  await writeIni(ini, next, 'activar_xbdm');
+  return { slot: free, iniPath: ini.path };
+});
+handle('dashlaunch:pickXbdm', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Elige tu xbdm.xex', properties: ['openFile'], filters: [{ name: 'xbdm.xex', extensions: ['xex'] }] });
+  return r.canceled ? null : r.filePaths[0];
+});
+
+handle('console:reboot', async ({ cold = true } = {}) => {
+  const host = ftp.target.host;
+  await ftp.disconnect();
+  return xbdm.reboot(host, { cold });
+});
+handle('console:restartDash', async () => {
+  const ini = await activeIni();
+  const def = ini ? (dashlaunch.read(ini.text).options.find((o) => o.key === 'Default') || {}).value : null;
+  const p = toFtp(def);
+  if (!p) throw new Error('No hay panel Default en launch.ini');
+  return xbdm.launch(ftp.target.host, p);
+});
+
+handle('aurora:status', async () => {
+  const ini = await activeIni();
+  const inis = ini ? [ini.text] : [];
+  const dir = await catalog.findAurora(ftp, inis);
+  return aurora.status(ftp, dir);
+});
+handle('aurora:setSkin', async (skinFile) => {
+  const ini = await activeIni();
+  const dir = await catalog.findAurora(ftp, ini ? [ini.text] : []);
+  const st = await aurora.status(ftp, dir);
+  if (!st.db) throw new Error('No se encontro la base de ajustes de Aurora (settings.db)');
+  if (skinFile && !st.skins.some((s) => s.name === skinFile)) throw new Error(`${skinFile} no esta en ${dir}/Skins`);
+  const buf = await ftp.download(st.db);
+  newBackupSession('skin_aurora');
+  await backupFile('settings.db', buf, st.db);
+  const next = await aurora.writeSkin(buf, skinFile || '');
+  await ftp.upload(st.db, next);
+  const after = await aurora.readSkin(await ftp.download(st.db));
+  if (!after || (after.value || '') !== (skinFile || '')) throw new Error('Aurora no guardo el cambio (puede tener la base abierta). Se guardo copia en Respaldos.');
+  return { current: after.value, db: st.db };
+});
+
 /* ---------------- Actualizaciones de la app ---------------- */
 handle('update:check', () => updater.check());
 handle('update:download', () => updater.download());
@@ -386,6 +498,7 @@ handle('update:install', async () => { await ftp.disconnect(); return updater.in
 handle('settings:autoUpdate', (v) => { const s = loadSettings(); s.autoUpdate = !!v; saveSettings(s); return !!v; });
 
 handle('app:open', (url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return true; });
+handle('app:fullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); return win ? win.isFullScreen() : false; });
 handle('app:info', () => ({ version: app.getVersion(), electron: process.versions.electron }));
 
 app.whenReady().then(() => { createWindow(); updater.init((p) => send('update', p)); });

@@ -36,6 +36,10 @@
     const motion = h('input', { type: 'checkbox', checked: App.state.motion });
     motion.addEventListener('change', async () => { App.state.motion = motion.checked; App.applyTheme(); await call(api.settings.set('motion', motion.checked)); });
 
+    const scale = h('div', { class: 'seg' }, [['auto', t('settings.scaleAuto')], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%'], ['1.75', '175%']].map(([v, l]) => h('button', {
+      class: (App.state.scale || 'auto') === v ? 'on' : '',
+      onclick: async (e) => { App.state.scale = v; App.applyScale(); scale.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); await call(api.settings.set('scale', v)); },
+    }, l)));
     const lang = h('div', { class: 'seg' }, ['es', 'en'].map((l) => h('button', { class: App.state.lang === l ? 'on' : '', onclick: async () => { App.state.lang = l; await call(api.settings.lang(l)); App.applyStatic(); App.go('settings'); } }, l === 'es' ? 'Español' : 'English')));
 
     const diag = h('div', { class: 'diag', hidden: true });
@@ -55,6 +59,7 @@
         h('div', { class: 'toolbar' }, checkBtn, h('label', { class: 'check' }, auto, t('upd.auto')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.theme')), h('p', { class: 'muted' }, t('settings.themeSub')), themes),
       h('section', { class: 'card' }, h('h3', {}, t('settings.motion')), h('label', { class: 'check' }, motion, t('settings.motionSub'))),
+      h('section', { class: 'card' }, h('h3', {}, t('settings.scale')), h('p', { class: 'muted' }, t('settings.scaleSub')), h('div', { class: 'toolbar' }, scale, h('button', { class: 'btn ghost', onclick: () => api.app.fullscreen() }, icon('expand'), t('top.fullscreen')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.lang')), lang),
       h('section', { class: 'card' }, h('h3', {}, t('settings.diag')), h('p', { class: 'muted' }, t('settings.diagSub')),
         h('div', { class: 'toolbar' }, diagBtn, h('button', { class: 'btn ghost', onclick: () => api.ftp.logOpen() }, icon('folder'), t('settings.diagOpen'))), diag),
