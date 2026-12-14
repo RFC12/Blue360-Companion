@@ -123,9 +123,9 @@ function luaString(s) {
 function skinScript(skinFile, label) {
   return [
     'scriptTitle = "Blue360 Skin"',
-    'scriptAuthor = "Blue360 Companion"',
+    'scriptAuthor = "360 Companion"',
     'scriptVersion = 1',
-    `scriptDescription = ${luaString(`Aplica la skin elegida en Blue360 Companion: ${label}`)}`,
+    `scriptDescription = ${luaString(`Aplica la skin elegida en 360 Companion: ${label}`)}`,
     'scriptIcon = "icon.png"',
     'scriptPermissions = {"settings"}',
     '',
@@ -134,7 +134,7 @@ function skinScript(skinFile, label) {
     '',
     'function main()',
     '    Settings.SetSystem("Skin", skin)',
-    '    local r = Script.ShowMessageBox("Blue360 Companion", "Skin aplicada: " .. label .. "\\n\\nReiniciar Aurora ahora para verla?", "Si", "No")',
+    '    local r = Script.ShowMessageBox("360 Companion", "Skin aplicada: " .. label .. "\\n\\nReiniciar Aurora ahora para verla?", "Si", "No")',
     '    if r.Button == 1 then',
     '        Aurora.Restart()',
     '    end',

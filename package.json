@@ -1,8 +1,8 @@
 {
   "name": "blue360-companion",
-  "productName": "Blue360 Companion",
+  "productName": "360 Companion",
   "version": "1.8.0",
-  "description": "Instala, configura y diagnostica Blue360 en tu Xbox 360 RGH/JTAG desde el PC, por FTP.",
+  "description": "360 Companion: juegos, logros en tiempo real, Aurora, DashLaunch y Blue360 para tu Xbox 360 RGH/JTAG, desde Windows y Android.",
   "main": "src/main/main.js",
   "author": "RFC12",
   "license": "MIT",
@@ -26,7 +26,7 @@
   },
   "build": {
     "appId": "io.github.rfc12.blue360companion",
-    "productName": "Blue360 Companion",
+    "productName": "360 Companion",
     "files": [
       "src/**/*",
       "data/**/*",
@@ -47,11 +47,11 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Blue360-Companion-Setup-${version}.${ext}",
-      "shortcutName": "Blue360 Companion"
+      "artifactName": "360-Companion-Setup-${version}.${ext}",
+      "shortcutName": "360 Companion"
     },
     "portable": {
-      "artifactName": "Blue360-Companion-Portable-${version}.${ext}"
+      "artifactName": "360-Companion-Portable-${version}.${ext}"
     },
     "publish": [
       {

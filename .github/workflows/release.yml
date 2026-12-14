@@ -25,8 +25,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum Blue360-Companion-*.exe > SHA256SUMS.txt
+          sha256sum 360-Companion-*.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt latest.yml
           # latest.yml y .blockmap los usa la app para actualizarse sola
-          gh release create "$GITHUB_REF_NAME" Blue360-Companion-*.exe Blue360-Companion-Setup-*.exe.blockmap latest.yml SHA256SUMS.txt \
-            --title "Blue360 Companion ${GITHUB_REF_NAME#v}" --notes-file ../docs/RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" 360-Companion-*.exe 360-Companion-Setup-*.exe.blockmap latest.yml SHA256SUMS.txt \
+            --title "360 Companion ${GITHUB_REF_NAME#v}" --notes-file ../docs/RELEASE_NOTES.md

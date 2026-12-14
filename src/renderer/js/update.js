@@ -78,7 +78,7 @@
       return h('div', { class: 'update-sheet' },
         h('div', { class: 'update-hero' },
           h('div', { class: 'orb small', 'aria-hidden': 'true' }, h('div', { class: 'orb-ring' }, h('i'), h('i'), h('i'), h('i')), h('img', { class: 'orb-logo', src: 'assets/logo.svg', alt: '' })),
-          h('div', {}, h('div', { class: 'eyebrow-pill' }, t('upd.new')), h('h2', {}, `Blue360 Companion ${info.version}`),
+          h('div', {}, h('div', { class: 'eyebrow-pill' }, t('upd.new')), h('h2', {}, `360 Companion ${info.version}`),
             h('p', { class: 'muted' }, t('upd.from', { cur: info.current }) + (info.date ? ` · ${info.date.slice(0, 10)}` : '')))),
         h('div', { class: 'update-notes' }, info.notes ? md(info.notes) : h('p', { class: 'muted' }, t('upd.noNotes'))),
         info.mode !== 'auto' ? h('p', { class: 'muted', style: 'font-size:12.5px' }, t(info.portable ? 'upd.portable' : 'upd.manual')) : null,
