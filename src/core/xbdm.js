@@ -343,6 +343,37 @@ async function waitChange(host, before, ms) {
   return null;
 }
 
+/** Ultimos dos segmentos de una ruta (carpeta\archivo), en minusculas, sea ruta FTP, de consola o de dispositivo. */
+function pathTail(p) { return String(p || '').replace(/\//g, '\\').toLowerCase().split('\\').filter(Boolean).slice(-2).join('\\'); }
+
+/**
+ * Espera a que la consola "aterrice" tras una orden de lanzar: devuelve { ok: true, now } cuando hay un juego distinto
+ * del de antes (o la ruta pedida, si lo pedido es el panel); { ok: false, now } si acaba en el panel (Aurora o el
+ * panel de Xbox) y se queda ahi unos segundos: eso es que el juego nuevo no arranco y la consola volvio al panel;
+ * null si no cambio nada.
+ */
+async function waitLanded(host, before, ms, target) {
+  const wantPanel = /(aurora|dash)\.xex$/i.test(String(target || ''));
+  const tail = pathTail(target);
+  const deadline = Date.now() + ms;
+  let panelSince = 0;
+  let last = null;
+  while (Date.now() < deadline) {
+    const now = await waitChange(host, last || before, Math.min(deadline - Date.now(), last ? 1500 : ms)) || (last ? await running(host).catch(() => null) : null);
+    if (!now) { if (!last) return null; continue; }
+    last = now;
+    const onTarget = tail && now.path && pathTail(now.path) === tail;
+    if (onTarget || (!wantPanel && !now.isDash)) return { ok: true, now };
+    if (now.isDash) {
+      if (wantPanel) return { ok: true, now };
+      panelSince = panelSince || Date.now();
+      if (Date.now() - panelSince >= 4500) return { ok: false, now };
+      await wait(700);
+    }
+  }
+  return last ? { ok: !last.isDash || wantPanel, now: last } : null;
+}
+
 /**
  * Abre un paquete GOD o Arcade (contenedor STFS) con XamContentLaunchImageFromFileInternal (xam.xex, ordinal 599):
  * (ruta del contenedor, "default.xex"). Es la funcion del sistema para lanzar contenido empaquetado.
@@ -369,19 +400,29 @@ const fresh = (h) => h && h.at && Date.now() - h.at < 15000;
  * - GOD/Arcade: JRPC2 XamContentLaunchImageFromFileInternal, desde Aurora o desde un juego.
  * `hint` es el ultimo estado que ya conoce la interfaz (evita una consulta antes de lanzar).
  */
-async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null } = {}) {
+async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = null } = {}) {
   // El estado se consulta siempre al momento (2 ordenes, unos milisegundos): el que guarda la interfaz puede tener
   // varios segundos y ser de antes de que el juego terminara de cargar, que era lo que hacia fallar el cambio.
   const before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
   if (!before) { const e = new Error('xbdm no responde: comprueba que la consola esta encendida'); e.code = 'NO_XBDM'; throw e; }
   const inGame = !before.isDash;
   const tries = [];
+  let state = before; // donde esta la consola ahora (cambia si un intento la deja en el panel)
+  let fellToPanel = false;
   const attempt = async (method, fn, ms) => {
     tries.push(method);
     await fn();
-    const now = await waitChange(host, before, ms);
-    return now ? { method, inGame, now, tries } : null;
+    const r = await waitLanded(host, state, ms, ftpPath);
+    if (!r) return null; // nada cambio: se prueba el siguiente metodo
+    if (r.ok) return { method, inGame, now: r.now, tries };
+    // El juego anterior se cerro pero el nuevo no arranco y la consola volvio al panel (Aurora o el de Xbox).
+    // Desde el panel magicboot si funciona: se sigue desde ahi.
+    fellToPanel = true;
+    state = r.now;
+    return null;
   };
+  const fromPanel = async () => (await attempt('magicboot', () => launch(host, ftpPath), state.jrpc ? 7000 : waitMs))
+    || (state.jrpc ? await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs) : null);
   let r = null;
   if (isPackage(ftpPath)) {
     if (!before.jrpc) {
@@ -389,22 +430,36 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null } = {}) 
       e.code = 'NEED_JRPC'; throw e;
     }
     r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device'), waitMs))
-      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000));
+      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000))
+      || (fellToPanel ? await attempt('jrpc-content-panel', () => contentLaunch(host, ftpPath, 'device'), waitMs) : null);
   } else if (!inGame) {
-    // Desde Aurora: magicboot (comprobado); si la consola lo ignora, JRPC2/OpenRPC
-    r = (await attempt('magicboot', () => launch(host, ftpPath), before.jrpc ? 7000 : waitMs))
-      || (before.jrpc ? await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs) : null);
+    r = await fromPanel();
   } else {
-    // Dentro de un juego magicboot se ignora: primero JRPC2/OpenRPC, y magicboot con ruta de dispositivo como respaldo
+    // Dentro de un juego: JRPC2/OpenRPC; si deja la consola en el panel, se abre desde ahi; si no hizo nada,
+    // magicboot con ruta de dispositivo y un ultimo intento por JRPC
     if (before.jrpc) r = await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs);
-    if (!r) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
-    if (!r && before.jrpc) r = await attempt('jrpc-retry', () => xamLaunch(host, ftpPath), waitMs);
+    if (!r && fellToPanel) r = await fromPanel();
+    if (!r && !fellToPanel) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
+    if (!r && fellToPanel && !tries.includes('magicboot')) r = await fromPanel();
+    if (!r && !fellToPanel && before.jrpc) r = await attempt('jrpc-retry', () => xamLaunch(host, ftpPath), waitMs);
   }
   if (r) return r;
-  const e = new Error(before.jrpc
-    ? `La consola no cambio de juego (probado: ${tries.join(', ')}). Puede estar en una pantalla de carga o guardando: espera unos segundos y vuelve a intentarlo, o sal a Aurora desde el mando.`
-    : 'Dentro de un juego la consola ignora magicboot. Activa JRPC2 u OpenRPC (Consola > Informacion) para poder cambiar de juego, o sal a Aurora desde el mando.');
-  e.code = before.jrpc ? 'NO_SWITCH' : 'NEED_JRPC';
+  // Nunca dejar la consola en el panel de Xbox: si el juego nuevo no arranco, de vuelta a Aurora
+  let backHome = false;
+  if (fellToPanel && home) {
+    try {
+      const h = typeof home === 'function' ? await home() : home;
+      const cur = await running(host).catch(() => null);
+      if (h && !(cur && cur.path && pathTail(cur.path) === pathTail(h))) { await launch(host, h); backHome = true; }
+    } catch { /* se informa abajo */ }
+  }
+  const e = new Error(fellToPanel
+    ? `El juego anterior se cerro pero este no llego a arrancar (probado: ${tries.join(', ')}).${backHome ? ' La consola vuelve a Aurora.' : ''} Prueba a abrirlo otra vez desde Aurora; si sigue sin arrancar, el ejecutable puede estar danado o necesitar una actualizacion o DLC que no esta.`
+    : before.jrpc
+      ? `La consola no cambio de juego (probado: ${tries.join(', ')}). Puede estar en una pantalla de carga o guardando: espera unos segundos y vuelve a intentarlo, o sal a Aurora desde el mando.`
+      : 'Dentro de un juego la consola ignora magicboot. Activa JRPC2 u OpenRPC (Consola > Informacion) para poder cambiar de juego, o sal a Aurora desde el mando.');
+  e.code = fellToPanel ? 'NO_START' : before.jrpc ? 'NO_SWITCH' : 'NEED_JRPC';
+  e.backHome = backHome;
   throw e;
 }
 
@@ -508,4 +563,4 @@ async function getmem(host, addr, length, { chunk = 0x1000 } = {}) {
   return { buf, readable };
 }
 
-module.exports = { modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = { pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

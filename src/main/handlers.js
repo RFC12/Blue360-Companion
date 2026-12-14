@@ -304,7 +304,7 @@ handle('files:xexInfo', async (p) => {
 handle('xbdm:probe', () => (ftp.target ? xbdm.probe(ftp.target.host) : false));
 handle('xbdm:launch', (p, hint) => {
   if (!ftp.target) throw new Error('No hay consola conectada');
-  return xbdm.smartLaunch(ftp.target.host, p, { hint });
+  return xbdm.smartLaunch(ftp.target.host, p, { hint, home: () => dashPath().catch(() => null) });
 });
 
 /* ---------------- Instalar juegos y contenido ---------------- */
