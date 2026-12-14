@@ -1,0 +1,184 @@
+'use strict';
+/*
+ * Imagen de un .xex: descifrado (AES-128), descompresion (ninguna, basica o LZX), hash de modulo de Xenia y copia
+ * con parches. Es lo mismo que hacen "xextool -e u" y "xextool -c u", sin depender de ese programa.
+ *
+ * Formato XEX2 documentado por Free60 y por el cargador de Xenia (BSD). La clave AES publica de retail es la que
+ * usa Xenia (src/xenia/cpu/xex_module.cc).
+ */
+const crypto = require('node:crypto');
+const lzx = require('./lzx');
+
+const KEY_FILE_FORMAT = 0x000003ff;
+const KEY_IMAGE_BASE = 0x00010201;
+const KEY_EXECUTION_INFO = 0x00040006;
+const RETAIL_KEY = Buffer.from('20B185A59D28FDC340583FBB0896BF91', 'hex');
+const DEVKIT_KEY = Buffer.alloc(16);
+const SECTION = { 1: 'code', 2: 'data', 3: 'readonly' };
+
+function fail(msg, code = 'XEX') { const e = new Error(msg); e.code = code; return e; }
+
+/** Cabecera completa: offsets, formato del archivo, seguridad y descriptores de pagina. */
+function readHeader(buf) {
+  if (buf.length < 0x18 || buf.toString('latin1', 0, 4) !== 'XEX2') throw fail('No es un XEX2');
+  const moduleFlags = buf.readUInt32BE(4);
+  const headerSize = buf.readUInt32BE(8);
+  const secOff = buf.readUInt32BE(0x10);
+  const count = buf.readUInt32BE(0x14);
+  if (count > 64 || headerSize > buf.length || secOff + 0x184 > buf.length) throw fail('Cabecera XEX incompleta o danada');
+  const opt = new Map();
+  for (let i = 0; i < count; i++) opt.set(buf.readUInt32BE(0x18 + i * 8), buf.readUInt32BE(0x1c + i * 8));
+
+  const ffOff = opt.get(KEY_FILE_FORMAT);
+  if (ffOff === undefined) throw fail('El XEX no tiene informacion de formato');
+  const ffSize = buf.readUInt32BE(ffOff);
+  const encryption = buf.readUInt16BE(ffOff + 4);
+  const compression = buf.readUInt16BE(ffOff + 6);
+  const format = { offset: ffOff, size: ffSize, encryption, compression };
+  if (compression === 1) {
+    format.blocks = [];
+    for (let o = ffOff + 8; o + 8 <= ffOff + ffSize; o += 8) format.blocks.push({ data: buf.readUInt32BE(o), zero: buf.readUInt32BE(o + 4) });
+  } else if (compression === 2) {
+    format.windowSize = buf.readUInt32BE(ffOff + 8);
+    format.firstBlock = { size: buf.readUInt32BE(ffOff + 12), hash: buf.subarray(ffOff + 16, ffOff + 36) };
+  }
+
+  const imageSize = buf.readUInt32BE(secOff + 4);
+  const imageFlags = buf.readUInt32BE(secOff + 0x10c);
+  const loadAddress = buf.readUInt32BE(secOff + 0x110);
+  const aesKey = Buffer.from(buf.subarray(secOff + 0x150, secOff + 0x160));
+  const pdCount = buf.readUInt32BE(secOff + 0x180);
+  if (secOff + 0x184 + pdCount * 24 > buf.length) throw fail('Descriptores de pagina cortados');
+  const pages = [];
+  for (let i = 0; i < pdCount; i++) {
+    const v = buf.readUInt32BE(secOff + 0x184 + i * 24);
+    pages.push({ type: v & 0xf, count: v >>> 4 });
+  }
+  const base = opt.has(KEY_IMAGE_BASE) ? opt.get(KEY_IMAGE_BASE) : loadAddress;
+  let titleId = null;
+  let exec = null;
+  const eo = opt.get(KEY_EXECUTION_INFO);
+  if (eo && eo + 0x18 <= buf.length) {
+    exec = { mediaId: buf.readUInt32BE(eo), version: buf.readUInt32BE(eo + 4), baseVersion: buf.readUInt32BE(eo + 8), titleId: buf.readUInt32BE(eo + 12) };
+    titleId = exec.titleId.toString(16).toUpperCase().padStart(8, '0');
+  }
+  return { moduleFlags, headerSize, secOff, opt, format, imageSize, imageFlags, loadAddress, base, aesKey, pages, titleId, exec };
+}
+
+function aesCbc(key, data) {
+  const n = data.length - (data.length % 16);
+  const d = crypto.createDecipheriv('aes-128-cbc', key, Buffer.alloc(16));
+  d.setAutoPadding(false);
+  const out = Buffer.concat([d.update(data.subarray(0, n)), d.final()]);
+  return n === data.length ? out : Buffer.concat([out, data.subarray(n)]);
+}
+
+function sessionKey(h, master) {
+  const d = crypto.createDecipheriv('aes-128-ecb', master, null);
+  d.setAutoPadding(false);
+  return Buffer.concat([d.update(h.aesKey), d.final()]);
+}
+
+function buildImage(buf, h, key) {
+  const raw = buf.subarray(h.headerSize);
+  const f = h.format;
+  if (f.compression === 0) {
+    const data = f.encryption ? aesCbc(key, raw) : Buffer.from(raw);
+    const img = Buffer.alloc(h.imageSize);
+    data.copy(img, 0, 0, Math.min(data.length, img.length));
+    return img;
+  }
+  if (f.compression === 1) {
+    // bloques "datos + ceros"; el cifrado CBC sigue de un bloque al siguiente
+    const total = f.blocks.reduce((a, b) => a + b.data, 0);
+    const data = f.encryption ? aesCbc(key, raw.subarray(0, total)) : raw.subarray(0, total);
+    const img = Buffer.alloc(h.imageSize);
+    let src = 0; let dst = 0;
+    for (const b of f.blocks) {
+      data.copy(img, dst, src, src + b.data);
+      src += b.data; dst += b.data + b.zero;
+    }
+    return img;
+  }
+  if (f.compression === 2) {
+    const data = f.encryption ? aesCbc(key, raw) : raw;
+    const parts = [];
+    let p = 0;
+    let block = f.firstBlock;
+    while (block.size) {
+      if (p + block.size > data.length) throw fail('Bloque comprimido cortado (archivo incompleto)');
+      const calc = crypto.createHash('sha1').update(data.subarray(p, p + block.size)).digest();
+      if (!calc.equals(block.hash)) throw fail('El hash de un bloque no coincide (clave equivocada o archivo danado)', 'XEX_HASH');
+      const next = { size: data.readUInt32BE(p), hash: Buffer.from(data.subarray(p + 4, p + 24)) };
+      let q = p + 24;
+      for (;;) {
+        const n = data.readUInt16BE(q); q += 2;
+        if (!n) break;
+        parts.push(data.subarray(q, q + n)); q += n;
+      }
+      p += block.size;
+      block = next;
+    }
+    return Buffer.from(lzx.decompress(Buffer.concat(parts), h.imageSize, f.windowSize).buffer);
+  }
+  throw fail(`Compresion XEX no soportada (${f.compression}): es un parche delta (.xexp)`, 'XEX_DELTA');
+}
+
+/** Descifra y descomprime: { header, image (Buffer, empieza en la direccion base), devkit } */
+function loadImage(buf) {
+  buf = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+  const h = readHeader(buf);
+  if (h.format.encryption === 0) return { header: h, image: buildImage(buf, h, null), devkit: false };
+  let lastErr = null;
+  for (const [master, devkit] of [[RETAIL_KEY, false], [DEVKIT_KEY, true]]) {
+    try {
+      const img = buildImage(buf, h, sessionKey(h, master));
+      if (img.toString('latin1', 0, 2) === 'MZ') return { header: h, image: img, devkit };
+    } catch (e) { if (e.code !== 'XEX_HASH' && e.code !== 'LZX') throw e; lastErr = e; }
+  }
+  throw lastErr || fail('No se pudo descifrar el XEX (no empieza por MZ con ninguna clave)');
+}
+
+/** Tamano de pagina del heap donde carga el modulo (como Xenia: 64 KB en 0x80000000-0x8FFFFFFF, 4 KB en el resto). */
+function heapPageSize(base) { return base >= 0x80000000 && base < 0x90000000 ? 0x10000 : 0x1000; }
+
+/**
+ * Hash de modulo de Xenia (el "hash" de los .patch.toml): XXH3-64 del tramo de codigo de la imagen cargada,
+ * calculado igual que UserModule::CalculateHash de Xenia Canary.
+ */
+async function moduleHash(header, image) {
+  const { xxhash3 } = require('hash-wasm');
+  const codeIdx = header.pages.map((p, i) => (p.type === 1 ? i : -1)).filter((i) => i >= 0);
+  if (!codeIdx.length) return null;
+  const ps = heapPageSize(header.base);
+  const start = codeIdx[0] * ps;
+  const end = (codeIdx[codeIdx.length - 1] + 1) * ps;
+  const slice = Buffer.alloc(end - start);
+  image.copy(slice, 0, start, Math.min(end, image.length));
+  return (await xxhash3(slice)).toUpperCase().padStart(16, '0');
+}
+
+/**
+ * XEX sin cifrar ni comprimir con la imagen dada (igual que "xextool -e u" + "xextool -c u"). La consola RGH lo
+ * ejecuta igual. Se mantiene la cabecera; solo cambia el formato (cifrado 0, compresion 0) y los datos.
+ */
+function buildPlainXex(buf, header, image) {
+  const head = Buffer.from(buf.subarray(0, header.headerSize));
+  head.writeUInt16BE(0, header.format.offset + 4); // sin cifrar
+  head.writeUInt16BE(0, header.format.offset + 6); // sin comprimir
+  return Buffer.concat([head, image]);
+}
+
+/** Escribe valores de parche en la imagen; addr es direccion virtual. Devuelve los bytes originales por si se deshace. */
+function applyToImage(image, base, writes) {
+  const undo = [];
+  for (const w of writes) {
+    const off = w.address - base;
+    if (off < 0 || off + w.bytes.length > image.length) throw fail(`El parche escribe fuera del ejecutable (0x${w.address.toString(16)})`, 'PATCH_RANGE');
+    undo.push({ address: w.address, bytes: Buffer.from(image.subarray(off, off + w.bytes.length)) });
+    w.bytes.copy(image, off);
+  }
+  return undo;
+}
+
+module.exports = { readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };

@@ -379,16 +379,19 @@ async function waitLanded(host, before, ms, target) {
     const now = await waitChange(host, last || before, Math.min(deadline - Date.now(), last ? 1500 : ms)) || (last ? await running(host).catch(() => null) : null);
     if (!now) { if (!last) return null; continue; }
     last = now;
+    // entre un titulo y otro xbdm no da ni ruta ni TitleID: no es haber llegado, se sigue esperando
+    if (!now.consolePath && !now.path && !now.titleId) { await wait(500); continue; }
     const onTarget = tail && now.path && pathTail(now.path) === tail;
     if (onTarget || (!wantPanel && !now.isDash)) return { ok: true, now };
     if (now.isDash) {
-      if (wantPanel) return { ok: true, now };
+      if (wantPanel && /(aurora|dash)\.xex$/i.test(now.consolePath || now.path || '')) return { ok: true, now };
       panelSince = panelSince || Date.now();
       if (Date.now() - panelSince >= 4500) return { ok: false, now };
       await wait(700);
     }
   }
-  return last ? { ok: !last.isDash || wantPanel, now: last } : null;
+  if (!last || (!last.consolePath && !last.path && !last.titleId)) return null;
+  return { ok: !last.isDash || (wantPanel && !!(last.consolePath || last.path)), now: last };
 }
 
 /**

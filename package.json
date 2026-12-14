@@ -17,6 +17,8 @@
     "basic-ftp": "^6.2.6",
     "electron-updater": "^6.8.11",
     "fflate": "^0.8.4",
+    "hash-wasm": "^4.13.0",
+    "smol-toml": "^1.9.1",
     "sql.js": "^1.17.0"
   },
   "devDependencies": {
