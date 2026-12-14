@@ -108,3 +108,41 @@ async function status(ftp, auroraDir) {
 }
 
 module.exports = { status, readSkin, writeSkin, listSkins, settingsDb, locate };
+
+/*
+ * Aurora bloquea settings.db mientras esta abierta (el FTP responde "550 Could not create file"), asi que la skin
+ * se aplica desde dentro de Aurora: la app instala un script de utilidad que llama a Settings.SetSystem("Skin", ...)
+ * igual que los scripts oficiales de XboxUnity, y el usuario lo ejecuta una vez desde Aurora.
+ */
+const SCRIPT_DIR = 'User/Scripts/Utility/Blue360 Skin';
+
+function luaString(s) {
+  return `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ')}"`;
+}
+
+function skinScript(skinFile, label) {
+  return [
+    'scriptTitle = "Blue360 Skin"',
+    'scriptAuthor = "Blue360 Companion"',
+    'scriptVersion = 1',
+    `scriptDescription = ${luaString(`Aplica la skin elegida en Blue360 Companion: ${label}`)}`,
+    'scriptIcon = "icon.png"',
+    'scriptPermissions = {"settings"}',
+    '',
+    `local skin = ${luaString(skinFile)}`,
+    `local label = ${luaString(label)}`,
+    '',
+    'function main()',
+    '    Settings.SetSystem("Skin", skin)',
+    '    local r = Script.ShowMessageBox("Blue360 Companion", "Skin aplicada: " .. label .. "\\n\\nReiniciar Aurora ahora para verla?", "Si", "No")',
+    '    if r.Button == 1 then',
+    '        Aurora.Restart()',
+    '    end',
+    'end',
+    '',
+  ].join('\r\n');
+}
+
+module.exports.SCRIPT_DIR = SCRIPT_DIR;
+module.exports.skinScript = skinScript;
+module.exports.luaString = luaString;

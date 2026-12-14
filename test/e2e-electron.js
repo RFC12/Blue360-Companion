@@ -32,7 +32,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   put('Hdd1/otro.xex', plug(0x91500000, 0x80000));
   put('Hdd1/bt360_20261213_143012.log', '==== BT360 v3.4.0\r\nHCI: CSR8510 listo\r\nUSB BULK OUT: Error status=0xC0051011\r\n');
   put('Hdd1/Aurora/Aurora.xex', xexWithTitle(0xffff0055));
-  put('Hdd1/Aurora/Skins/Catppuccin-Mocha-Green.xzp', Buffer.alloc(3000));
+  // .xzp de ejemplo con una imagen dentro (como las skins reales, que guardan sus PNG y JPEG tal cual)
+  put('Hdd1/Aurora/Skins/Catppuccin-Mocha-Green.xzp', Buffer.concat([Buffer.from('XUIZ'), Buffer.alloc(500), fs.readFileSync(path.join(ART, 'D0000003_cover.jpg')), Buffer.alloc(800)]));
   put('Hdd1/Aurora/Skins/Neon Blades.xzp', Buffer.alloc(5000));
   {
     const init = require('sql.js');
@@ -187,18 +188,32 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   check(fs.existsSync(path.join(root, 'Hdd1/launch.ini.bak')), 'falta launch.ini.bak');
   await go('consola', 'skin');
   await win.waitForSelector('.skin-card', { timeout: 10000 });
+  await win.waitForFunction(() => document.querySelector('.skin-card .skin-art.has-img img'), null, { timeout: 10000 });
+  await sleep(400);
   await shot('skin.png');
   await win.locator('.skin-card', { hasText: 'Catppuccin' }).locator('button').click();
   await win.waitForSelector('#confirm[open]');
   await win.click('#confirmYes');
-  await win.waitForSelector('#confirm[open]', { timeout: 8000 });
-  await win.click('#confirmNo');
-  await sleep(500);
+  await win.waitForSelector('#sheet[open] .wiz', { timeout: 8000 });
+  await shot('skin-paso.png');
+  const lua = fs.readFileSync(path.join(root, 'Hdd1/Aurora/User/Scripts/Utility/Blue360 Skin/main.lua'), 'utf8');
+  check(lua.includes('Settings.SetSystem("Skin", skin)') && lua.includes('local skin = "Catppuccin-Mocha-Green.xzp"'), 'script de skin mal escrito: ' + lua);
+  check(fs.existsSync(path.join(root, 'Hdd1/Aurora/User/Scripts/Utility/Blue360 Skin/icon.png')), 'falta el icono del script');
+  // La consola ejecuta el script: Aurora guarda la skin en su base
   {
     const aur = require('../src/core/aurora');
-    const v = await aur.readSkin(fs.readFileSync(path.join(root, 'Hdd1/Aurora/User/Data/DataBases/settings.db')));
-    check(v.value === 'Catppuccin-Mocha-Green.xzp', 'skin no cambiada: ' + JSON.stringify(v));
+    const dbp = path.join(root, 'Hdd1/Aurora/User/Data/DataBases/settings.db');
+    fs.writeFileSync(dbp, await aur.writeSkin(fs.readFileSync(dbp), 'Catppuccin-Mocha-Green.xzp'));
   }
+  await win.locator('#sheet .btn.primary').click();
+  await win.waitForFunction(() => /Skin cambiada/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
+  // Asistente de xbdm (con xbdm activo marca los tres pasos)
+  await win.evaluate(() => App.xbdmWizard());
+  await win.waitForSelector('#sheet[open] .wiz-step', { timeout: 8000 });
+  await sleep(600);
+  await shot('asistente-xbdm.png');
+  check((await win.locator('.wiz-step.ok').count()) >= 2, 'el asistente no detecta xbdm');
+  await win.evaluate(() => document.getElementById('sheet').close());
 
   // Blue360, tienda y ajustes
   await go('blue360', 'plugins');

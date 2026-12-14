@@ -475,20 +475,58 @@ handle('aurora:status', async () => {
   const dir = await catalog.findAurora(ftp, inis);
   return aurora.status(ftp, dir);
 });
-handle('aurora:setSkin', async (skinFile) => {
+const xzp = require('../core/xzp');
+const previewDir = () => path.join(dataDir(), 'skins');
+async function auroraDir() {
   const ini = await activeIni();
-  const dir = await catalog.findAurora(ftp, ini ? [ini.text] : []);
-  const st = await aurora.status(ftp, dir);
-  if (!st.db) throw new Error('No se encontro la base de ajustes de Aurora (settings.db)');
-  if (skinFile && !st.skins.some((s) => s.name === skinFile)) throw new Error(`${skinFile} no esta en ${dir}/Skins`);
-  const buf = await ftp.download(st.db);
-  newBackupSession('skin_aurora');
-  await backupFile('settings.db', buf, st.db);
-  const next = await aurora.writeSkin(buf, skinFile || '');
-  await ftp.upload(st.db, next);
-  const after = await aurora.readSkin(await ftp.download(st.db));
-  if (!after || (after.value || '') !== (skinFile || '')) throw new Error('Aurora no guardo el cambio (puede tener la base abierta). Se guardo copia en Respaldos.');
-  return { current: after.value, db: st.db };
+  return catalog.findAurora(ftp, ini ? [ini.text] : []);
+}
+/** Vista previa de una skin instalada: la imagen mas grande de su .xzp (se guarda en el PC). */
+handle('aurora:preview', async ({ name, size }) => {
+  const key = `${name.replace(/[^\w.-]/g, '_')}_${size}`;
+  const cache = path.join(previewDir(), key);
+  try {
+    const meta = JSON.parse(await fs.readFile(`${cache}.json`, 'utf8'));
+    if (!meta.mime) return null;
+    return `data:${meta.mime};base64,${(await fs.readFile(cache)).toString('base64')}`;
+  } catch (_) { /* no esta en cache */ }
+  const dir = await auroraDir();
+  const buf = await ftp.download(`${dir}/Skins/${name}`);
+  const pv = xzp.preview(buf);
+  await fs.mkdir(previewDir(), { recursive: true });
+  await fs.writeFile(`${cache}.json`, JSON.stringify(pv ? { mime: pv.mime, w: pv.w, h: pv.h } : {}));
+  if (!pv) return null;
+  await fs.writeFile(cache, pv.data);
+  return `data:${pv.mime};base64,${Buffer.from(pv.data).toString('base64')}`;
+});
+/** Prepara el script "Blue360 Skin" en Aurora con la skin elegida (Aurora bloquea settings.db mientras corre). */
+handle('aurora:applySkin', async (skinFile) => {
+  const dir = await auroraDir();
+  if (!dir) throw new Error('No se encontro la carpeta de Aurora');
+  const skins = await aurora.listSkins(ftp, dir);
+  if (skinFile && !skins.some((k) => k.name === skinFile)) throw new Error(`${skinFile} no esta en ${dir}/Skins`);
+  const label = (skinFile || 'predeterminada').replace(/\.xzp$/i, '');
+  const sdir = `${dir}/${aurora.SCRIPT_DIR}`;
+  await ftp.mkdir(sdir);
+  await ftp.upload(`${sdir}/main.lua`, Buffer.from(aurora.skinScript(skinFile || '', label), 'utf8'));
+  await ftp.upload(`${sdir}/icon.png`, await fs.readFile(path.join(__dirname, '..', 'renderer', 'assets', 'script-icon.png')));
+  return { scriptDir: sdir, label };
+});
+/** Estado del asistente de xbdm. */
+handle('xbdm:wizard', async () => {
+  const host = ftp.target.host;
+  const running = await xbdm.probe(host);
+  const file = await ftp.stat('/Hdd1/xbdm.xex');
+  const ini = await activeIni();
+  const r = ini ? dashlaunch.read(ini.text) : { plugins: [] };
+  const line = r.plugins.find((p) => /xbdm\.xex$/i.test(p.value || ''));
+  let overlaps = [];
+  try {
+    const insp = await b360.inspectPlugins(ftp);
+    const me = insp.plugins.find((p) => /xbdm\.xex$/i.test(p.path || ''));
+    if (me) overlaps = insp.overlaps.filter((o) => o.a === me.line || o.b === me.line).map((o) => insp.plugins.find((p) => p.line === (o.a === me.line ? o.b : o.a))).filter(Boolean).map((p) => p.path);
+  } catch (_) { /* sin datos de memoria */ }
+  return { running, file: file ? { size: file.size } : null, iniPath: ini ? ini.path : null, inIni: line ? line.key : null, overlaps };
 });
 
 /* ---------------- Actualizaciones de la app ---------------- */

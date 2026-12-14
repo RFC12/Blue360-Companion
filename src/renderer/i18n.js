@@ -464,3 +464,39 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.es, { 'top.fullscreen': 'Pantalla completa (F11)', 'settings.scale': 'Tamaño de la interfaz', 'settings.scaleSub': 'Automático agranda todo en pantallas grandes, 4K y ultrawide (21:9 y 32:9) para que se vea igual de cómodo.', 'settings.scaleAuto': 'Automático' });
 Object.assign(window.I18N.en, { 'top.fullscreen': 'Full screen (F11)', 'settings.scale': 'Interface size', 'settings.scaleSub': 'Automatic scales everything up on large, 4K and ultrawide (21:9 and 32:9) screens so it stays comfortable.', 'settings.scaleAuto': 'Automatic' });
+Object.assign(window.I18N.es, {
+  'wiz.kicker': 'Asistente', 'wiz.title': 'Ejecutar juegos desde el PC', 'wiz.sub': 'Tres pasos para que la consola cargue xbdm. La app comprueba cada uno por ti.',
+  'wiz.s1ok': 'xbdm.xex está en tu Hdd1', 'wiz.s1okSub': 'Encontrado en Hdd1:\\xbdm.xex ({size}).', 'wiz.s1pc': 'Se subirá tu xbdm.xex',
+  'wiz.s1no': 'No hay xbdm.xex en Hdd1', 'wiz.s1noSub': 'La app no lo incluye porque es un archivo de Microsoft. Elige el tuyo del PC y se copiará a Hdd1.', 'wiz.s1pick': 'Elegir xbdm.xex',
+  'wiz.s2add': 'Añadirlo a DashLaunch', 'wiz.s2addSub': 'Se pone en el primer hueco libre de plugins de {ini}, con copia de seguridad.', 'wiz.added': 'xbdm añadido a launch.ini',
+  'wiz.s2ok': 'En launch.ini y sin choques de memoria', 'wiz.s2okSub': 'Está en {slot}.', 'wiz.s2clash': 'Choca en memoria con otro plugin', 'wiz.s2clashSub': 'Comparte memoria con: {list}. Uno de los dos podría no cargar; revisa el mapa.',
+  'wiz.s3': 'Reiniciar la consola', 'wiz.s3sub': 'Apágala con el botón de encendido y vuelve a encenderla (reiniciar Aurora no basta: DashLaunch carga los plugins al arrancar). Pulsa el botón y la app esperará a que vuelva.', 'wiz.s3go': 'Ya la reinicié: esperar',
+  'wiz.waiting': 'Esperando a que la consola vuelva y responda xbdm… (se comprueba cada 4 s)', 'wiz.waitingConsole': 'La consola aún no responde; se sigue esperando…',
+  'wiz.s3ok': 'xbdm activo', 'wiz.s3okSub': 'Ya puedes iniciar juegos, reiniciar la consola y ver el espacio libre desde la app.', 'wiz.done': 'Listo',
+  'wiz.note': 'Si la consola no arranca tras el cambio, apágala, conecta y quita la línea de xbdm en Blue360 › Plugins; también puedes restaurar launch.ini desde Respaldos.',
+  'cons.skinBody2': 'Aurora tiene su base de ajustes bloqueada mientras está abierta, así que la app deja preparado en la consola un script que aplica la skin. Solo tendrás que ejecutarlo una vez desde Aurora.',
+  'cons.skinReady': 'Casi listo', 'cons.skinOneStep': 'Un paso en la consola para usar {name}',
+  'cons.skinWhy': 'Aurora no deja cambiar su base de ajustes por FTP mientras está abierta (responde "550 Could not create file"). Por eso la skin se aplica desde dentro de Aurora, igual que hacen los scripts oficiales.',
+  'cons.skinS1': 'Script "Blue360 Skin" copiado a Aurora', 'cons.skinS2': 'En la consola: Back › Scripts › Utility Scripts › Blue360 Skin', 'cons.skinS2sub': 'Pulsa A para ejecutarlo. Aplica la skin elegida.',
+  'cons.skinS3': 'Elige "Sí" para reiniciar Aurora', 'cons.skinS3sub': 'Aurora vuelve con la skin nueva. Después pulsa "Comprobar" aquí.',
+  'cons.skinCheck': 'Comprobar', 'cons.skinNotYet': 'Aún aparece {cur}. Ejecuta el script en la consola y vuelve a comprobar.', 'cons.skinCheckLater': 'La consola no responde todavía (puede estar reiniciando Aurora). Prueba en unos segundos.',
+  'cons.skinSub2': '{n} skins en {dir}/Skins. Las vistas previas salen de cada archivo .xzp y se guardan en el PC.', 'cons.skinHow': 'Para cambiarla, elige una: la app prepara un script en Aurora y te guía para aplicarla.',
+});
+Object.assign(window.I18N.en, {
+  'wiz.kicker': 'Wizard', 'wiz.title': 'Run games from the PC', 'wiz.sub': 'Three steps so the console loads xbdm. The app checks each one for you.',
+  'wiz.s1ok': 'xbdm.xex is on your Hdd1', 'wiz.s1okSub': 'Found at Hdd1:\\xbdm.xex ({size}).', 'wiz.s1pc': 'Your xbdm.xex will be uploaded',
+  'wiz.s1no': 'No xbdm.xex on Hdd1', 'wiz.s1noSub': 'The app does not include it because it is a Microsoft file. Pick yours on the PC and it will be copied to Hdd1.', 'wiz.s1pick': 'Pick xbdm.xex',
+  'wiz.s2add': 'Add it to DashLaunch', 'wiz.s2addSub': 'It goes in the first free plugin slot of {ini}, with a backup.', 'wiz.added': 'xbdm added to launch.ini',
+  'wiz.s2ok': 'In launch.ini with no memory clashes', 'wiz.s2okSub': 'It is in {slot}.', 'wiz.s2clash': 'Clashes in memory with another plugin', 'wiz.s2clashSub': 'Shares memory with: {list}. One of them may not load; check the map.',
+  'wiz.s3': 'Restart the console', 'wiz.s3sub': 'Turn it off with the power button and back on (restarting Aurora is not enough: DashLaunch loads plugins at boot). Press the button and the app will wait for it.', 'wiz.s3go': 'I restarted it: wait',
+  'wiz.waiting': 'Waiting for the console to come back and answer xbdm… (checked every 4 s)', 'wiz.waitingConsole': 'The console is not answering yet; still waiting…',
+  'wiz.s3ok': 'xbdm on', 'wiz.s3okSub': 'You can now start games, restart the console and see free space from the app.', 'wiz.done': 'Done',
+  'wiz.note': 'If the console does not boot after the change, turn it off, connect and remove the xbdm line in Blue360 › Plugins; you can also restore launch.ini from Backups.',
+  'cons.skinBody2': 'Aurora keeps its settings database locked while it is open, so the app leaves a script on the console that applies the skin. You only need to run it once from Aurora.',
+  'cons.skinReady': 'Almost there', 'cons.skinOneStep': 'One step on the console to use {name}',
+  'cons.skinWhy': 'Aurora does not let its settings database change over FTP while it is open (it answers "550 Could not create file"). So the skin is applied from inside Aurora, as the official scripts do.',
+  'cons.skinS1': '"Blue360 Skin" script copied to Aurora', 'cons.skinS2': 'On the console: Back › Scripts › Utility Scripts › Blue360 Skin', 'cons.skinS2sub': 'Press A to run it. It applies the chosen skin.',
+  'cons.skinS3': 'Choose "Yes" to restart Aurora', 'cons.skinS3sub': 'Aurora comes back with the new skin. Then press "Check" here.',
+  'cons.skinCheck': 'Check', 'cons.skinNotYet': '{cur} still shows. Run the script on the console and check again.', 'cons.skinCheckLater': 'The console is not answering yet (Aurora may be restarting). Try again in a few seconds.',
+  'cons.skinSub2': '{n} skins in {dir}/Skins. Previews come from each .xzp file and are kept on the PC.', 'cons.skinHow': 'To change it, pick one: the app prepares a script in Aurora and guides you to apply it.',
+});

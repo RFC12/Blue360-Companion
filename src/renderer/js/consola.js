@@ -8,7 +8,7 @@
   function row(label, value, mono) { return h('div', { class: 'status-row' }, h('span', { class: 'muted' }, label), h('span', { class: mono ? 'mono' : '' }, value === null || value === undefined || value === '' ? '—' : value)); }
 
   async function rebootFlow(cold = true) {
-    if (!App.state.xbdm) { App.explainXbdm(); return; }
+    if (!App.state.xbdm) { App.xbdmWizard(); return; }
     const ok = await App.confirm(t(cold ? 'cons.rebootQ' : 'cons.dashQ'), t(cold ? 'cons.rebootBody' : 'cons.dashBody'), t(cold ? 'cons.reboot' : 'cons.restartDash'), { danger: cold });
     if (!ok) return;
     try {
@@ -18,21 +18,61 @@
   }
   App.rebootFlow = rebootFlow;
 
-  async function enableXbdm(info) {
+  /* ---------- Asistente de xbdm: comprueba, instala, espera al reinicio y confirma ---------- */
+  App.xbdmWizard = () => {
     let localPath = null;
-    if (!info.xbdmFile) {
-      localPath = await call(api.consola.pickXbdm());
-      if (!localPath) return;
-    }
-    const ok = await App.confirm(t('cons.xbdmQ'), t('cons.xbdmBody', { ini: info.iniPath || 'launch.ini' }), t('cons.xbdmDo'));
-    if (!ok) return;
-    try {
-      const r = await call(api.consola.enableXbdm({ localPath }));
-      App.sheet((close) => h('div', {}, h('h3', {}, r.already ? t('cons.xbdmAlready') : t('cons.xbdmDone', { slot: r.slot })),
-        h('p', { class: 'muted' }, t('cons.xbdmAfter')),
-        h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: () => { close(); App.go('blue360', 'plugins'); } }, t('xbdm.toPlugins')), h('button', { class: 'btn primary', onclick: close }, t('common.ok')))));
-    } catch (err) { App.toast(err.message, true); }
-  }
+    let timer = null;
+    let waiting = false;
+    App.sheet((close) => {
+      const list = h('ol', { class: 'wiz' });
+      const foot = h('div', { class: 'dialog-actions' });
+      const step = (state, title, body, action) => h('li', { class: `wiz-step ${state}` },
+        h('span', { class: 'wiz-dot' }, state === 'ok' ? icon('check') : state === 'bad' ? icon('warn') : state === 'wait' ? h('i', { class: 'wiz-spin' }) : ''),
+        h('div', {}, h('b', {}, title), body ? h('p', { class: 'muted' }, body) : null, action || null));
+      const stop = () => { if (timer) clearInterval(timer); timer = null; };
+      async function paint() {
+        let w;
+        try { w = await call(api.consola.xbdmWizard()); } catch (err) {
+          if (waiting) { list.querySelector('.wiz-step.wait p') && (list.querySelector('.wiz-step.wait p').textContent = t('wiz.waitingConsole')); return; }
+          list.replaceChildren(App.errorBox(err)); return;
+        }
+        if (w.running) {
+          stop();
+          App.state.xbdm = true;
+          App.checkXbdm();
+        }
+        const s1 = w.file ? step('ok', t('wiz.s1ok'), t('wiz.s1okSub', { size: App.size(w.file.size) }))
+          : localPath ? step('ok', t('wiz.s1pc'), localPath)
+            : step('bad', t('wiz.s1no'), t('wiz.s1noSub'), h('button', { class: 'btn', onclick: async () => { localPath = await call(api.consola.pickXbdm()); paint(); } }, icon('folder'), t('wiz.s1pick')));
+        const s2 = w.inIni ? (w.overlaps.length ? step('bad', t('wiz.s2clash'), t('wiz.s2clashSub', { list: w.overlaps.join(', ') }), h('button', { class: 'btn', onclick: () => { stop(); close(); App.go('blue360', 'plugins'); } }, icon('chip'), t('cons.memmap')))
+          : step('ok', t('wiz.s2ok'), t('wiz.s2okSub', { slot: w.inIni })))
+          : step(w.file || localPath ? 'todo' : 'off', t('wiz.s2add'), t('wiz.s2addSub', { ini: w.iniPath || 'launch.ini' }),
+            w.file || localPath ? h('button', { class: 'btn primary', onclick: async (e) => {
+              e.currentTarget.disabled = true;
+              try { await call(api.consola.enableXbdm({ localPath })); localPath = null; App.toast(t('wiz.added')); } catch (err) { App.toast(err.message, true); }
+              paint();
+            } }, icon('bolt'), t('cons.xbdmDo')) : null);
+        let s3;
+        if (w.running) s3 = step('ok', t('wiz.s3ok'), t('wiz.s3okSub'));
+        else if (w.inIni) {
+          s3 = step(waiting ? 'wait' : 'todo', t('wiz.s3'), waiting ? t('wiz.waiting') : t('wiz.s3sub'),
+            waiting ? null : h('button', { class: 'btn primary', onclick: () => { waiting = true; stop(); timer = setInterval(paint, 4000); paint(); } }, icon('refresh'), t('wiz.s3go')));
+        } else s3 = step('off', t('wiz.s3'), t('wiz.s3sub'));
+        list.replaceChildren(s1, s2, s3);
+        foot.replaceChildren(
+          w.running ? h('button', { class: 'btn primary', onclick: () => { stop(); close(); App.go(App.state.current); } }, icon('check'), t('wiz.done')) : h('button', { class: 'btn ghost', onclick: () => { stop(); close(); } }, t('common.close')));
+      }
+      paint();
+      document.getElementById('sheet').addEventListener('close', stop, { once: true });
+      return h('div', { class: 'wizard' },
+        h('div', { class: 'update-hero' },
+          h('div', { class: 'orb small', 'aria-hidden': 'true' }, h('div', { class: 'orb-ring' }, h('i'), h('i'), h('i'), h('i')), h('img', { class: 'orb-logo', src: 'assets/logo.svg', alt: '' })),
+          h('div', {}, h('div', { class: 'eyebrow-pill' }, t('wiz.kicker')), h('h2', {}, t('wiz.title')), h('p', { class: 'muted' }, t('wiz.sub')))),
+        list,
+        h('p', { class: 'muted', style: 'font-size:12.5px' }, t('wiz.note')),
+        foot);
+    });
+  };
 
   /* ---------- Informacion ---------- */
   async function infoView() {
@@ -49,7 +89,7 @@
           h('span', { class: 'hchip' + (x ? ' on' : ' warn') }, h('i', { class: 'dot' + (x ? ' on' : '') }), x ? t('xbdm.on') : t('xbdm.off')),
           sys.krnl ? h('span', { class: 'hchip' }, `Kernel ${sys.krnl}`) : null)),
       h('div', { class: 'toolbar' },
-        x ? null : h('button', { class: 'btn primary', onclick: () => enableXbdm(info) }, icon('bolt'), t('cons.xbdmEnable')),
+        x ? null : h('button', { class: 'btn primary', onclick: () => App.xbdmWizard() }, icon('bolt'), t('cons.xbdmEnable')),
         h('button', { class: 'btn', disabled: !x, title: x ? '' : t('cons.needXbdm'), onclick: () => rebootFlow(false) }, icon('refresh'), t('cons.restartDash')),
         h('button', { class: 'btn danger', disabled: !x, title: x ? '' : t('cons.needXbdm'), onclick: () => rebootFlow(true) }, icon('bolt'), t('cons.reboot'))));
 
@@ -124,32 +164,70 @@
   }
 
   /* ---------- Skin de Aurora ---------- */
+  // Vistas previas: una a la vez (el FTP de la consola solo hace una transferencia) y guardadas en el PC
+  let pvQueue = Promise.resolve();
+  function loadPreview(k, art) {
+    art.classList.add('loading');
+    pvQueue = pvQueue.then(async () => {
+      // si el usuario ya cambio de pantalla, no se descarga
+      await new Promise((r) => setTimeout(r, 30));
+      if (!art.isConnected && App.state.current !== 'consola') { art.classList.remove('loading'); return; }
+      try {
+        const url = await call(api.consola.preview({ name: k.name, size: k.size }));
+        if (url) { art.prepend(h('img', { src: url, alt: '' })); art.classList.add('has-img'); }
+      } catch (_) { /* sin vista previa */ } finally { art.classList.remove('loading'); }
+    });
+  }
+
+  async function applySkin(file, label) {
+    const ok = await App.confirm(t('cons.skinQ', { name: label }), t('cons.skinBody2'), t('cons.skinUse'));
+    if (!ok) return;
+    try {
+      const r = await call(api.consola.applySkin(file));
+      App.sheet((close) => {
+        const status = h('p', { class: 'muted' });
+        return h('div', { class: 'wizard' },
+          h('div', { class: 'eyebrow-pill' }, t('cons.skinReady')),
+          h('h2', { style: 'font-weight:300;margin:6px 0' }, t('cons.skinOneStep', { name: r.label })),
+          h('p', { class: 'muted' }, t('cons.skinWhy')),
+          h('ol', { class: 'wiz' },
+            h('li', { class: 'wiz-step ok' }, h('span', { class: 'wiz-dot' }, icon('check')), h('div', {}, h('b', {}, t('cons.skinS1')), h('p', { class: 'muted mono' }, r.scriptDir))),
+            h('li', { class: 'wiz-step todo' }, h('span', { class: 'wiz-dot' }, '2'), h('div', {}, h('b', {}, t('cons.skinS2')), h('p', { class: 'muted' }, t('cons.skinS2sub')))),
+            h('li', { class: 'wiz-step todo' }, h('span', { class: 'wiz-dot' }, '3'), h('div', {}, h('b', {}, t('cons.skinS3')), h('p', { class: 'muted' }, t('cons.skinS3sub'))))),
+          status,
+          h('div', { class: 'dialog-actions' },
+            h('button', { class: 'btn ghost', onclick: close }, t('common.close')),
+            h('button', { class: 'btn primary', onclick: async () => {
+              status.textContent = t('common.loading');
+              try {
+                const st = await call(api.consola.skin());
+                if ((st.current || '').toLowerCase() === (file || '').toLowerCase()) { close(); App.toast(t('cons.skinSet', { name: r.label })); App.go('consola', 'skin'); }
+                else status.textContent = t('cons.skinNotYet', { cur: st.current || t('cons.skinDefault') });
+              } catch (err) { status.textContent = t('cons.skinCheckLater'); }
+            } }, icon('check'), t('cons.skinCheck'))));
+      });
+    } catch (err) { App.toast(err.message, true); }
+  }
+
   async function skinView() {
     const s = await call(api.consola.skin());
     const cur = (s.current || '').toLowerCase();
-    const apply = async (file) => {
-      const ok = await App.confirm(t('cons.skinQ', { name: file || t('cons.skinDefault') }), t('cons.skinBody'), t('cons.skinUse'));
-      if (!ok) return;
-      try {
-        await call(api.consola.setSkin(file));
-        App.toast(t('cons.skinSet', { name: file || t('cons.skinDefault') }));
-        if (App.state.xbdm && await App.confirm(t('cons.dashQ'), t('cons.skinRestart'), t('cons.restartDash'))) await call(api.consola.restartDash());
-        App.go('consola', 'skin');
-      } catch (err) { App.toast(err.message, true); }
-    };
     const cards = s.skins.map((k, i) => {
       const on = k.name.toLowerCase() === cur;
+      const label = k.name.replace(/\.xzp$/i, '');
       const hue = [...k.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
-      return h('div', { class: 'card skin-card' + (on ? ' on' : ''), style: `animation-delay:${i * 30}ms` },
-        h('div', { class: 'skin-art', style: `--h:${hue}` }, icon('palette'), on ? h('span', { class: 'eyebrow-pill' }, t('cons.skinActive')) : null),
-        h('b', {}, k.name.replace(/\.xzp$/i, '')), h('span', { class: 'muted mono', style: 'font-size:12px' }, App.size(k.size)),
-        h('button', { class: on ? 'btn ghost' : 'btn primary', disabled: on, onclick: () => apply(k.name) }, on ? t('cons.skinInUse') : t('cons.skinUse')));
+      const art = h('div', { class: 'skin-art', style: `--h:${hue}` }, icon('palette'), on ? h('span', { class: 'eyebrow-pill' }, t('cons.skinActive')) : null, h('span', { class: 'skin-size mono' }, App.size(k.size)));
+      const card = h('div', { class: 'card skin-card' + (on ? ' on' : ''), style: `animation-delay:${i * 40}ms` },
+        art, h('b', {}, label),
+        h('button', { class: on ? 'btn ghost' : 'btn primary', disabled: on, onclick: () => applySkin(k.name, label) }, on ? t('cons.skinInUse') : t('cons.skinUse')));
+      App.tilt(card, art, 6);
+      loadPreview(k, art);
+      return card;
     });
     return h('div', {},
-      h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, t('cons.skinTitle')), h('p', {}, t('cons.skinSub', { dir: s.auroraDir }))), h('span', { class: 'grow' }),
-        h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost', onclick: () => App.go('store') }, icon('store'), t('cons.moreSkins')), h('button', { class: 'btn ghost', disabled: !s.current, onclick: () => apply('') }, t('cons.skinToDefault')))),
-      h('div', { class: 'card cons-card' }, row(t('cons.skinCurrent'), s.found ? (s.current || t('cons.skinDefault')) : t('cons.skinUnknown')), row(t('cons.skinDb'), s.db, true)),
-      !s.db ? h('div', { class: 'callout' }, icon('warn'), h('div', {}, h('b', {}, t('cons.noDb')))) : null,
+      h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, t('cons.skinTitle')), h('p', {}, t('cons.skinSub2', { n: s.skins.length, dir: s.auroraDir }))), h('span', { class: 'grow' }),
+        h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost', onclick: () => App.go('store') }, icon('store'), t('cons.moreSkins')))),
+      h('div', { class: 'callout good' }, icon('palette'), h('div', {}, h('b', {}, t('cons.skinCurrent'), ': ', s.found ? (s.current || t('cons.skinDefault')).replace(/\.xzp$/i, '') : t('cons.skinUnknown')), h('p', {}, t('cons.skinHow')))),
       cards.length ? h('div', { class: 'skin-grid' }, cards) : h('div', { class: 'empty' }, icon('palette'), h('h3', {}, t('cons.noSkins')), h('p', {}, t('cons.noSkinsSub'))));
   }
 

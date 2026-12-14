@@ -42,7 +42,8 @@ contextBridge.exposeInMainWorld('companion', {
     info: () => call('console:info'), reboot: (o) => call('console:reboot', o), restartDash: () => call('console:restartDash'),
     dlRead: () => call('dashlaunch:read'), dlApply: (c) => call('dashlaunch:apply', c),
     enableXbdm: (o) => call('dashlaunch:enableXbdm', o), pickXbdm: () => call('dashlaunch:pickXbdm'),
-    skin: () => call('aurora:status'), setSkin: (f) => call('aurora:setSkin', f),
+    skin: () => call('aurora:status'), applySkin: (f) => call('aurora:applySkin', f), preview: (o) => call('aurora:preview', o),
+    xbdmWizard: () => call('xbdm:wizard'),
   },
   content: { pick: (k) => call('content:pick', k), analyze: (p) => call('content:analyze', p), install: (o) => call('content:install', o) },
   library: {

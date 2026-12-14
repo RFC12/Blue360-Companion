@@ -34,24 +34,14 @@
   }
 
   async function launch(g) {
-    if (!App.state.xbdm) { await App.checkXbdm(); if (!App.state.xbdm) { explainXbdm(); return; } }
+    if (!App.state.xbdm) { await App.checkXbdm(); if (!App.state.xbdm) { App.xbdmWizard(); return; } }
     const pkg = g.kind !== 'xex';
     if (!(await App.confirm(t('games.launchQ', { name: title(g) }), t(pkg ? 'games.launchPkgBody' : 'games.launchBody'), t('games.launch')))) return;
     try { await call(api.xbdm.launch(g.path)); App.toast(t('games.launched', { name: title(g) })); } catch (err) { App.toast(err.message, true); }
   }
   App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
 
-  function explainXbdm() {
-    App.sheet((close) => h('div', {},
-      h('h3', {}, t('xbdm.needTitle')),
-      h('p', { class: 'muted' }, t('xbdm.need1')),
-      h('ol', { class: 'muted' }, h('li', {}, t('xbdm.step1')), h('li', {}, t('xbdm.step2')), h('li', {}, t('xbdm.step3'))),
-      h('p', { class: 'muted' }, t('xbdm.need2')),
-      h('div', { class: 'dialog-actions' },
-        h('button', { class: 'btn ghost', onclick: async () => { close(); await App.checkXbdm(); App.toast(App.state.xbdm ? t('xbdm.on') : t('xbdm.off'), !App.state.xbdm); } }, t('xbdm.recheck')),
-        h('button', { class: 'btn primary', onclick: () => { close(); App.go('consola', 'info'); } }, icon('bolt'), t('cons.xbdmEnable')))));
-  }
-  App.explainXbdm = explainXbdm;
+  App.explainXbdm = () => App.xbdmWizard();
 
   function gameMenu(g, x, y) {
     App.menu(x, y, [
