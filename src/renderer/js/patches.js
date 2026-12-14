@@ -81,6 +81,16 @@
         box.replaceChildren(...parts.filter(Boolean)); return;
       }
       if (data.error) parts.push(h('div', { class: 'note warn' }, icon('warn'), h('span', {}, t('pt.readErr', { e: data.error }))));
+      // GOD/Arcade cerrado, o carpeta que no coincide (p. ej. con actualizacion): la version real solo se ve con el
+      // juego en marcha. Arreglo automatico: abrirlo, esperar a que cargue y comprobar desde la memoria.
+      const canOpen = !data.running && opts.path && !data.liveHash && (data.kind !== 'xex' || data.tu || !match);
+      if (!match && canOpen) {
+        parts.push(h('div', { class: 'note' }, icon('bolt'), h('div', {},
+          h('b', {}, data.kind === 'xex' ? t('pt.autoFixXex') : t('pt.autoFixPkg')),
+          h('p', { class: 'small' }, t('pt.autoFixBody', { list: data.files.map((f) => f.name).join(' · ') })))),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: openAndVerify }, icon('play'), t('pt.openVerify'))));
+        box.replaceChildren(...parts.filter(Boolean)); return;
+      }
       if (!match) {
         parts.push(h('div', { class: 'note warn' }, icon('warn'), h('div', {},
           h('b', {}, hash ? t('pt.otherVersion', { hash }) : t('pt.unknownVersion')),
@@ -113,6 +123,33 @@
         data.applied ? h('p', { class: 'muted small' }, t('pt.appliedN', { n: data.applied })) : null,
         h('p', { class: 'muted small' }, t('pt.howTip')));
       box.replaceChildren(...parts.filter(Boolean));
+    }
+
+    /** Abre el juego en la consola, espera a que este en marcha y comprueba su version leyendo la memoria. */
+    async function openAndVerify() {
+      if (busy) return;
+      busy = true;
+      const status = h('span', { class: 'muted' }, t('pt.opening'));
+      box.replaceChildren(head(), h('div', { class: 'pt-wait' }, App.loading(), status));
+      try {
+        await call(api.xbdm.launch(opts.path));
+        // el juego tarda en cargar su ejecutable: se espera a que la consola lo tenga en marcha
+        const until = Date.now() + 60000;
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 2500));
+          const st = await call(api.consola.state()).catch(() => null);
+          const r = st && st.running;
+          if (r && r.titleId && r.titleId.toUpperCase() === String(data.titleId).toUpperCase() && !r.isDash) break;
+          if (Date.now() > until) throw new Error(t('pt.openTimeout'));
+        }
+        status.textContent = t('pt.loadingGame');
+        await new Promise((r) => setTimeout(r, 8000));
+        busy = false;
+        await load(true);
+      } catch (err) {
+        busy = false;
+        box.replaceChildren(head(), App.errorBox(err), h('button', { class: 'btn ghost', onclick: () => openAndVerify() }, t('common.retry')));
+      }
     }
 
     function savePrefs(match) {

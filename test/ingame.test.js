@@ -201,3 +201,35 @@ test('el ayudante lhelper.xex que aparece al cargar no cuenta como haber llegado
   assert.match(r.now.consolePath || r.now.path, /parches\.xex$/);
   srv.close();
 });
+
+test('GOD con licencia de otra consola: la consola contesta 5 (acceso denegado) y la app lo explica sin reintentar', async () => {
+  const net2 = require('net');
+  let calls = 0;
+  const srv = net2.createServer((s) => {
+    s.on('error', () => {}); s.write('201- connected\r\n');
+    s.on('data', (d) => {
+      const c = d.toString().trim();
+      if (/^xbeinfo running/.test(c)) return s.write('202- multiline response follows\r\nname="Hdd1:\\Aurora 0.7b.2\\Aurora.xex"\r\n.\r\n');
+      if (/type=16 /.test(c)) return s.write('200- FFFE07D1\r\n');
+      if (/ord=599/.test(c)) { calls++; return s.write('200- buf_addr=00000020\r\n'); }
+      if (/buf_addr=0x00000020/.test(c)) return s.write('200- 5\r\n');
+      return s.write('200- OK\r\n');
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  process.env.BLUE360_XBDM_PORT = String(srv.address().port);
+  const x = fresh();
+  await assert.rejects(x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/JUEGOSARCADE XBOX360/53450813/00007000/2672A735FFF7A11D7F2C706A18D6CE8B53', { waitMs: 3000 }), (e) => e.code === 'LICENSE');
+  assert.strictEqual(calls, 1, 'no debe reintentar con otras formas');
+  assert.deepStrictEqual(x.packageLicense(Buffer.concat([Buffer.alloc(0x22c), Buffer.from('ffffffffffffffff', 'hex'), Buffer.alloc(0x200)])).free, true);
+  srv.close();
+});
+
+test('pedir Aurora estando ya en Aurora no hace nada y es un exito', async () => {
+  const { srv, state } = await fakeConsole();
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/Aurora 0.7b.2/Aurora.xex', { waitMs: 2000 });
+  assert.strictEqual(r.method, 'already');
+  assert.ok(!state.cmds.some((c) => /ord=42|magicboot/.test(c)));
+  srv.close();
+});

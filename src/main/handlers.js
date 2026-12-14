@@ -340,6 +340,11 @@ handle('library:cancel', () => { scanCancel = true; return true; });
 handle('library:scan', async () => {
   scanCancel = false;
   const l = loadLib();
+  // sin el FTP de Aurora (consola reiniciandose, juego abierto) no se escanea: se perderia la biblioteca guardada
+  if (!ftp.target || !(await portOpen(ftp.target.host, ftp.target.port || 21, 2000))) {
+    const e = new Error('El FTP de Aurora no responde (la consola esta arrancando o hay un juego abierto). Tu biblioteca guardada no se toca; escanea cuando estes en Aurora.');
+    e.code = 'FTP_OFFLINE'; throw e;
+  }
   const defaults = await games.defaultRoots(ftp);
   const roots = [...defaults.filter((r) => !(l.hidden || []).includes(r)), ...(l.roots || [])];
   const cache = new Map((l.items || []).map((i) => [i.path, { size: i.size, titleId: i.titleId, name: i.name, version: i.version, disc: i.disc, kind: i.kind }]));
@@ -358,6 +363,11 @@ handle('library:scan', async () => {
     },
   });
   for (const it of items) delete it._thumb;
+  // un escaneo vacio con biblioteca guardada casi siempre es la consola desapareciendo a mitad: no se guarda
+  if (!items.length && (l.items || []).length && !(await portOpen(ftp.target.host, ftp.target.port || 21, 2000))) {
+    const e = new Error('La consola dejo de responder durante el escaneo. Tu biblioteca guardada no se toca.');
+    e.code = 'FTP_OFFLINE'; throw e;
+  }
   l.items = items;
   l.scannedAt = new Date().toISOString();
   saveLib(l);
@@ -437,6 +447,13 @@ watcher.start();
 handle('achievements:get', () => watcher.state);
 handle('achievements:refresh', () => watcher.tick());
 
+/** La consola volvio tras un reinicio o apagado: sesion FTP nueva y datos en cache olvidados. */
+handle('console:recovered', async () => {
+  ftp.dropSession();
+  liveVerify = null; liveApplied = [];
+  xexCache.clear();
+  return true;
+});
 handle('console:state', async () => {
   if (!ftp.target) return { connected: false };
   const host = ftp.target.host;
@@ -621,6 +638,19 @@ handle('trainers:install', async (titleId) => {
   const r = await trainers.install(ftp, dir, tid, g.files, (f, n) => send('progress', { name: f.name, bytes: n, type: 'trainer' }));
   ftp.log(`trucos: ${tid} instalados en ${r.dir} (${r.files} archivos, de ${trainers.HOME})`);
   return r;
+});
+/** Si el juego en marcha tiene su trainer cargado: Aurora solo lo carga si abre el juego el (Y > Trainers). */
+handle('trainers:loaded', async (titleId) => {
+  const tid = String(titleId || '').toUpperCase();
+  if (!ftp.target) return { running: false };
+  const host = ftp.target.host;
+  const now = await xbdm.titleNow(host).catch(() => null);
+  if (!now || now !== tid) return { running: false };
+  const idx = await getTrainerIndex(false).catch(() => null);
+  const files = idx && idx.games[tid] ? idx.games[tid].files.map((f) => f.name.split('/').pop().toLowerCase()) : [];
+  const mods = await xbdm.modules(host).catch(() => []);
+  const hit = mods.find((m) => files.includes(m.name.toLowerCase()) || /trainer/i.test(m.name));
+  return { running: true, loaded: !!hit, module: hit ? hit.name : null };
 });
 handle('trainers:remove', async (titleId) => {
   const tid = String(titleId || '').toUpperCase();

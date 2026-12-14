@@ -43,7 +43,7 @@ contextBridge.exposeInMainWorld('companion', {
     dlRead: () => call('dashlaunch:read'), dlApply: (c) => call('dashlaunch:apply', c),
     enableXbdm: (o) => call('dashlaunch:enableXbdm', o), pickXbdm: () => call('dashlaunch:pickXbdm'),
     skin: () => call('aurora:status'), applySkin: (f) => call('aurora:applySkin', f), preview: (o) => call('aurora:preview', o),
-    xbdmWizard: () => call('xbdm:wizard'), jrpc: () => call('console:jrpc'), running: () => call('console:running'), state: () => call('console:state'), shutdown: () => call('console:shutdown'), notify: (m) => call('console:notify', m), officialDash: () => call('console:officialDash'), enablePlugin: (o) => call('dashlaunch:enablePlugin', o), rpcStatus: () => call('rpc:status'), installOpenRpc: () => call('rpc:installOpenRpc'), useRpc: (k) => call('rpc:use', k), setName: (n) => call('xbdm:setName', n),
+    xbdmWizard: () => call('xbdm:wizard'), jrpc: () => call('console:jrpc'), running: () => call('console:running'), state: () => call('console:state'), recovered: () => call('console:recovered'), shutdown: () => call('console:shutdown'), notify: (m) => call('console:notify', m), officialDash: () => call('console:officialDash'), enablePlugin: (o) => call('dashlaunch:enablePlugin', o), rpcStatus: () => call('rpc:status'), installOpenRpc: () => call('rpc:installOpenRpc'), useRpc: (k) => call('rpc:use', k), setName: (n) => call('xbdm:setName', n),
   },
   content: { pick: (k) => call('content:pick', k), analyze: (p) => call('content:analyze', p), install: (o) => call('content:install', o) },
   library: {
@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld('companion', {
   art: { get: (tid) => call('art:get', tid) },
   patches: { ids: () => call('patches:ids'), forGame: (o) => call('patches:forGame', o), verifyLive: () => call('patches:verifyLive'), applyLive: (o) => call('patches:applyLive', o), undoLive: () => call('patches:undoLive'), copy: (o) => call('patches:copy', o), savePrefs: (o) => call('patches:savePrefs', o), auto: (t) => call('patches:auto', t), onProgress: (f) => on('patchProgress', f) },
   perf: { start: () => call('perf:start'), stop: () => call('perf:stop'), reset: () => call('perf:reset'), benchStart: (o) => call('perf:benchStart', o), benchStop: () => call('perf:benchStop'), benchList: () => call('perf:benchList'), benchCsv: (id) => call('perf:benchCsv', id), install: () => call('perf:installXenonFps'), mini: () => call('perf:mini'), on: (f) => on('perf', f), onBench: (f) => on('perf:bench', f) },
-  trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t) },
+  trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t), loaded: (t) => call('trainers:loaded', t) },
   achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },
   backups: { list: () => call('backups:list'), open: (d) => call('backups:open', d), restore: (o) => call('backups:restore', o) },

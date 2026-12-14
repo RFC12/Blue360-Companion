@@ -77,7 +77,23 @@
       if (r && r.now) { playing = { ...r.now, at: Date.now() }; paintPlaying(); }
       App.refreshLive();
       setTimeout(refreshPlaying, 3000);
-    } catch (err) { App.toast(err.message, true); }
+    } catch (err) {
+      if (err.code === 'LICENSE') licenseFix(g, err); else App.toast(err.message, true);
+    }
+  }
+
+  /** Paquete con licencia de otra consola/perfil: se explica y se ofrece activar licpatch en DashLaunch. */
+  async function licenseFix(g, err) {
+    const body = h('div', {}, h('p', {}, t('games.licBody', { name: title(g) })), h('p', { class: 'muted small' }, t('games.licRisk')));
+    if (!(await App.confirm(t('games.licTitle'), body, t('games.licFix')))) return;
+    if (App.state.live.ftp === false) { App.toast(t('games.licNeedAurora'), true); return; }
+    try {
+      await call(api.consola.dlApply([{ section: 'Settings', key: 'licpatch', value: true }]));
+      App.toast(t('games.licDone'));
+      if (await App.confirm(t('cons.applyQ'), t('games.licReboot'), t('cons.reboot'))) {
+        await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); App.awaitReboot();
+      }
+    } catch (e) { App.toast(e.message || String(err.message), true); }
   }
   /* ---------- Juego en curso y cambio rapido ---------- */
   let playing = null;
@@ -119,7 +135,19 @@
         App.achChip && App.achChip()),
       h('div', { class: 'np-actions' },
         h('button', { class: 'btn primary', onclick: quickSwitch }, icon('flow'), t('play.switchBtn')),
+        playing.titleId && (App.hasPatches(playing.titleId) || (App.trainerIds && App.trainerIds.has(playing.titleId.toUpperCase())))
+          ? h('button', { class: 'btn', onclick: () => cheatsSheet(playing, g) }, icon('bolt'), t('play.cheats')) : null,
         h('button', { class: 'btn ghost', onclick: () => App.rebootFlow(false) }, icon('home'), t('play.exit'))));
+  }
+
+  /** Trucos y parches del juego en marcha, sin salir de el. */
+  function cheatsSheet(run, g) {
+    const tid = run.titleId.toUpperCase();
+    App.sheet((close) => h('div', { class: 'cheats-sheet' },
+      h('h2', {}, t('play.cheatsTitle', { name: nameOf(run) })),
+      App.hasPatches(tid) ? App.patchBox({ live: true, titleId: tid }) : null,
+      App.trainerIds && App.trainerIds.has(tid) ? App.trainerBox(tid) : null,
+      h('div', { class: 'actions' }, h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onclick: close }, t('common.close')))));
   }
 
   /** Selector rapido: busca otro juego y lo abre cerrando el actual. */

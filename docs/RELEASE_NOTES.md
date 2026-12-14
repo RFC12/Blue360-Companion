@@ -1,3 +1,25 @@
+## 360 Companion 2.3.0
+
+### Se reconecta sola si la consola se apaga o se reinicia
+- Ya no hace falta desconectar y volver a conectar. Mientras la consola no está, se ve un aviso fijo ("me reconecto sola en cuanto vuelva") con un botón **Probar ahora**.
+- Al volver, la app espera a que la consola esté lista de verdad: Aurora con su FTP abierto, o un juego en marcha. En la consola real, xbdm contesta a los 18 s de reiniciar y el FTP de Aurora a los 30 s. Antes la app daba la consola por vuelta demasiado pronto.
+- Cuando vuelve, abre una sesión FTP nueva: la vieja quedaba medio abierta y colgaba la siguiente orden.
+- **La biblioteca ya no se borra**: escanear sin el FTP de Aurora, o perder la consola a mitad de escaneo, ya no guarda una lista vacía.
+
+### Cambiar entre formatos
+- Probado en la consola real con todas las combinaciones (carpeta, GOD, Arcade, Aurora) y con Castlevania: Lords of Shadow 2, Bulletstorm, PROTOTYPE, DmC, MW3 y varios Arcade: 13 de 13 cambios correctos, todos en 1,5–4,5 s.
+- La app lee la respuesta real de la consola al abrir un paquete. Un GOD con licencia de otra consola o perfil (como un Bayonetta descargado en otra cuenta) daba "no cambió de juego". Ahora explica la causa y ofrece activar **licpatch** en DashLaunch (con copia de launch.ini y reinicio).
+- Si el plugin RPC está ocupado justo al cargar un juego, se vuelve a intentar en vez de pedir que instales JRPC2.
+- Pedir Aurora estando ya en Aurora no hace nada.
+
+### Parches: comprobación automática en GOD y juegos con actualización
+- Si el juego es GOD/Arcade o tiene una actualización instalada, aparece **Abrir y comprobar**: la app abre el juego, espera a que cargue y compara su código en memoria con los parches.
+- Probado con DmC Devil May Cry (GOD): versión comprobada y **60 FPS** aplicado en vivo, de 30 a 60 FPS.
+
+### Trucos
+- Botón **Trucos y parches** en la tarjeta *Jugando ahora*, junto a Cambiar de juego y Salir a Aurora.
+- La caja de trucos dice si el trainer está cargado en el juego en marcha. Aurora solo carga los trainers cuando abre ella el juego (Y > Trainers): si lo abriste desde la app, el juego va sin trucos, y ahora la app lo avisa y explica cómo cargarlos.
+
 ## 360 Companion 2.2.0
 
 ### Cambiar de juego ya no te deja en el panel de Xbox

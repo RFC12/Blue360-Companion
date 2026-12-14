@@ -1029,3 +1029,9 @@ html.mini, html.mini body { background: var(--bg-1, #0b0f0b); overflow: hidden; 
 .pt-box label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .small { font-size: 12.5px; }
 .pt-by { display: block; }
+
+/* Aviso de consola perdida (se reconecta sola) */
+.lost-banner { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line)); box-shadow: 0 10px 30px rgba(0,0,0,.35); max-width: min(680px, calc(100vw - 24px)); font-size: 14px; }
+.lost-banner .lb-text { flex: 1; }
+@media (max-width: 760px) { .lost-banner { bottom: calc(76px + env(safe-area-inset-bottom)); font-size: 13px; } }
+.cheats-sheet h2 { margin: 0 0 14px; font-weight: 400; }

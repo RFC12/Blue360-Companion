@@ -271,15 +271,26 @@ async function running(host) {
   let name = null;
   for (const l of [r.text, ...(r.lines || [])]) { const kv = parseKv(l || ''); if (kv.name) { name = kv.name; break; } }
   const out = { consolePath: name, path: fromConsolePath(name), titleId: null };
-  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000, quiet: true }).catch(() => null);
-  const v = j && j.code === 200 ? (j.text || '').trim().split(/\s+/).pop() : '';
-  out.jrpc = /^(0x)?[0-9a-f]{1,8}$/i.test(v);
-  if (out.jrpc && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
+  // El plugin RPC a veces esta ocupado justo al cargar un juego ("error=..."): se reintenta antes de darlo por ausente
+  let v = '';
+  let busy = false;
+  for (let i = 0; i < 3; i++) {
+    const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000, quiet: true }).catch(() => null);
+    const txt = j && j.code === 200 ? (j.text || '').trim() : '';
+    v = txt.split(/\s+/).pop();
+    if (/^(0x)?[0-9a-f]{1,8}$/i.test(v)) { busy = false; break; }
+    busy = /^error=|buf_addr=/i.test(txt);
+    if (!busy) break; // sin plugin xbdm contesta "unknown command": no se insiste
+    await wait(350);
+  }
+  const valid = /^(0x)?[0-9a-f]{1,8}$/i.test(v);
+  out.jrpc = valid || busy;
+  if (valid && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
   const file = (out.path || '').split('/').pop().toLowerCase();
   const dashPath = /^(aurora|fsd|freestyle|dash|xshell)\.xex$/i.test(file) || /\/aurora[^/]*\//i.test(out.path || '');
   // Con JRPC2/OpenRPC manda el TitleID: un juego GOD/Arcade puede no dar una ruta util en xbeinfo.
-  // TitleID 0 (Aurora/FSD) o los del panel = panel; cualquier otro = juego en curso.
-  out.isDash = out.jrpc ? (!out.titleId || PANEL_TITLES.has(out.titleId)) : dashPath;
+  // TitleID 0 (Aurora/FSD) o los del panel = panel; cualquier otro = juego en curso. Plugin ocupado: por la ruta.
+  out.isDash = valid ? (!out.titleId || PANEL_TITLES.has(out.titleId)) : (dashPath || /\\Device\\Flash\\dash\.xex$/i.test(name || ''));
   return out;
 }
 
@@ -403,12 +414,34 @@ async function contentLaunch(host, ftpPath, form = 'device') {
   const p = form === 'device' ? toDevicePath(ftpPath) : toConsolePath(ftpPath);
   const xex = 'default.xex';
   const cmd = `consolefeatures ver=2 type=1 module="xam.xex" ord=599 as=0 params="A\\0\\A\\2\\7/${p.length + 1}\\${hexText(p)}00\\7/${xex.length + 1}\\${hexText(xex)}00\\"`;
-  const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
+  // Se espera la respuesta de la funcion (codigo Win32): si el juego arranca, el titulo cambia y el testigo caduca
+  const r = await rpcResult(host, cmd, { timeout: 4000 }).catch((e) => {
     if (e.code === 'NO_XBDM') throw e;
     return { code: 200, text: 'cambiando' };
   });
-  if (r.code >= 400) throw new Error(`JRPC2 no pudo abrir el paquete (${r.code} ${r.text})`);
+  if (r.code >= 400) throw new Error(`El plugin RPC no pudo abrir el paquete (${r.code} ${r.text})`);
+  const n = /^[0-9A-Fa-f]{1,8}$/.test(r.text) ? parseInt(r.text, 16) : null;
+  if (n === 5) {
+    // Comprobado en consola real: un GOD con licencia de otra consola/perfil (no la "sin restricciones" de los GOD
+    // hechos desde tu disco) da ERROR_ACCESS_DENIED. DashLaunch lo permite con licpatch.
+    const e = new Error('La consola no deja abrir este paquete: su licencia es de otra consola o de otro perfil (no la libre de los GOD hechos desde tu disco). Se puede abrir activando "licpatch" en DashLaunch.');
+    e.code = 'LICENSE'; throw e;
+  }
+  if (n === 2 || n === 3) { const e = new Error('La consola no encuentra el paquete o su carpeta .data (Data0000...).'); e.code = 'NOT_FOUND'; throw e; }
   return r;
+}
+
+/** Licencia de un paquete (cabecera CON/LIVE/PIRS): libre (FFFF...) o atada a una consola o perfil. */
+function packageLicense(header) {
+  if (!header || header.length < 0x22c + 16) return null;
+  const entries = [];
+  for (let i = 0; i < 16; i++) {
+    const o = 0x22c + i * 16;
+    const id = header.subarray(o, o + 8).toString('hex');
+    if (/^0+$/.test(id)) continue;
+    entries.push(id);
+  }
+  return { entries, free: entries.some((id) => id === 'ffffffffffffffff') };
 }
 
 const isPackage = (p) => !/\.xex$/i.test(p || '');
@@ -424,9 +457,15 @@ const fresh = (h) => h && h.at && Date.now() - h.at < 15000;
 async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = null } = {}) {
   // El estado se consulta siempre al momento (2 ordenes, unos milisegundos): el que guarda la interfaz puede tener
   // varios segundos y ser de antes de que el juego terminara de cargar, que era lo que hacia fallar el cambio.
-  const before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
+  let before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
+  // sin respuesta del plugin RPC justo ahora (un juego recien cargado lo tiene ocupado): se vuelve a mirar
+  if (before && !before.jrpc && (isPackage(ftpPath) || !before.isDash)) {
+    for (let i = 0; i < 3 && !before.jrpc; i++) { await wait(900); before = (await running(host).catch(() => null)) || before; }
+  }
   if (!before) { const e = new Error('xbdm no responde: comprueba que la consola esta encendida'); e.code = 'NO_XBDM'; throw e; }
   const inGame = !before.isDash;
+  // ya esta abierto lo que se pide (p. ej. volver a Aurora estando en Aurora): nada que hacer
+  if (before.path && pathTail(before.consolePath || before.path) === pathTail(ftpPath)) return { method: 'already', inGame, now: before, tries: [] };
   const tries = [];
   let state = before; // donde esta la consola ahora (cambia si un intento la deja en el panel)
   let fellToPanel = false;
@@ -454,7 +493,9 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
       const e = new Error('Para abrir juegos GOD y Arcade desde la app hace falta un plugin RPC (JRPC2 u OpenRPC) cargado en DashLaunch.');
       e.code = 'NEED_JRPC'; throw e;
     }
-    r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device'), waitMs))
+    // si la consola rechaza el paquete (licencia, no existe) no tiene sentido probar mas formas
+    const hard = (e) => { if (e.code === 'LICENSE' || e.code === 'NOT_FOUND') throw e; };
+    r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device').catch(hard), waitMs))
       || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000))
       || (fellToPanel ? await attempt('jrpc-content-panel', () => contentLaunch(host, ftpPath, 'device'), waitMs) : null);
   } else if (!inGame) {
@@ -728,4 +769,20 @@ async function sendFile(host, consolePath, data, opts = {}) {
   }
 }
 
-module.exports = { sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/**
+ * Llamada RPC (JRPC2/OpenRPC) esperando el resultado: la primera respuesta es "buf_addr=XXXXXXXX" y el resultado se
+ * pide reenviando "consolefeatures buf_addr=XXXXXXXX" hasta que deja de devolver el testigo. Devuelve el texto.
+ */
+async function rpcResult(host, cmd, { timeout = 8000, quiet = false } = {}) {
+  let r = await command(host, cmd, { timeout: 5000, quiet });
+  const end = Date.now() + timeout;
+  let m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
+  while (m && Date.now() < end) {
+    await wait(150);
+    r = await command(host, `consolefeatures buf_addr=0x${m[1]}`, { timeout: 5000, quiet: true });
+    m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
+  }
+  return { code: r.code, text: (r.text || '').trim(), pending: !!m };
+}
+
+module.exports = { packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

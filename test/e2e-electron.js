@@ -442,10 +442,15 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   console.log('parches: OK', path.relative(root, ptCopy));
 
   // Reinicio de la consola: la app no vuelve a la pantalla de conexion, espera y se recupera sola
+  const libBefore = await win.evaluate(async () => (await App.call(App.api.library.get())).items.length);
   await win.evaluate(() => App.awaitReboot());
   check(await win.evaluate(() => document.documentElement.classList.contains('console-lost')), 'debe marcar la consola como perdida');
+  check(await win.evaluate(() => !!document.getElementById('lostBanner')), 'debe verse el aviso de reconexion');
   await win.waitForFunction(() => /volvi/.test(document.querySelector('#toast').textContent), null, { timeout: 15000 });
   check(!(await win.evaluate(() => document.documentElement.classList.contains('console-lost'))), 'debe recuperarse sola');
+  check(!(await win.evaluate(() => !!document.getElementById('lostBanner'))), 'el aviso debe quitarse al volver');
+  const libAfter = await win.evaluate(async () => (await App.call(App.api.library.get())).items.length);
+  check(libAfter === libBefore && libAfter > 0, `la biblioteca no debe perderse (${libBefore} -> ${libAfter})`);
   check(await win.evaluate(() => !document.querySelector('#shell').hidden), 'debe seguir en la app, no en la pantalla de conexion');
   console.log('reinicio: OK');
 

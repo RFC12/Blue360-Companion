@@ -825,3 +825,61 @@ Object.assign(window.I18N.en, {
   'pt.liveErr': 'Could not check the running game ({e}); the file check is used.',
   'pt.autoDone': 'Patches applied to {name} ({n} changes)', 'pt.autoHash': '{name} is not the version of your saved patches: not applied', 'pt.autoErr': 'Could not apply the patches: {e}',
 });
+Object.assign(window.I18N.es, {
+  'live.lostWait': 'La consola {host} no responde (apagada o reiniciándose). Me reconecto sola en cuanto vuelva.',
+  'live.booting': 'La consola está arrancando… espero a que Aurora esté lista.',
+  'live.backSoon': 'La consola volvió. Reconectando…',
+  'live.rebooting': 'Reiniciando la consola… me reconecto sola en cuanto arranque.',
+  'live.retryNow': 'Probar ahora',
+});
+Object.assign(window.I18N.en, {
+  'live.lostWait': 'The console {host} isn’t responding (off or restarting). I’ll reconnect as soon as it’s back.',
+  'live.booting': 'The console is starting… waiting for Aurora to be ready.',
+  'live.backSoon': 'The console is back. Reconnecting…',
+  'live.rebooting': 'Restarting the console… I’ll reconnect as soon as it boots.',
+  'live.retryNow': 'Try now',
+});
+Object.assign(window.I18N.es, {
+  'pt.autoFixPkg': 'Hay parches para este juego: se comprueban con el juego abierto',
+  'pt.autoFixXex': 'Tu .xex no coincide tal cual; con la actualización instalada puede coincidir',
+  'pt.autoFixBody': 'Parches disponibles: {list}. La app abre el juego, espera a que cargue y compara su código en memoria (incluida la actualización que tengas instalada). Tarda menos de un minuto.',
+  'pt.openVerify': 'Abrir y comprobar', 'pt.opening': 'Abriendo el juego en la consola…', 'pt.loadingGame': 'El juego está cargando; en unos segundos se lee su código…',
+  'pt.openTimeout': 'El juego no llegó a abrirse en un minuto. Ábrelo desde la consola y pulsa Comprobar desde el juego.',
+});
+Object.assign(window.I18N.en, {
+  'pt.autoFixPkg': 'There are patches for this game: they are checked with the game running',
+  'pt.autoFixXex': 'Your .xex doesn’t match as is; with the installed update it may match',
+  'pt.autoFixBody': 'Available patches: {list}. The app starts the game, waits for it to load and compares its code in memory (including any update you have installed). It takes under a minute.',
+  'pt.openVerify': 'Start and check', 'pt.opening': 'Starting the game on the console…', 'pt.loadingGame': 'The game is loading; its code is read in a few seconds…',
+  'pt.openTimeout': 'The game didn’t start within a minute. Start it on the console and press Check from the game.',
+});
+Object.assign(window.I18N.es, { 'play.cheats': 'Trucos y parches', 'play.cheatsTitle': 'Trucos y parches · {name}' });
+Object.assign(window.I18N.en, { 'play.cheats': 'Cheats and patches', 'play.cheatsTitle': 'Cheats and patches · {name}' });
+Object.assign(window.I18N.es, {
+  'games.licTitle': 'Este paquete tiene una licencia de otra consola',
+  'games.licBody': 'La consola no deja abrir {name}: su paquete trae la licencia de la consola o del perfil donde se descargó, no la libre que tienen los GOD hechos desde tu disco. DashLaunch puede saltarse esa comprobación con "licpatch". Se guarda copia de launch.ini y hay que reiniciar la consola.',
+  'games.licRisk': 'Con licpatch activado conviene no conectarte a Xbox Live (deja "liveblock" activado).',
+  'games.licFix': 'Activar licpatch', 'games.licDone': 'licpatch activado en DashLaunch (copia de launch.ini guardada)',
+  'games.licReboot': 'licpatch se aplica al arrancar. ¿Reiniciar la consola ahora?',
+  'games.licNeedAurora': 'Para cambiar DashLaunch sal a Aurora (el FTP está cerrado dentro de los juegos).',
+});
+Object.assign(window.I18N.en, {
+  'games.licTitle': 'This package has another console’s license',
+  'games.licBody': 'The console won’t open {name}: its package carries the license of the console or profile it was downloaded on, not the free one GOD rips of your own disc have. DashLaunch can skip that check with "licpatch". launch.ini is backed up and the console must restart.',
+  'games.licRisk': 'With licpatch on, it’s best not to connect to Xbox Live (keep "liveblock" on).',
+  'games.licFix': 'Enable licpatch', 'games.licDone': 'licpatch enabled in DashLaunch (launch.ini backed up)',
+  'games.licReboot': 'licpatch applies at boot. Restart the console now?',
+  'games.licNeedAurora': 'To change DashLaunch go back to Aurora (FTP is closed inside games).',
+});
+Object.assign(window.I18N.es, {
+  'tr.loadedNow': 'El trainer está cargado en este juego ({m}): su menú se abre con el mando, dentro del juego.',
+  'tr.notLoaded': 'Este juego está en marcha sin el trainer. Aurora solo lo carga cuando abre el juego ella: sal a Aurora, ponte sobre el juego, pulsa Y, ve a Trainers y elígelo. Al abrir el juego desde la app arranca sin trucos.',
+  'tr.notInstalledRun': 'Instala los trucos y luego abre el juego desde Aurora (Y > Trainers) para que se carguen.',
+  'tr.how3': 'El juego se abre con el trainer: su menú de trucos aparece en pantalla y se maneja con el mando. Si abres el juego desde la app, arranca sin trainer.',
+});
+Object.assign(window.I18N.en, {
+  'tr.loadedNow': 'The trainer is loaded in this game ({m}): its menu opens with the gamepad, in game.',
+  'tr.notLoaded': 'This game is running without the trainer. Aurora only loads it when Aurora starts the game: go back to Aurora, highlight the game, press Y, go to Trainers and pick it. Games started from the app run without cheats.',
+  'tr.notInstalledRun': 'Install the cheats, then start the game from Aurora (Y > Trainers) so they load.',
+  'tr.how3': 'The game starts with the trainer: its cheat menu appears on screen and works with the gamepad. Games started from the app run without the trainer.',
+});
