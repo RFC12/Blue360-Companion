@@ -182,17 +182,17 @@ async function memoryHash(header, buf, fileImage, memSlice) {
 
 /**
  * Hash de Xenia desde la memoria sin el archivo .xex (juegos GOD y Arcade): los thunks de importacion que la consola
- * ya resolvio se reconocen por su forma (lis r11,hi / ori r11,r11,lo / mtctr r11 / bctr, con destino en el kernel o
- * en xam) y se reescriben como Xenia ("sc 2; blr; nop; nop").
+ * ya resolvio se reconocen por su forma (lis r11,hi / addi r11,r11,lo / mtctr r11 / bctr, con destino en el kernel
+ * o en xam; comprobado en consola real) y se reescriben como Xenia ("sc 2; blr; nop; nop").
  */
 async function memoryHashNoFile(memSlice) {
   const { xxhash3 } = require('hash-wasm');
   const slice = Buffer.from(memSlice);
   let thunks = 0;
   for (let o = 0; o + 16 <= slice.length; o += 4) {
-    if ((slice.readUInt32BE(o) >>> 16) !== 0x3d60 || (slice.readUInt32BE(o + 4) >>> 16) !== 0x616b) continue;
+    if ((slice.readUInt32BE(o) >>> 16) !== 0x3d60 || (slice.readUInt32BE(o + 4) >>> 16) !== 0x396b) continue;
     if (slice.readUInt32BE(o + 8) !== 0x7d6903a6 || slice.readUInt32BE(o + 12) !== 0x4e800420) continue;
-    const target = (((slice.readUInt32BE(o) & 0xffff) << 16) | (slice.readUInt32BE(o + 4) & 0xffff)) >>> 0;
+    const target = (((slice.readUInt32BE(o) & 0xffff) << 16) + slice.readInt16BE(o + 6)) >>> 0;
     if (target < 0x80000000 || target >= 0x82000000) continue; // xboxkrnl (0x8007xxxx) y xam (0x816xxxxx)
     slice.writeUInt32BE(0x44000042, o); slice.writeUInt32BE(0x4e800020, o + 4);
     slice.writeUInt32BE(0x60000000, o + 8); slice.writeUInt32BE(0x60000000, o + 12);
