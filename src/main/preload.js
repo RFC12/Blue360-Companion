@@ -37,9 +37,9 @@ contextBridge.exposeInMainWorld('companion', {
     writeText: (o) => call('files:writeText', o), xexInfo: (p) => call('files:xexInfo', p),
   },
   transfer: { cancel: () => call('transfer:cancel'), on: (f) => on('transfer', f) },
-  xbdm: { probe: () => call('xbdm:probe'), launch: (p) => call('xbdm:launch', p) },
+  xbdm: { probe: () => call('xbdm:probe'), launch: (p, hint) => call('xbdm:launch', p, hint) },
   consola: {
-    info: () => call('console:info'), reboot: (o) => call('console:reboot', o), restartDash: () => call('console:restartDash'),
+    info: () => call('console:info'), reboot: (o) => call('console:reboot', o), restartDash: (hint) => call('console:restartDash', hint),
     dlRead: () => call('dashlaunch:read'), dlApply: (c) => call('dashlaunch:apply', c),
     enableXbdm: (o) => call('dashlaunch:enableXbdm', o), pickXbdm: () => call('dashlaunch:pickXbdm'),
     skin: () => call('aurora:status'), applySkin: (f) => call('aurora:applySkin', f), preview: (o) => call('aurora:preview', o),

@@ -8,6 +8,9 @@
   App.state.motion = s.motion !== false;
   App.state.gamesDir = s.gamesDir || '/Hdd1/Games';
   App.state.scale = s.scale || 'auto';
+  App.state.confirmSwitch = s.confirmSwitch !== false;
+  App.state.autoConnect = s.autoConnect !== false;
+  App.state.achievements = s.achievements !== false;
   App.applyScale();
   App.saved = s.consoles || [];
   App.applyTheme();

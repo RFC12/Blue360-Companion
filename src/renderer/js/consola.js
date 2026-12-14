@@ -23,7 +23,7 @@
     if (!ok) return;
     try {
       if (cold) { await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200); }
-      else { App.toast(t('cons.dashRestarting')); await call(api.consola.restartDash()); App.toast(t('live.backAurora')); setTimeout(App.refreshLive, 1500); }
+      else { App.toast(t('cons.dashRestarting')); await call(api.consola.restartDash(App.state.live && App.state.live.running)); App.toast(t('live.backAurora')); setTimeout(App.refreshLive, 1500); }
     } catch (err) { App.toast(err.message, true); }
   }
   App.rebootFlow = rebootFlow;

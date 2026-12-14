@@ -70,8 +70,10 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
     if (m && !inGame) running = m[1];
     const j = c.match(/ord=420 .*params="A\\0\\A\\2\\7\/\d+\\([0-9A-F]+)00\\/);
     if (j) running = Buffer.from(j[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
+    const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/\d+\\([0-9A-F]+)00\\/);
+    if (k) running = Buffer.from(k[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\ntimestamp=0x00000000 checksum=0x00000000\r\nname="${running}"\r\n.\r\n`);
-    else if (/type=16 /.test(c)) s.write(`200- ${inGame ? 'D0000001' : '0'}\r\n`);
+    else if (/type=16 /.test(c)) s.write(`200- ${inGame ? (/kite/i.test(running) ? 'D0000002' : /0000000000000000/.test(running) ? 'D0000003' : 'D0000001') : '0'}\r\n`);
     else s.write('200- OK\r\n');
   }); });
   let running = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex';
@@ -161,9 +163,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.locator('.fm-row', { hasText: 'default.xex' }).click();
   await shot('archivos.png');
   await win.locator('.fm-row', { hasText: 'default.xex' }).locator('.run-btn').click();
-  await win.waitForSelector('#confirm[open]');
-  await win.click('#confirmYes');
-  await win.waitForFunction(() => /Iniciando/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
+  // sin juego abierto se abre con un toque, sin preguntar
+  await win.waitForFunction(() => /Iniciando|Abriendo/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
   check(xbdmCmds.some((c) => c.includes('magicboot title="Hdd1:\\Games\\Nebula Drift\\default.xex"')), 'xbdm no recibio magicboot: ' + xbdmCmds.join('|'));
   await go('files', { path: '/' });
   check((await win.locator('.fm-row').count()) === 3, 'la raiz debe tener Game, Hdd1 y Usb0');

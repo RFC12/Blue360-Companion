@@ -306,37 +306,91 @@ async function launchDevice(host, ftpPath) {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Espera hasta que lo que se ejecuta deja de ser `beforePath`. */
-async function waitChange(host, beforePath, ms) {
-  const before = (beforePath || '').toLowerCase();
+
+/** TitleID en ejecucion por JRPC2 (una sola orden, rapida). null si no responde. */
+async function titleNow(host) {
+  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 2000 }).catch(() => null);
+  const v = j && j.code === 200 ? (j.text || '').trim().split(/\s+/).pop() : '';
+  return /^(0x)?[0-9a-f]{1,8}$/i.test(v) ? parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0') : null;
+}
+
+/**
+ * Espera a que cambie lo que se ejecuta. Con JRPC2 se mira solo el TitleID cada 400 ms (una orden);
+ * sin JRPC2, la ruta del .xex cada segundo. Devuelve el nuevo estado o null si no cambio a tiempo.
+ */
+async function waitChange(host, before, ms) {
+  const tid0 = (before && before.titleId) || '00000000';
+  const path0 = ((before && before.path) || '').toLowerCase();
+  const fast = !!(before && before.jrpc);
   const end = Date.now() + ms;
+  let n = 0;
   while (Date.now() < end) {
-    await wait(1500);
+    await wait(fast ? 400 : 1000);
+    n++;
+    if (fast) {
+      const tid = await titleNow(host);
+      // durante la carga xbdm a veces no contesta: se sigue esperando
+      if (tid && tid !== tid0) return (await running(host).catch(() => null)) || { titleId: tid };
+      if (n % 5 !== 0) continue; // cada 2 s se mira tambien la ruta (juegos con el mismo TitleID)
+    }
     const now = await running(host).catch(() => null);
-    if (now && now.path && now.path.toLowerCase() !== before) return now;
+    if (now && now.path && now.path.toLowerCase() !== path0) return now;
   }
   return null;
 }
 
 /**
- * Abre un .xex aunque haya un juego en marcha.
- * - En Aurora: magicboot (comprobado en la consola).
- * - En un juego: JRPC2 XamLoaderLaunchTitle y, si no cambia, magicboot con ruta de dispositivo. Se verifica que cambio.
+ * Abre un paquete GOD o Arcade (contenedor STFS) con XamContentLaunchImageFromFileInternal (xam.xex, ordinal 599):
+ * (ruta del contenedor, "default.xex"). Es la funcion del sistema para lanzar contenido empaquetado.
  */
-async function smartLaunch(host, ftpPath, { waitMs = 14000 } = {}) {
-  const before = await running(host).catch(() => null);
-  const inGame = !!(before && before.path && !before.isDash);
+async function contentLaunch(host, ftpPath, form = 'device') {
+  const p = form === 'device' ? toDevicePath(ftpPath) : toConsolePath(ftpPath);
+  const xex = 'default.xex';
+  const cmd = `consolefeatures ver=2 type=1 module="xam.xex" ord=599 as=0 params="A\\0\\A\\2\\7/${p.length + 1}\\${hexText(p)}00\\7/${xex.length + 1}\\${hexText(xex)}00\\"`;
+  const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'cambiando' };
+  });
+  if (r.code >= 400) throw new Error(`JRPC2 no pudo abrir el paquete (${r.code} ${r.text})`);
+  return r;
+}
+
+const isPackage = (p) => !/\.xex$/i.test(p || '');
+const fresh = (h) => h && h.at && Date.now() - h.at < 15000;
+
+/**
+ * Abre un juego aunque haya otro en marcha, lo mas rapido posible.
+ * - .xex desde Aurora: magicboot (inmediato, comprobado en la consola).
+ * - .xex dentro de un juego: JRPC2 XamLoaderLaunchTitle (magicboot se ignora alli); si no cambia, magicboot con ruta de dispositivo.
+ * - GOD/Arcade: JRPC2 XamContentLaunchImageFromFileInternal, desde Aurora o desde un juego.
+ * `hint` es el ultimo estado que ya conoce la interfaz (evita una consulta antes de lanzar).
+ */
+async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null } = {}) {
+  const before = fresh(hint) ? hint : await running(host).catch(() => null);
+  if (!before) { const e = new Error('xbdm no responde: comprueba que la consola esta encendida'); e.code = 'NO_XBDM'; throw e; }
+  const inGame = !!(before.path && !before.isDash);
+  if (isPackage(ftpPath)) {
+    if (!before.jrpc) {
+      const e = new Error('Para abrir juegos GOD y Arcade desde la app hace falta JRPC2 cargado en DashLaunch (Consola > Informacion > Añadir JRPC2).');
+      e.code = 'NEED_JRPC'; throw e;
+    }
+    await contentLaunch(host, ftpPath, 'device');
+    let now = await waitChange(host, before, waitMs);
+    if (now) return { method: 'jrpc-content', inGame, now };
+    await contentLaunch(host, ftpPath, 'drive'); // segunda forma de la ruta: Hdd1:\...
+    now = await waitChange(host, before, 8000);
+    if (now) return { method: 'jrpc-content-drive', inGame, now };
+    const e = new Error('La consola no abrio el paquete. Abrelo desde Aurora y avisame para revisar el registro.');
+    e.code = 'NO_SWITCH'; throw e;
+  }
   if (!inGame) { await launch(host, ftpPath); return { method: 'magicboot', inGame: false }; }
-  const tried = [];
   if (before.jrpc) {
-    tried.push('JRPC2');
     await xamLaunch(host, ftpPath);
-    const now = await waitChange(host, before.path, waitMs);
+    const now = await waitChange(host, before, waitMs);
     if (now) return { method: 'jrpc', inGame: true, now };
   }
-  tried.push('magicboot');
   await launchDevice(host, ftpPath);
-  const now = await waitChange(host, before.path, waitMs);
+  const now = await waitChange(host, before, waitMs);
   if (now) return { method: 'magicboot-device', inGame: true, now };
   const e = new Error(before.jrpc
     ? 'La consola no cambio de juego (probado con JRPC2 y magicboot). Sal a Aurora desde el mando y vuelve a intentarlo.'
@@ -345,4 +399,4 @@ async function smartLaunch(host, ftpPath, { waitMs = 14000 } = {}) {
   throw e;
 }
 
-module.exports = { smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = { contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

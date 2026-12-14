@@ -33,29 +33,48 @@
     return b;
   }
 
+  /** Ultimo estado conocido de la consola (lo trae la cabecera cada pocos segundos). */
+  const hint = () => {
+    const live = App.state.live && App.state.live.running;
+    return live && live.at ? live : (playing && playing.at ? playing : null);
+  };
+
+  /** Pregunta antes de cerrar un juego abierto, con la casilla "No volver a preguntar". */
+  async function askSwitch(g, curName) {
+    if (App.state.confirmSwitch === false) return true;
+    const skip = h('input', { type: 'checkbox' });
+    const body = h('div', {},
+      h('p', {}, t('play.switchBody', { cur: curName, name: title(g) })),
+      h('label', { class: 'check' }, skip, h('span', {}, t('play.dontAsk'))));
+    const ok = await App.confirm(t('play.switchQ', { name: title(g) }), body, t('play.switch'));
+    if (ok && skip.checked) { App.state.confirmSwitch = false; call(api.settings.set('confirmSwitch', false)).catch(() => {}); }
+    return ok;
+  }
+
   async function launch(g) {
     if (!(await App.needXbdm())) return;
     const cur = playing && !playing.isDash ? playing : null;
     const curName = cur ? nameOf(cur) : '';
-    if (g.kind !== 'xex') {
-      // Paquete GOD/Arcade: xbdm no puede abrirlo. Se explica y se ofrece volver a Aurora para iniciarlo alli.
-      const body = t('games.pkgBody') + (cur ? `\n\n${t('play.pkgFromGame', { cur: curName })}` : '');
-      if (await App.confirm(t('games.pkgTitle', { name: title(g) }), body, t('power.aurora'))) App.rebootFlow(false);
+    const pkg = g.kind !== 'xex';
+    const hn = hint();
+    if (pkg && hn && !hn.jrpc) {
+      // GOD/Arcade necesitan JRPC2: se ofrece activarlo (desde Aurora) o abrirlo en Aurora
+      if (await App.confirm(t('games.pkgTitle', { name: title(g) }), t('games.pkgNeedJrpc'), t(App.state.live.ftp === false ? 'power.aurora' : 'jrpc.add'))) {
+        if (App.state.live.ftp === false) App.rebootFlow(false); else App.enableJrpc();
+      }
       return;
     }
     if (cur && sameGame(cur, g)) { App.toast(t('play.already', { name: title(g) })); return; }
-    const ok = cur
-      ? await App.confirm(t('play.switchQ', { name: title(g) }), t('play.switchBody', { cur: curName, name: title(g) }), t('play.switch'))
-      : await App.confirm(t('games.launchQ', { name: title(g) }), t('games.launchBody'), t('games.launch'));
-    if (!ok) return;
+    // Sin juego abierto no se pregunta: abrir es inmediato y no se pierde nada
+    if (cur && !(await askSwitch(g, curName))) return;
     try {
-      call(api.consola.notify(`Blue360 Companion: ${title(g)}`)).catch(() => {});
-      App.toast(t(cur ? 'play.switching' : 'games.launched', { name: title(g) }));
-      const r = await call(api.xbdm.launch(g.path));
-      if (r && r.inGame) App.toast(t('play.switched', { name: title(g) }));
-      if (r && r.now) { playing = r.now; paintPlaying(); }
+      App.toast(t(cur ? 'play.switching' : 'games.opening', { name: title(g) }));
+      const r = await call(api.xbdm.launch(g.path, hn));
+      App.toast(t(cur || pkg ? 'play.switched' : 'games.launched', { name: title(g) }));
+      call(api.consola.notify(`360 Companion: ${title(g)}`)).catch(() => {});
+      if (r && r.now) { playing = { ...r.now, at: Date.now() }; paintPlaying(); }
       App.refreshLive();
-      setTimeout(refreshPlaying, 4000);
+      setTimeout(refreshPlaying, 3000);
     } catch (err) { App.toast(err.message, true); }
   }
   /* ---------- Juego en curso y cambio rapido ---------- */
@@ -112,13 +131,13 @@
           .filter((g) => !playing || !sameGame(playing, g))
           .filter((g) => !/\/(aurora|fsd|freestyle)[^/]*\//i.test(g.path)) // Aurora tiene su propio boton
           .filter((g) => !ql || `${title(g)} ${g.titleId || ''}`.toLowerCase().includes(ql))
-          .sort((a, b) => (a.kind === 'xex' ? 0 : 1) - (b.kind === 'xex' ? 0 : 1) || title(a).localeCompare(title(b), undefined, { numeric: true }))
+          .sort((a, b) => title(a).localeCompare(title(b), undefined, { numeric: true }))
           .slice(0, 60);
-        list.replaceChildren(...pool.map((g) => h('button', { class: 'qs-item' + (g.kind === 'xex' ? '' : ' pkg'), onclick: () => { close(); launch(g); } },
+        list.replaceChildren(...pool.map((g) => h('button', { class: 'qs-item' + (g.kind === 'xex' || (hint() && hint().jrpc) ? '' : ' pkg'), onclick: () => { close(); launch(g); } },
           h('div', { class: 'qs-cover' }, App.coverEl(g)),
           h('span', { class: 'qs-name' }, title(g)),
           h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)),
-          g.kind === 'xex' ? null : h('span', { class: 'muted', style: 'font-size:12px' }, t('play.viaAurora')))));
+          g.kind === 'xex' || (hint() && hint().jrpc) ? null : h('span', { class: 'muted', style: 'font-size:12px' }, t('play.needJrpc')))));
         if (!pool.length) list.append(h('p', { class: 'muted' }, t('games.noMatch')));
       }
       input.addEventListener('input', () => { q = input.value; paint(); });

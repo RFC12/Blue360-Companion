@@ -70,11 +70,11 @@ function handle(name, fn) {
 
 handle('settings:get', () => {
   const s = loadSettings();
-  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
+  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', confirmSwitch: s.confirmSwitch !== false, autoConnect: s.autoConnect !== false, achievements: s.achievements !== false, consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
-  if (!['theme', 'motion', 'gamesDir', 'scale'].includes(key)) throw new Error('Ajuste desconocido');
+  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements'].includes(key)) throw new Error('Ajuste desconocido');
   const s = loadSettings(); s[key] = value; saveSettings(s); return value;
 });
 handle('settings:forget', (host) => { const s = loadSettings(); s.consoles = (s.consoles || []).filter((c) => c.host !== host); saveSettings(s); return true; });
@@ -271,9 +271,9 @@ handle('files:xexInfo', async (p) => {
 
 /* ---------------- Ejecutar en la consola (xbdm) ---------------- */
 handle('xbdm:probe', () => (ftp.target ? xbdm.probe(ftp.target.host) : false));
-handle('xbdm:launch', (p) => {
+handle('xbdm:launch', (p, hint) => {
   if (!ftp.target) throw new Error('No hay consola conectada');
-  return xbdm.smartLaunch(ftp.target.host, p);
+  return xbdm.smartLaunch(ftp.target.host, p, { hint });
 });
 
 /* ---------------- Instalar juegos y contenido ---------------- */
@@ -399,7 +399,7 @@ handle('console:state', async () => {
   if (!ftp.target) return { connected: false };
   const host = ftp.target.host;
   const [ftpUp, run] = await Promise.all([portOpen(host, ftp.target.port || 21, 1500), xbdm.running(host).catch(() => null)]);
-  return { connected: true, ftp: ftpUp, xbdm: !!run, running: run };
+  return { connected: true, ftp: ftpUp, xbdm: !!run, running: run && { ...run, at: Date.now() } };
 });
 
 handle('console:info', async () => {
@@ -479,10 +479,10 @@ handle('console:reboot', async ({ cold = true } = {}) => {
   ftp.disconnect().catch(() => {});
   return r;
 });
-handle('console:restartDash', async () => {
+handle('console:restartDash', async (hint) => {
   const p = await dashPath();
   if (!p) throw new Error('No se conoce la ruta del panel (Default de launch.ini). Abre Consola > Informacion estando en Aurora una vez.');
-  return xbdm.smartLaunch(ftp.target.host, p);
+  return xbdm.smartLaunch(ftp.target.host, p, { hint });
 });
 
 handle('aurora:status', async () => {
@@ -531,7 +531,7 @@ handle('aurora:applySkin', async (skinFile) => {
 /** Estado del asistente de xbdm. */
 handle('xbdm:setName', (name) => xbdm.setName(ftp.target.host, name));
 handle('console:jrpc', () => xbdm.jrpc(ftp.target.host));
-handle('console:running', () => xbdm.running(ftp.target.host));
+handle('console:running', async () => { const r = await xbdm.running(ftp.target.host); return r && { ...r, at: Date.now() }; });
 handle('console:shutdown', async () => {
   if (!ftp.target) throw new Error('No hay consola conectada');
   const host = ftp.target.host;

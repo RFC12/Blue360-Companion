@@ -742,3 +742,6 @@ html.superwide .cons-opts { grid-template-columns: repeat(4, 1fr); }
 .ingame em { font-style: normal; color: var(--warn); font-weight: 600; }
 .note.warn { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--warn) 12%, var(--bg-2)); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); }
 .note.warn svg { width: 18px; height: 18px; flex: none; color: var(--warn); }
+
+label.check { display: flex; align-items: center; gap: 10px; margin-top: 14px; cursor: pointer; color: var(--muted); font-size: 14px; }
+label.check input { width: 18px; height: 18px; accent-color: var(--accent); }

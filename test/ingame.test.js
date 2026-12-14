@@ -22,8 +22,18 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
         assert.ok(txt.endsWith('\0'));
         state.running = txt.slice(0, -1);
       }
+      const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\7\/(\d+)\\([0-9A-F]+)\\"/);
+      if (k && jrpc) {
+        const pth = Buffer.from(k[2], 'hex').toString('latin1');
+        const xex = Buffer.from(k[4], 'hex').toString('latin1');
+        assert.strictEqual(xex, 'default.xex\0');
+        state.running = pth.slice(0, -1); state.pkg = true;
+      }
       if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\nname="${state.running}"\r\n.\r\n`);
-      else if (/type=16 /.test(c)) s.write(jrpc ? `200- ${inGame ? '4156084E' : '0'}\r\n` : '400- unknown command\r\n');
+      else if (/type=16 /.test(c)) {
+        const tid = !/aurora/i.test(state.running) ? (state.pkg ? '58410A6E' : /batman/i.test(state.running) ? '57520802' : '4156084E') : '0';
+        s.write(jrpc ? `200- ${tid}\r\n` : '400- unknown command\r\n');
+      }
       else s.write('200- OK\r\n');
     });
   });
@@ -66,4 +76,32 @@ test('FTP cerrado (juego abierto): error rapido FTP_OFFLINE, sin colgarse', asyn
   const t0 = Date.now();
   await assert.rejects(f.run(async () => 1), (e) => e.code === 'FTP_OFFLINE');
   assert.ok(Date.now() - t0 < 2500);
+});
+
+test('GOD/Arcade: abre el contenedor con XamContentLaunchImageFromFileInternal', async () => {
+  const { srv, state } = await fakeConsole();
+  const x = fresh();
+  const t0 = Date.now();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/JUEGOSARCADE XBOX360/584108D1/000D0000/642E9DAF', { waitMs: 4000 });
+  assert.strictEqual(r.method, 'jrpc-content');
+  assert.strictEqual(state.running, '\\Device\\Harddisk0\\Partition1\\XPLAY 500\\JUEGOSARCADE XBOX360\\584108D1\\000D0000\\642E9DAF');
+  assert.ok(Date.now() - t0 < 2000, 'el cambio debe detectarse en menos de 2 s');
+  srv.close();
+});
+
+test('GOD sin JRPC2: pide activarlo, no finge', async () => {
+  const { srv } = await fakeConsole({ jrpc: false });
+  const x = fresh();
+  await assert.rejects(x.smartLaunch('127.0.0.1', '/Hdd1/Content/0000000000000000/4D5307E6/00007000/ABC', { waitMs: 1500 }), (e) => e.code === 'NEED_JRPC');
+  srv.close();
+});
+
+test('con el estado que ya conoce la interfaz no consulta antes de lanzar', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
+  const x = fresh();
+  const hint = { path: '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', isDash: false, jrpc: true, titleId: '4156084E', at: Date.now() };
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 4000, hint });
+  assert.strictEqual(r.method, 'jrpc');
+  assert.ok(/ord=420/.test(state.cmds[0]), 'la primera orden debe ser el cambio');
+  srv.close();
 });

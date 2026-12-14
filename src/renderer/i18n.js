@@ -572,3 +572,13 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.es, { 'play.switched': 'Cambiado a {name}' });
 Object.assign(window.I18N.en, { 'play.switched': 'Switched to {name}' });
+Object.assign(window.I18N.es, {
+  'play.dontAsk': 'No volver a preguntar (se puede cambiar en Ajustes)', 'games.opening': 'Abriendo {name}…',
+  'games.pkgNeedJrpc': 'Los juegos GOD y Arcade se abren con el plugin JRPC2. Tienes JRPC2.xex en Hdd1: la app puede añadirlo a DashLaunch (desde Aurora) y después se abren con un toque, igual que los .xex.',
+  'play.needJrpc': 'necesita JRPC2',
+});
+Object.assign(window.I18N.en, {
+  'play.dontAsk': 'Don’t ask again (you can change this in Settings)', 'games.opening': 'Opening {name}…',
+  'games.pkgNeedJrpc': 'GOD and Arcade games open through the JRPC2 plugin. You have JRPC2.xex on Hdd1: the app can add it to DashLaunch (from Aurora) and then they open with one tap, like .xex games.',
+  'play.needJrpc': 'needs JRPC2',
+});
