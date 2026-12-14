@@ -108,17 +108,23 @@
           h('div', {}, h('b', {}, p.name), p.desc ? h('p', { class: 'muted small' }, p.desc) : null, p.author ? h('span', { class: 'muted small pt-by' }, t('pt.by', { a: p.author })) : null));
       }));
       const autoCb = h('input', { type: 'checkbox', checked: auto, onchange: () => { auto = autoCb.checked; savePrefs(match); } });
-      const applyBtn = h('button', { class: 'btn primary', onclick: () => applyLive(match) }, icon('bolt'), t('pt.applyLive'));
+      // ruta del juego (para abrirlo o reiniciarlo con los parches): la de la ficha o la de la biblioteca
+      const lib = App.libraryIndex ? App.libraryIndex().find((x) => (x.titleId || '').toUpperCase() === String(data.titleId).toUpperCase()) : null;
+      const gamePath = opts.path || (lib && lib.path) || null;
+      const startBtn = gamePath ? h('button', { class: 'btn primary', onclick: () => applyStart(match, gamePath) }, icon('play'), t(data.running ? 'pt.restartWith' : 'pt.startWith')) : null;
+      const applyBtn = h('button', { class: gamePath ? 'btn' : 'btn primary', onclick: () => applyLive(match) }, icon('bolt'), t(gamePath ? 'pt.applyNow' : 'pt.applyLive'));
       const copyBtn = data.kind === 'xex' && opts.path ? h('button', { class: 'btn', onclick: () => makeCopy(match) }, icon('copy'), t('pt.copy')) : null;
       const undoBtn = data.applied ? h('button', { class: 'btn ghost', onclick: undo }, t('pt.undo')) : null;
       function refreshButtons() {
+        if (startBtn) startBtn.disabled = !sel.size;
         applyBtn.disabled = !sel.size || !data.running;
         applyBtn.title = data.running ? '' : t('pt.needRunning');
         if (copyBtn) copyBtn.disabled = !sel.size;
       }
       refreshButtons();
       parts.push(list,
-        h('div', { class: 'row' }, ...[applyBtn, copyBtn, undoBtn].filter(Boolean)),
+        h('div', { class: 'row' }, ...[startBtn, applyBtn, copyBtn, undoBtn].filter(Boolean)),
+        startBtn ? h('p', { class: 'muted small' }, t('pt.startTip')) : null,
         h('label', { class: 'check small' }, autoCb, h('span', {}, t('pt.auto'))),
         data.applied ? h('p', { class: 'muted small' }, t('pt.appliedN', { n: data.applied })) : null,
         h('p', { class: 'muted small' }, t('pt.howTip')));
@@ -167,6 +173,23 @@
         paint();
       } catch (err) { App.toast(err.message, true); } finally { busy = false; }
     }
+    /** Abre (o reinicia) el juego y pone los parches al arrancar, con el juego en pausa: como Xenia. */
+    async function applyStart(match, gamePath) {
+      if (busy) return;
+      if (data.running && !(await App.confirm(t('pt.restartQ'), t('pt.restartBody'), t('pt.restartWith')))) return;
+      busy = true;
+      const bar = h('div', { class: 'bar' }, h('i', { style: 'width:0%' }));
+      const status = h('span', { class: 'muted' }, t('pt.starting'));
+      box.replaceChildren(head(), h('div', { class: 'pt-wait' }, status, bar));
+      progressFn = (pg) => { status.textContent = t('pt.verifyingPaused'); bar.firstChild.style.width = `${Math.round((pg.done / pg.total) * 100)}%`; };
+      try {
+        const r = await call(api.patches.launchWith({ path: gamePath, file: match.path, ids: [...sel], auto, titleId: data.titleId }));
+        App.toast(t('pt.startDone', { n: r.writes, name: match.name }));
+        data.running = true; data.applied = r.writes;
+      } catch (err) { App.toast(err.message, true); } finally { busy = false; progressFn = null; }
+      paint();
+    }
+
     async function undo() {
       try { const r = await call(api.patches.undoLive()); App.toast(t('pt.undone', { n: r.restored })); data.applied = 0; paint(); } catch (err) { App.toast(err.message, true); }
     }

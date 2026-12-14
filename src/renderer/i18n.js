@@ -883,3 +883,17 @@ Object.assign(window.I18N.en, {
   'tr.notInstalledRun': 'Install the cheats, then start the game from Aurora (Y > Trainers) so they load.',
   'tr.how3': 'The game starts with the trainer: its cheat menu appears on screen and works with the gamepad. Games started from the app run without the trainer.',
 });
+Object.assign(window.I18N.es, {
+  'pt.startWith': 'Jugar con parches', 'pt.restartWith': 'Reiniciar el juego con parches', 'pt.applyNow': 'Aplicar ya, sin reiniciar',
+  'pt.startTip': 'Recomendado: los parches se ponen al arrancar el juego, con el juego en pausa, igual que en Xenia. Aplicarlos con la partida ya empezada puede colgar algunos juegos (Gears of War 2, Red Dead Redemption...).',
+  'pt.restartQ': '¿Reiniciar el juego con los parches?', 'pt.restartBody': 'El juego se cierra y se vuelve a abrir con los parches puestos desde el principio. Guarda tu partida antes si hace falta.',
+  'pt.starting': 'Abriendo el juego…', 'pt.verifyingPaused': 'Juego en pausa: comprobando la versión…',
+  'pt.startDone': 'Parches puestos al arrancar {name} ({n} cambios)', 'pt.startFail': 'El juego se abrió sin parches: {e}',
+});
+Object.assign(window.I18N.en, {
+  'pt.startWith': 'Play with patches', 'pt.restartWith': 'Restart the game with patches', 'pt.applyNow': 'Apply now, without restarting',
+  'pt.startTip': 'Recommended: patches are applied as the game starts, with the game paused, just like Xenia. Applying them mid-game can hang some games (Gears of War 2, Red Dead Redemption...).',
+  'pt.restartQ': 'Restart the game with the patches?', 'pt.restartBody': 'The game closes and starts again with the patches in place from the beginning. Save your progress first if needed.',
+  'pt.starting': 'Starting the game…', 'pt.verifyingPaused': 'Game paused: checking the version…',
+  'pt.startDone': 'Patches applied as {name} started ({n} changes)', 'pt.startFail': 'The game started without patches: {e}',
+});

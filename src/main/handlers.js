@@ -302,8 +302,19 @@ handle('files:xexInfo', async (p) => {
 
 /* ---------------- Ejecutar en la consola (xbdm) ---------------- */
 handle('xbdm:probe', () => (ftp.target ? xbdm.probe(ftp.target.host) : false));
-handle('xbdm:launch', (p, hint) => {
+handle('xbdm:launch', async (p, hint, opts = {}) => {
   if (!ftp.target) throw new Error('No hay consola conectada');
+  // juego con "aplicar siempre": se abre ya con sus parches puestos al arrancar
+  const tid = opts && opts.titleId ? String(opts.titleId).toUpperCase() : null;
+  const pref = tid ? patchPrefs()[tid] : null;
+  if (pref && pref.auto && pref.file) {
+    try { return await startPatched(p, { file: pref.file, ids: pref.ids, titleId: tid }); } catch (e) {
+      ftp.log(`parches: no se aplicaron al arrancar ${tid}: ${e.message}`);
+      const now = await xbdm.running(ftp.target.host).catch(() => null);
+      if (now && !now.isDash) return { method: 'patched-failed', now, tries: [], patchError: e.message };
+      throw e;
+    }
+  }
   return xbdm.smartLaunch(ftp.target.host, p, { hint, home: () => dashPath().catch(() => null) });
 });
 
@@ -431,6 +442,15 @@ async function dashPath() {
     rememberDash(def);
   } catch (e) { if (e.code !== 'FTP_OFFLINE') throw e; }
   def = def || (ftpCache.get(ftp.target.host) || {}).dashboard;
+  if (!def && ftp.target) {
+    // sin FTP (dentro de un juego el de Aurora esta cerrado): launch.ini se lee por xbdm
+    for (const f of ['Hdd1:\\launch.ini', 'Usb0:\\launch.ini']) {
+      const buf = await xbdm.getFile(ftp.target.host, f, { maxBytes: 256 * 1024, timeout: 8000 }).catch(() => null);
+      if (!buf) continue;
+      def = (dashlaunch.read(buf.toString('latin1')).options.find((o) => o.key === 'Default') || {}).value || null;
+      if (def) { rememberDash(def); break; }
+    }
+  }
   let p = toFtp(def);
   if (!p) { const a = (loadLib().items || []).find((g) => /\/aurora\.xex$/i.test(g.path)); p = a ? a.path : null; }
   return p;
@@ -1102,6 +1122,9 @@ async function applyLive(filePath, ids) {
   if (!writes.length) throw new Error('Elige al menos un parche');
   const host = ftp.target.host;
   let ok = 0;
+  // Con el juego en pausa (xbdm stop/go): si no, la CPU puede estar ejecutando ese codigo a medio escribir
+  await pauseGame(host);
+  try {
   for (const w of writes) {
     if (!liveApplied.some((a) => a.address === w.address)) {
       // el original sale de la memoria leida al comprobar (sin lo ya escrito), o de la consola si cae fuera del codigo
@@ -1113,11 +1136,118 @@ async function applyLive(filePath, ids) {
     }
     if (await xbdm.setmem(host, w.address, w.bytes)) ok++;
   }
+  } finally { await resumeGame(host); }
   rememberLive(v);
   ftp.log(`parches: ${ok}/${writes.length} escrituras en vivo en ${v.titleId} (${file.name}: ${file.patches.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ')})`);
   if (ok < writes.length) throw new Error(`Solo se pudieron escribir ${ok} de ${writes.length} cambios`);
   return { titleId: v.titleId, writes: ok };
 }
+/**
+ * Pausa el juego (xbdm "stop") mientras se escribe en su codigo y lo reanuda despues ("go"). Comprobado en consola
+ * real: con un juego cargado congela todos sus hilos (0 fotogramas) y "go" lo reanuda. Fuera de un juego no se usa.
+ */
+async function pauseGame(host) {
+  const tid = await xbdm.titleNow(host).catch(() => null);
+  if (!tid || /^(00000000|FFFE07D1)$/.test(tid)) return false;
+  const r = await xbdm.command(host, 'stop', { timeout: 5000, quiet: true }).catch(() => null);
+  return !!(r && r.code === 200);
+}
+async function resumeGame(host) {
+  for (let i = 0; i < 3; i++) {
+    const r = await xbdm.command(host, 'go', { timeout: 5000, quiet: true }).catch(() => null);
+    if (r && (r.code === 200 || /not stopped/i.test(r.text || ''))) return true;
+    await new Promise((q) => setTimeout(q, 300));
+  }
+  return false;
+}
+
+/**
+ * Parches al arrancar, como Xenia: se abre el juego (o se reinicia si ya estaba abierto), se pausa en cuanto su
+ * ejecutable esta en memoria (antes de que llegue al menu), se comprueba la version, se escriben los parches y se
+ * reanuda. La primera vez se comprueba con el hash de Xenia (unos 15 s con el juego en pausa); despues basta con
+ * comparar los bytes originales guardados.
+ */
+async function startPatched(gamePath, { file: filePath, ids, titleId = null, auto = false } = {}) {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  const host = ftp.target.host;
+  ids = (ids || []).map(Number);
+  const exe = /\.xex$/i.test(gamePath) ? gamePath.split('/').pop().toLowerCase() : 'default.xex';
+  const home = () => dashPath().catch(() => null);
+  const isExe = (m) => m.name.toLowerCase() === exe && m.base >= 0x82000000 && m.base < 0x90000000;
+  // Hay que leer el ejecutable de la instancia NUEVA: si el juego ya estaba abierto (o hay otro con el mismo nombre de
+  // ejecutable), primero se vuelve a Aurora y se espera a que el viejo desaparezca de la memoria.
+  const before = await xbdm.running(host).catch(() => null);
+  if (before && !before.isDash) {
+    const h = await home();
+    if (!h) throw new Error('No se pudo cerrar el juego abierto para reiniciarlo (no se sabe dónde está Aurora). Sal a Aurora y vuelve a intentarlo.');
+    await xbdm.smartLaunch(host, h, {});
+    let gone = false;
+    for (let i = 0; i < 100 && !gone; i++) {
+      gone = !(await xbdm.modules(host).catch(() => [])).some(isExe);
+      if (!gone) await new Promise((q) => setTimeout(q, 150));
+    }
+    if (!gone) throw new Error('El juego anterior no terminó de cerrarse. Vuelve a intentarlo en unos segundos.');
+  }
+  // Se vigila la memoria mientras el juego se abre (no al terminar de abrirse): algunos juegos (Red Dead Redemption)
+  // cambian parte de su codigo al arrancar, y hay que pausarlos antes. Cada 200 ms, para no saturar xbdm.
+  let launchErr = null;
+  const launching = xbdm.smartLaunch(host, gamePath, { home }).catch((e) => { launchErr = e; return null; });
+  let mod = null;
+  let paused = false;
+  for (let i = 0; i < 200 && !mod && !launchErr; i++) {
+    mod = (await xbdm.modules(host).catch(() => [])).find(isExe);
+    if (mod) { paused = await pauseGame(host); break; }
+    await new Promise((q) => setTimeout(q, 200));
+  }
+  const r = await launching;
+  if (launchErr) { if (paused) await resumeGame(host); throw launchErr; }
+  if (!mod) throw new Error('El juego no termino de cargar su ejecutable');
+  if (!paused) paused = await pauseGame(host);
+  liveVerify = null; liveApplied = [];
+  try {
+    const tid = (await xbdm.titleNow(host)) || titleId;
+    const files = await patchFilesFor(tid);
+    const file = files.find((f) => f.path === filePath);
+    if (!file) throw new Error('No se encontro ese archivo de parches');
+    const writes = patchesLib.writesFor(file, ids);
+    if (!writes.length) throw new Error('Elige al menos un parche');
+    const pref = patchPrefs()[tid];
+    // comprobacion rapida: mismos bytes originales que la ultima vez que se comprobo con el hash
+    let origs = null;
+    if (pref && pref.file === filePath && Array.isArray(pref.orig) && writes.every((w) => pref.orig.some((o) => o.address === w.address))) {
+      const cur = [];
+      for (const w of writes) cur.push((await xbdm.getmem(host, w.address, w.bytes.length)).buf);
+      if (writes.every((w, i) => cur[i].toString('hex') === pref.orig.find((o) => o.address === w.address).orig)) origs = cur;
+    }
+    let hash = pref && pref.hash;
+    if (!origs) {
+      const pe = (await xbdm.getmem(host, mod.base, 0x1000)).buf;
+      const range = xi.codeRangeFromPe(pe, mod.base);
+      const mem = await xbdm.readRange(host, range.start, range.end, { onProgress: (done, total) => send('patchProgress', { done, total }) });
+      hash = (await xi.memoryHashNoFile(mem)).hash;
+      if (!file.hashes.includes(hash)) { const e = new Error(`Este juego es otra version (hash ${hash}); el archivo de parches es para ${file.hashes.join(', ')}. No se aplica.`); e.code = 'PATCH_HASH'; throw e; }
+      origs = [];
+      for (const w of writes) {
+        const inCode = w.address >= range.start && w.address + w.bytes.length <= range.end;
+        origs.push(inCode ? Buffer.from(mem.subarray(w.address - range.start, w.address - range.start + w.bytes.length)) : (await xbdm.getmem(host, w.address, w.bytes.length)).buf);
+      }
+    }
+    let ok = 0;
+    for (let i = 0; i < writes.length; i++) {
+      if (await xbdm.setmem(host, writes[i].address, writes[i].bytes)) ok++;
+      liveApplied.push({ address: writes[i].address, bytes: origs[i], val: writes[i].bytes });
+    }
+    rememberLive({ titleId: tid, base: mod.base, size: mod.size });
+    savePatchPrefs(tid, { file: filePath, ids, auto: !!(auto || (pref && pref.auto)), hash, orig: writes.map((w, i) => ({ address: w.address, orig: origs[i].toString('hex') })) });
+    ftp.log(`parches: ${ok}/${writes.length} escrituras al arrancar ${tid} con el juego en pausa (${file.name}: ${file.patches.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ')})`);
+    if (ok < writes.length) throw new Error(`Solo se pudieron escribir ${ok} de ${writes.length} cambios`);
+    return { ...r, titleId: tid, writes: ok, atStart: true, paused };
+  } finally {
+    await resumeGame(host);
+  }
+}
+handle('patches:launchWith', ({ path: gamePath, file, ids, auto = false, titleId = null } = {}) => startPatched(gamePath, { file, ids, auto, titleId }));
+
 /** Se guarda lo escrito en vivo para reconocerlo si la app se cierra con el juego abierto. */
 function rememberLive(v) {
   const s = loadSettings();
@@ -1151,6 +1281,9 @@ handle('patches:auto', async (titleId) => {
   const tid = String(titleId || '').toUpperCase();
   const pref = patchPrefs()[tid];
   if (!pref || !pref.auto) return null;
+  // la app ya lo abrio con los parches puestos al arrancar
+  const saved = loadSettings().patchLive;
+  if (liveApplied.length && saved && saved.titleId === tid) return null;
   liveVerify = null; liveApplied = [];
   // se espera a que el juego termine de cargar el ejecutable
   await new Promise((r) => setTimeout(r, 8000));

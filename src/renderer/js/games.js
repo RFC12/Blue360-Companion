@@ -71,8 +71,10 @@
     if (cur && !(await askSwitch(g, curName))) return;
     try {
       App.toast(t(cur ? 'play.switching' : 'games.opening', { name: title(g) }));
-      const r = await call(api.xbdm.launch(g.path, hn));
+      const r = await call(api.xbdm.launch(g.path, hn, { titleId: g.titleId }));
       App.toast(t(cur || pkg ? 'play.switched' : 'games.launched', { name: title(g) }));
+      if (r && r.atStart) App.toast(t('pt.startDone', { n: r.writes, name: title(g) }));
+      if (r && r.patchError) App.toast(t('pt.startFail', { e: r.patchError }), true);
       call(api.consola.notify(`360 Companion: ${title(g)}`)).catch(() => {});
       if (r && r.now) { playing = { ...r.now, at: Date.now() }; paintPlaying(); }
       App.refreshLive();
