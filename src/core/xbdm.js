@@ -146,7 +146,12 @@ async function reboot(host, { cold = true } = {}) {
 }
 
 async function launch(host, ftpPath) {
-  if (!/\.xex$/i.test(ftpPath)) return launchPackage(host, ftpPath);
+  if (!/\.xex$/i.test(ftpPath)) {
+    // xbdm responde "200- OK" a un paquete GOD/Arcade pero no puede abrir contenedores: no se envia para no enganar
+    const e = new Error('Los juegos GOD y Arcade son paquetes y xbdm no puede abrirlos (contesta OK, pero la consola no lo inicia). Abrelos desde Aurora.');
+    e.code = 'PACKAGE';
+    throw e;
+  }
   const title = toConsolePath(ftpPath);
   const dir = title.replace(/\\[^\\]+$/, ''); // carpeta sin barra final, como XeCLI
   let c;
@@ -191,4 +196,50 @@ async function setName(host, name) {
   return clean;
 }
 
-module.exports = { setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/* ---------------- JRPC2 (plugin que se carga junto a xbdm) ----------------
+ * Comandos "consolefeatures ver=2" tal como los usa XeCLI: tipo 16 = TitleID en ejecucion, 15 = temperatura,
+ * 11 = apagar, 12 = notificacion en pantalla. */
+const hexText = (s) => Buffer.from(String(s), 'latin1').toString('hex').toUpperCase();
+
+async function jrpc(host) {
+  try {
+    const r = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 4000 });
+    const v = (r.text || '').trim().split(/\s+/).pop();
+    if (r.code !== 200 || !/^(0x)?[0-9a-f]{1,8}$/i.test(v)) return { available: false };
+    const out = { available: true, titleId: parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0'), temps: {} };
+    const names = ['cpu', 'gpu', 'edram', 'mb'];
+    for (let i = 0; i < 4; i++) {
+      const t = await command(host, `consolefeatures ver=2 type=15 params="A\\0\\A\\1\\1\\${i}\\"`, { timeout: 4000 }).catch(() => null);
+      const tv = t && t.code === 200 ? parseInt((t.text || '').trim().split(/\s+/).pop(), 16) : NaN;
+      if (tv >= 1 && tv <= 125) out.temps[names[i]] = tv;
+    }
+    return out;
+  } catch (e) {
+    if (e.code === 'NO_XBDM') return { available: false, noXbdm: true };
+    return { available: false };
+  }
+}
+
+async function shutdown(host) {
+  const r = await command(host, 'consolefeatures ver=2 type=11 params="A\\0\\A\\0\\"', { timeout: 4000 }).catch((e) => {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'apagando' }; // la consola corta la conexion al apagarse
+  });
+  if (r.code >= 400) throw new Error(`La consola no acepto el apagado (${r.code} ${r.text}). Hace falta JRPC2.`);
+  return true;
+}
+
+async function notify(host, message) {
+  const msg = String(message).replace(/[^\x20-\x7e]/g, '').slice(0, 120);
+  if (!msg) return false;
+  const r = await command(host, `consolefeatures ver=2 type=12 params="A\\0\\A\\2\\2/${msg.length}\\${hexText(msg)}\\1\\0\\"`, { timeout: 4000 }).catch(() => null);
+  return !!(r && r.code < 400);
+}
+
+/** Panel oficial de Xbox (dash.xex en la flash). Experimental: no comprobado en consola. */
+function officialDash(host) {
+  return command(host, 'magicboot title="\\Device\\Flash\\dash.xex" directory="\\Device\\Flash"', { timeout: 5000 })
+    .catch((e) => { if (e.code === 'NO_XBDM') throw e; return { code: 200, text: 'reiniciando' }; });
+}
+
+module.exports = { jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

@@ -18,6 +18,58 @@
   }
   App.rebootFlow = rebootFlow;
 
+  /* ---------- JRPC2: apagar, avisos en pantalla y temperaturas ---------- */
+  async function jrpcState() { try { return await call(api.consola.jrpc()); } catch (_) { return { available: false }; } }
+
+  /** Anade JRPC2.xex (si esta en Hdd1) a DashLaunch y ofrece reiniciar. */
+  async function enableJrpc() {
+    let items = [];
+    try { items = await call(api.ftp.list('/Hdd1')); } catch (_) { /* nada */ }
+    const file = items.find((i) => !i.isDir && /^jrpc2?\.xex$/i.test(i.name));
+    let target = file ? file.path : null;
+    if (!target) {
+      target = await App.pickConsoleFile({ title: t('jrpc.pick') });
+      if (!target) return;
+    }
+    if (!(await App.confirm(t('jrpc.addQ'), t('jrpc.addBody', { file: target }), t('jrpc.add')))) return;
+    try {
+      const r = await call(api.consola.enablePlugin({ ftpPath: target }));
+      App.toast(r.already ? t('jrpc.already') : t('jrpc.added', { slot: r.slot }));
+      if (App.state.xbdm && await App.confirm(t('cons.applyQ'), t('jrpc.rebootBody'), t('cons.reboot'))) {
+        await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200);
+      }
+    } catch (err) { App.toast(err.message, true); }
+  }
+  App.enableJrpc = enableJrpc;
+
+  async function shutdownFlow() {
+    if (!App.state.xbdm) { App.xbdmWizard(); return; }
+    const j = await jrpcState();
+    if (!j.available) {
+      if (await App.confirm(t('jrpc.needTitle'), t('jrpc.needBody'), t('jrpc.add'))) enableJrpc();
+      return;
+    }
+    if (!(await App.confirm(t('power.offQ'), t('power.offBody'), t('power.off'), { danger: true }))) return;
+    try { await call(api.consola.shutdown()); App.toast(t('power.offDone')); setTimeout(() => App.showConnect(), 1200); } catch (err) { App.toast(err.message, true); }
+  }
+
+  async function officialDash() {
+    if (!App.state.xbdm) { App.xbdmWizard(); return; }
+    if (!(await App.confirm(t('power.dashQ'), t('power.dashBody'), t('power.dash')))) return;
+    try { await call(api.consola.officialDash()); App.toast(t('power.dashDone')); } catch (err) { App.toast(err.message, true); }
+  }
+
+  /** Barra de la consola: Aurora, panel de Xbox, ajustes, reiniciar y apagar. */
+  App.powerBar = () => {
+    const b = (ic, label, fn, cls = 'btn ghost') => h('button', { class: cls, onclick: fn, title: label }, icon(ic), label);
+    return h('div', { class: 'power-bar' },
+      b('home', t('power.aurora'), () => rebootFlow(false)),
+      b('pad', t('power.dash'), officialDash),
+      b('gear', t('power.settings'), () => App.go('consola', 'info')),
+      b('refresh', t('cons.reboot'), () => rebootFlow(true)),
+      b('bolt', t('power.off'), shutdownFlow, 'btn danger'));
+  };
+
   async function renameConsole() {
     const n = await App.prompt(t('wiz.s4rename'), '');
     if (!n) return;
@@ -119,7 +171,8 @@
       row(t('cons.type'), x && x.consoleType ? x.consoleType : sys.type),
       row(t('cons.platform'), sys.platform),
       row('xbdm', x ? (x.xbdmVersion || t('xbdm.on')) : (info.xbdmFile ? t('cons.xbdmFileNotLoaded') : t('xbdm.off'))),
-      row('JRPC2', info.jrpcFile ? t('cons.present') : '—'),
+      h('div', { class: 'status-row' }, h('span', { class: 'muted' }, 'JRPC2'), h('span', { id: 'jrpcCell' }, info.jrpcFile ? t('cons.present') : '—')),
+      h('div', { id: 'tempsBox' }),
       row(t('cons.gamesLib'), String(info.games)));
 
     const config = h('div', { class: 'card cons-card' }, h('h3', {}, 'DashLaunch'),
@@ -131,7 +184,17 @@
       info.plugins.length ? info.plugins.map((p) => row(p.key, p.value || t('cons.empty'), true)) : h('p', { class: 'muted' }, t('cons.noPlugins')),
       h('div', { class: 'toolbar', style: 'margin-top:10px' }, h('button', { class: 'btn ghost', onclick: () => App.go('consola', 'dashlaunch') }, icon('gear'), t('cons.editDl')), h('button', { class: 'btn ghost', onclick: () => App.go('blue360', 'plugins') }, icon('chip'), t('cons.memmap'))));
 
-    return h('div', {}, head, h('div', { class: 'cons-grid' }, drives, system, config));
+    const root = h('div', {}, head, h('div', { style: 'margin:-2px 0 14px' }, App.powerBar()), h('div', { class: 'cons-grid' }, drives, system, config));
+    if (x) jrpcState().then((j) => {
+      const cell = root.querySelector('#jrpcCell');
+      if (cell) cell.replaceChildren(j.available ? h('span', { class: 'pill ok' }, t('jrpc.on')) : h('button', { class: 'btn ghost', style: 'padding:3px 10px', onclick: enableJrpc }, icon('bolt'), t('jrpc.add')));
+      const box = root.querySelector('#tempsBox');
+      if (box && j.available && Object.keys(j.temps).length) {
+        const lab = { cpu: 'CPU', gpu: 'GPU', edram: 'eDRAM', mb: t('jrpc.board') };
+        box.replaceChildren(h('div', { class: 'temps' }, Object.entries(j.temps).map(([k, v]) => h('div', { class: 'temp' + (v >= 70 ? ' hot' : v >= 60 ? ' warm' : '') }, h('b', {}, `${v}°`), h('span', {}, lab[k])))));
+      }
+    });
+    return root;
   }
 
   /* ---------- DashLaunch ---------- */

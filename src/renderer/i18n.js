@@ -522,3 +522,23 @@ Object.assign(window.I18N.en, {
   'audio.volume': 'Volume', 'audio.level': 'Level', 'audio.start': 'Listen to the console', 'audio.stop': 'Stop listening', 'audio.defaultIn': 'Windows default input', 'audio.defaultOut': 'Windows default output',
   'audio.fail': 'Could not open audio: {err}',
 });
+Object.assign(window.I18N.es, {
+  'power.aurora': 'Volver a Aurora', 'power.dash': 'Panel de Xbox', 'power.settings': 'Ajustes de la consola', 'power.off': 'Apagar',
+  'power.offQ': '¿Apagar la consola?', 'power.offBody': 'Se cierra lo que esté abierto y la consola se apaga. La app se desconecta.', 'power.offDone': 'Apagando la consola…',
+  'power.dashQ': '¿Ir al panel oficial de Xbox?', 'power.dashBody': 'La consola sale de lo que esté abierto y abre el panel de Xbox 360 (dash.xex de la memoria interna). Función experimental: si no responde, usa "Volver a Aurora".', 'power.dashDone': 'Abriendo el panel de Xbox…',
+  'jrpc.needTitle': 'Para apagar hace falta JRPC2', 'jrpc.needBody': 'Apagar, ver temperaturas y mandar avisos a la pantalla usa el plugin JRPC2. Tienes JRPC2.xex en Hdd1: la app puede añadirlo a DashLaunch (con copia de seguridad) y luego reiniciar.',
+  'jrpc.add': 'Añadir JRPC2', 'jrpc.addQ': '¿Añadir JRPC2 a los plugins?', 'jrpc.addBody': 'Se añade {file} en el primer hueco libre de launch.ini. Antes se guarda una copia. Se activa al reiniciar la consola.',
+  'jrpc.added': 'JRPC2 añadido como plugin{slot}', 'jrpc.already': 'JRPC2 ya estaba en launch.ini', 'jrpc.rebootBody': 'JRPC2 se carga al arrancar. ¿Reiniciar la consola ahora?', 'jrpc.pick': 'Elige JRPC2.xex en la consola',
+  'jrpc.on': 'activo', 'jrpc.board': 'Placa',
+  'games.pkgTitle': '{name} es un paquete GOD o Arcade', 'games.pkgBody': 'xbdm solo inicia archivos .xex: con los paquetes GOD y Arcade contesta OK, pero la consola no los abre. Ábrelo desde Aurora. ¿Volver a Aurora ahora?',
+});
+Object.assign(window.I18N.en, {
+  'power.aurora': 'Back to Aurora', 'power.dash': 'Xbox dashboard', 'power.settings': 'Console settings', 'power.off': 'Power off',
+  'power.offQ': 'Power off the console?', 'power.offBody': 'Whatever is open closes and the console turns off. The app disconnects.', 'power.offDone': 'Turning the console off…',
+  'power.dashQ': 'Go to the official Xbox dashboard?', 'power.dashBody': 'The console leaves whatever is open and starts the Xbox 360 dashboard (dash.xex from internal flash). Experimental: if it does not respond, use "Back to Aurora".', 'power.dashDone': 'Opening the Xbox dashboard…',
+  'jrpc.needTitle': 'Powering off needs JRPC2', 'jrpc.needBody': 'Powering off, temperatures and on-screen notices use the JRPC2 plugin. You have JRPC2.xex on Hdd1: the app can add it to DashLaunch (with a backup) and restart.',
+  'jrpc.add': 'Add JRPC2', 'jrpc.addQ': 'Add JRPC2 to the plugins?', 'jrpc.addBody': '{file} goes in the first free slot of launch.ini. A copy is saved first. It turns on after a console restart.',
+  'jrpc.added': 'JRPC2 added as plugin{slot}', 'jrpc.already': 'JRPC2 was already in launch.ini', 'jrpc.rebootBody': 'JRPC2 loads at boot. Restart the console now?', 'jrpc.pick': 'Pick JRPC2.xex on the console',
+  'jrpc.on': 'on', 'jrpc.board': 'Board',
+  'games.pkgTitle': '{name} is a GOD or Arcade package', 'games.pkgBody': 'xbdm only starts .xex files: for GOD and Arcade packages it answers OK but the console does not open them. Open it from Aurora. Go back to Aurora now?',
+});

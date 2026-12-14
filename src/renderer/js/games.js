@@ -35,9 +35,17 @@
 
   async function launch(g) {
     if (!App.state.xbdm) { await App.checkXbdm(); if (!App.state.xbdm) { App.xbdmWizard(); return; } }
-    const pkg = g.kind !== 'xex';
-    if (!(await App.confirm(t('games.launchQ', { name: title(g) }), t(pkg ? 'games.launchPkgBody' : 'games.launchBody'), t('games.launch')))) return;
-    try { await call(api.xbdm.launch(g.path)); App.toast(t('games.launched', { name: title(g) })); } catch (err) { App.toast(err.message, true); }
+    if (g.kind !== 'xex') {
+      // Paquete GOD/Arcade: xbdm no puede abrirlo. Se explica y se ofrece volver a Aurora para iniciarlo alli.
+      if (await App.confirm(t('games.pkgTitle', { name: title(g) }), t('games.pkgBody'), t('power.aurora'))) App.rebootFlow(false);
+      return;
+    }
+    if (!(await App.confirm(t('games.launchQ', { name: title(g) }), t('games.launchBody'), t('games.launch')))) return;
+    try {
+      call(api.consola.notify(`Blue360 Companion: ${title(g)}`)).catch(() => {});
+      await call(api.xbdm.launch(g.path));
+      App.toast(t('games.launched', { name: title(g) }));
+    } catch (err) { App.toast(err.message, true); }
   }
   App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
 
@@ -131,7 +139,7 @@
         h('div', { class: 'search' }, icon('search'), search), seg,
         h('button', { class: 'btn ghost', onclick: rootsSheet }, icon('folder'), t('games.roots')), scanBtn);
     root.append(head,
-      h('div', { class: 'toolbar', style: 'margin-bottom:14px' }, chips),
+      h('div', { class: 'toolbar', style: 'margin-bottom:14px' }, chips, h('span', { class: 'grow' }), App.powerBar()),
       scanbar, body);
 
     function paint() {

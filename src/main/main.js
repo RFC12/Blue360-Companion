@@ -522,6 +522,28 @@ handle('aurora:applySkin', async (skinFile) => {
 });
 /** Estado del asistente de xbdm. */
 handle('xbdm:setName', (name) => xbdm.setName(ftp.target.host, name));
+handle('console:jrpc', () => xbdm.jrpc(ftp.target.host));
+handle('console:shutdown', async () => { const host = ftp.target.host; await ftp.disconnect(); return xbdm.shutdown(host); });
+handle('console:notify', (msg) => xbdm.notify(ftp.target.host, msg));
+handle('console:officialDash', () => xbdm.officialDash(ftp.target.host));
+/** Anade cualquier .xex de la consola como plugin de DashLaunch (primer hueco libre), con copia. */
+handle('dashlaunch:enablePlugin', async ({ ftpPath }) => {
+  const ini = await activeIni();
+  if (!ini) throw new Error('No se encontro launch.ini');
+  const st = await ftp.stat(ftpPath);
+  if (!st || st.isDir) throw new Error(`No existe ${ftpPath}`);
+  const parts = st.path.split('/').filter(Boolean);
+  const d = parts.shift();
+  const dashPath = `${{ hdd1: 'Hdd', usb0: 'Usb' }[d.toLowerCase()] || d}:\\${parts.join('\\')}`;
+  const r = dashlaunch.read(ini.text);
+  const base = parts[parts.length - 1].toLowerCase();
+  if (r.plugins.some((p) => (p.value || '').toLowerCase().endsWith(base))) return { already: true };
+  const used = new Set(r.plugins.filter((p) => p.value).map((p) => p.key.toLowerCase()));
+  const free = [1, 2, 3, 4, 5].find((n) => !used.has(`plugin${n}`));
+  if (!free) throw new Error('Los 5 huecos de plugins estan ocupados; libera uno en Consola > DashLaunch');
+  await writeIni(ini, dashlaunch.apply(ini.text, [{ section: 'Plugins', key: `plugin${free}`, value: dashPath }]), 'activar_plugin');
+  return { slot: free, dashPath };
+});
 handle('xbdm:wizard', async () => {
   const host = ftp.target.host;
   const running = await xbdm.probe(host);

@@ -703,3 +703,12 @@ html.superwide .cons-opts { grid-template-columns: repeat(4, 1fr); }
 .audio-steps { margin: 0; padding-left: 20px; color: var(--muted); font-size: 13.5px; }
 .audio-steps li { margin: 6px 0; }
 .audio-badge { animation: none; }
+
+.power-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.power-bar .btn { padding: 6px 11px; font-size: 13px; }
+.temps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.temp { text-align: center; padding: 8px 4px; border-radius: var(--r-sm); background: var(--bg-2); border: 1px solid var(--line); }
+.temp b { display: block; font-size: 22px; font-weight: 300; color: var(--accent); }
+.temp.warm b { color: var(--warn); }
+.temp.hot b { color: var(--danger); }
+.temp span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
