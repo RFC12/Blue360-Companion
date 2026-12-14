@@ -635,3 +635,41 @@ Object.assign(window.I18N.es, {
 Object.assign(window.I18N.en, {
   'connect.lede@android': 'Your Xbox 360 on your phone: switch games, see achievements as they unlock, browse the drives and tweak Aurora and DashLaunch without the controller.',
 });
+Object.assign(window.I18N.es, {
+  'rpc.title': 'Plugin RPC (JRPC2 u OpenRPC)',
+  'rpc.why': 'Hace falta para apagar la consola, abrir juegos GOD y Arcade, cambiar de juego desde otro juego, ver logros y temperaturas. Se carga en DashLaunch después de xbdm.xex.',
+  'rpc.current': 'Ahora en launch.ini: {name} ({slot}).',
+  'rpc.openTitle': 'OpenRPC {v} · código abierto', 'rpc.openBtn': 'Descargar e instalar OpenRPC', 'rpc.reinstall': 'Reinstalar OpenRPC',
+  'rpc.openBody': 'Reemplazo de JRPC2 con los mismos comandos y correcciones de estabilidad (licencia MIT). La app lo descarga de su página de GitHub, comprueba que es exactamente la versión revisada y lo pone en el hueco de JRPC2. Tu JRPC2.xex se queda en Hdd1 por si quieres volver.',
+  'rpc.jrpcBody': 'Usa el JRPC2.xex que ya tienes en Hdd1.', 'rpc.jrpcBtn': 'Usar JRPC2',
+  'rpc.note': 'OpenRPC es un proyecto nuevo: su código no hace conexiones por su cuenta, pero el .xex viene precompilado. Antes de cambiar launch.ini se guarda copia en el PC y en launch.ini.bak.',
+  'rpc.downloading': 'Descargando y comprobando OpenRPC…', 'rpc.openAlready': 'OpenRPC ya estaba en launch.ini; archivo actualizado',
+  'rpc.openDone': 'OpenRPC instalado en {slot}{prev}', 'rpc.instead': 'en lugar de {prev}',
+});
+Object.assign(window.I18N.en, {
+  'rpc.title': 'RPC plugin (JRPC2 or OpenRPC)',
+  'rpc.why': 'Needed to power off the console, open GOD and Arcade games, switch games from inside a game, and see achievements and temperatures. It loads in DashLaunch after xbdm.xex.',
+  'rpc.current': 'Currently in launch.ini: {name} ({slot}).',
+  'rpc.openTitle': 'OpenRPC {v} · open source', 'rpc.openBtn': 'Download and install OpenRPC', 'rpc.reinstall': 'Reinstall OpenRPC',
+  'rpc.openBody': 'A JRPC2 replacement with the same commands and stability fixes (MIT license). The app downloads it from its GitHub page, checks it is exactly the reviewed version and puts it in JRPC2’s slot. Your JRPC2.xex stays on Hdd1 in case you want to go back.',
+  'rpc.jrpcBody': 'Use the JRPC2.xex you already have on Hdd1.', 'rpc.jrpcBtn': 'Use JRPC2',
+  'rpc.note': 'OpenRPC is a new project: its code makes no connections of its own, but the .xex comes precompiled. Before launch.ini changes, a copy is saved on the PC and in launch.ini.bak.',
+  'rpc.downloading': 'Downloading and checking OpenRPC…', 'rpc.openAlready': 'OpenRPC was already in launch.ini; file updated',
+  'rpc.openDone': 'OpenRPC installed in {slot}{prev}', 'rpc.instead': 'instead of {prev}',
+});
+Object.assign(window.I18N.es, {
+  'jrpc.added': 'JRPC2 activado en {slot}', 'jrpc.add': 'Activar plugin RPC',
+  'jrpc.needTitle': 'Para apagar hace falta un plugin RPC',
+  'jrpc.needBody': 'Apagar, ver temperaturas y mandar avisos a la pantalla usan JRPC2 u OpenRPC (código abierto). La app puede instalar OpenRPC o activar tu JRPC2.xex, con copia de seguridad, y luego reiniciar.',
+  'games.pkgNeedJrpc': 'Los juegos GOD y Arcade se abren con un plugin RPC (JRPC2 u OpenRPC). La app puede activarlo desde Aurora y después se abren con un toque, igual que los .xex.',
+  'play.needJrpc': 'necesita JRPC2 u OpenRPC',
+});
+Object.assign(window.I18N.en, {
+  'jrpc.added': 'JRPC2 enabled in {slot}', 'jrpc.add': 'Enable RPC plugin',
+  'jrpc.needTitle': 'Powering off needs an RPC plugin',
+  'jrpc.needBody': 'Powering off, temperatures and on-screen notices use JRPC2 or OpenRPC (open source). The app can install OpenRPC or enable your JRPC2.xex, with a backup, and then restart.',
+  'games.pkgNeedJrpc': 'GOD and Arcade games open through an RPC plugin (JRPC2 or OpenRPC). The app can enable it from Aurora and then they open with one tap, like .xex games.',
+  'play.needJrpc': 'needs JRPC2 or OpenRPC',
+});
+Object.assign(window.I18N.es, { 'rpc.change': 'Cambiar' });
+Object.assign(window.I18N.en, { 'rpc.change': 'Change' });

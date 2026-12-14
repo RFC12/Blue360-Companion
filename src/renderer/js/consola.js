@@ -32,23 +32,46 @@
   /* ---------- JRPC2: apagar, avisos en pantalla y temperaturas ---------- */
   async function jrpcState() { try { return await call(api.consola.jrpc()); } catch (_) { return { available: false }; } }
 
-  /** Anade JRPC2.xex (si esta en Hdd1) a DashLaunch y ofrece reiniciar. */
-  async function enableJrpc() {
-    let items = [];
-    try { items = await call(api.ftp.list('/Hdd1')); } catch (_) { /* nada */ }
-    const file = items.find((i) => !i.isDir && /^jrpc2?\.xex$/i.test(i.name));
-    let target = file ? file.path : null;
-    if (!target) {
-      target = await App.pickConsoleFile({ title: t('jrpc.pick') });
-      if (!target) return;
+  async function offerReboot() {
+    if (App.state.xbdm && await App.confirm(t('cons.applyQ'), t('jrpc.rebootBody'), t('cons.reboot'))) {
+      await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200);
     }
-    if (!(await App.confirm(t('jrpc.addQ'), t('jrpc.addBody', { file: target }), t('jrpc.add')))) return;
+  }
+
+  /**
+   * Activa un plugin RPC (hace falta para apagar, GOD/Arcade, cambiar de juego dentro de un juego y logros):
+   * OpenRPC (codigo abierto, lo descarga la app) o el JRPC2.xex que ya tengas en Hdd1.
+   */
+  async function enableJrpc() {
+    let st = null;
+    try { st = await call(api.consola.rpcStatus()); } catch (err) { App.toast(err.message, true); return; }
+    const pick = await new Promise((resolve) => {
+      App.sheet((close) => {
+        const choose = (v) => { close(); resolve(v); };
+        const card = (key, title, body, btn, primary) => h('div', { class: 'rpc-card' + (primary ? ' rec' : '') },
+          h('b', {}, title), h('p', { class: 'muted' }, body),
+          h('button', { class: `btn ${primary ? 'primary' : 'ghost'}`, onclick: () => choose(key) }, icon('bolt'), btn));
+        return h('div', { class: 'rpc-pick' },
+          h('h3', {}, t('rpc.title')),
+          h('p', { class: 'muted' }, t('rpc.why')),
+          st.inIni ? h('p', { class: 'note' }, t('rpc.current', { name: st.inIni === 'openrpc' ? 'OpenRPC' : 'JRPC2', slot: st.slot })) : null,
+          h('div', { class: 'rpc-cards' },
+            card('openrpc', t('rpc.openTitle', { v: st.openrpc.version }), t('rpc.openBody'), st.inIni === 'openrpc' ? t('rpc.reinstall') : t('rpc.openBtn'), true),
+            st.files.jrpc2 ? card('jrpc2', 'JRPC2', t('rpc.jrpcBody'), t('rpc.jrpcBtn'), false) : null),
+          h('p', { class: 'muted small' }, t('rpc.note')));
+      }, { onClose: () => resolve(null) });
+    });
+    if (!pick) return;
     try {
-      const r = await call(api.consola.enablePlugin({ ftpPath: target }));
-      App.toast(r.already ? t('jrpc.already') : t('jrpc.added', { slot: r.slot }));
-      if (App.state.xbdm && await App.confirm(t('cons.applyQ'), t('jrpc.rebootBody'), t('cons.reboot'))) {
-        await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200);
+      if (pick === 'openrpc') {
+        App.toast(t('rpc.downloading'));
+        const r = await call(api.consola.installOpenRpc());
+        App.toast(r.already ? t('rpc.openAlready') : t('rpc.openDone', { slot: r.slot, prev: r.replaced ? ` (${t('rpc.instead', { prev: r.replaced })})` : '' }));
+      } else {
+        const r = await call(api.consola.useRpc('jrpc2'));
+        App.toast(r.already ? t('jrpc.already') : t('jrpc.added', { slot: r.slot }));
       }
+      await offerReboot();
     } catch (err) { App.toast(err.message, true); }
   }
   App.enableJrpc = enableJrpc;
@@ -183,7 +206,7 @@
       row(t('cons.type'), x && x.consoleType ? x.consoleType : sys.type),
       row(t('cons.platform'), sys.platform),
       row('xbdm', x ? (x.xbdmVersion || t('xbdm.on')) : (info.xbdmFile ? t('cons.xbdmFileNotLoaded') : t('xbdm.off'))),
-      h('div', { class: 'status-row' }, h('span', { class: 'muted' }, 'JRPC2'), h('span', { id: 'jrpcCell' }, info.jrpcFile ? t('cons.present') : '—')),
+      h('div', { class: 'status-row' }, h('span', { class: 'muted' }, 'RPC (JRPC2 / OpenRPC)'), h('span', { id: 'jrpcCell' }, info.jrpcFile ? t('cons.present') : '—')),
       h('div', { id: 'tempsBox' }),
       row(t('cons.gamesLib'), String(info.games)));
 
@@ -200,7 +223,7 @@
     const root = h('div', {}, head, off, h('div', { style: 'margin:-2px 0 14px' }, App.powerBar()), h('div', { class: 'cons-grid' }, drives, system, config));
     if (x) jrpcState().then((j) => {
       const cell = root.querySelector('#jrpcCell');
-      if (cell) cell.replaceChildren(j.available ? h('span', { class: 'pill ok' }, t('jrpc.on')) : h('button', { class: 'btn ghost', style: 'padding:3px 10px', onclick: enableJrpc }, icon('bolt'), t('jrpc.add')));
+      if (cell) cell.replaceChildren(j.available ? h('span', { style: 'display:inline-flex;gap:8px;align-items:center' }, h('span', { class: 'pill ok' }, t('jrpc.on')), h('button', { class: 'btn ghost', style: 'padding:3px 10px', onclick: enableJrpc }, t('rpc.change'))) : h('button', { class: 'btn ghost', style: 'padding:3px 10px', onclick: enableJrpc }, icon('bolt'), t('jrpc.add')));
       const box = root.querySelector('#tempsBox');
       if (box && j.available && Object.keys(j.temps).length) {
         const lab = { cpu: 'CPU', gpu: 'GPU', edram: 'eDRAM', mb: t('jrpc.board') };

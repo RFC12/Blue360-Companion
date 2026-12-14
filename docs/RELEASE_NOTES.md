@@ -20,6 +20,12 @@ Blue360 Companion ahora se llama **360 Companion**, con un logo 360 nuevo. Tus c
 - El cambio se detecta en menos de medio segundo con JRPC2, en lugar de esperar varios segundos.
 - Los juegos **GOD y Arcade** se abren desde la app, desde Aurora o desde otro juego. Usan la función del sistema para contenido empaquetado (XamContentLaunchImageFromFileInternal) y hace falta JRPC2.
 
+### OpenRPC, alternativa de código abierto a JRPC2
+- En Consola › Información (o cuando una función lo necesita) puedes elegir el plugin RPC:
+  - **OpenRPC 1.0.0**: código abierto (MIT), mismos comandos que JRPC2 y con correcciones de estabilidad. La app lo descarga de su GitHub y solo lo acepta si coincide exactamente con la versión revisada (SHA-256 fijado). Lo pone en el hueco de JRPC2.
+  - **JRPC2**: el que ya tengas en Hdd1. No se borra al pasar a OpenRPC, así que puedes volver.
+- Antes de tocar `launch.ini` se guarda copia. El cambio se activa al reiniciar la consola.
+
 ### Logros en tiempo real
 - Cuando consigues un logro, aparece un aviso al momento con su icono, los puntos y tu progreso.
 - La tarjeta **Jugando ahora** muestra tus logros del juego (por ejemplo 12/50 · 230/1000 G). Al tocarla se ve la lista: conseguidos con su fecha y pendientes.

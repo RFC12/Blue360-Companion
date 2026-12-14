@@ -22,7 +22,7 @@
 
 **Juegos.** Escanea la consola y muestra tus juegos con su portada y su nombre oficial (vía XboxUnity, por TitleID). Busca en `Games`, `Apps` y `Content\0000000000000000` de cada disco, y en las rutas que tú elijas. Rejilla con portadas que se inclinan al pasar el ratón, carrusel 3D, búsqueda y filtros (XEX, GOD, Arcade, homebrew).
 
-**Ejecutar y cambiar de juego.** Toca un juego, en la biblioteca o en el explorador, y arranca en la consola. Con otro juego abierto, la app lo cierra y abre el nuevo, sin pasar por Aurora. Los `.xex` usan `xbdm.xex` (puerto 730); los GOD y Arcade, y el cambio desde dentro de un juego, usan además el plugin JRPC2. La app detecta los dos y ayuda a activarlos. No incluye `xbdm.xex` ni JRPC2.
+**Ejecutar y cambiar de juego.** Toca un juego, en la biblioteca o en el explorador, y arranca en la consola. Con otro juego abierto, la app lo cierra y abre el nuevo, sin pasar por Aurora. Los `.xex` usan `xbdm.xex` (puerto 730); los GOD y Arcade, y el cambio desde dentro de un juego, usan además un plugin RPC: JRPC2 o [OpenRPC](https://github.com/rovyn-win/OpenRPC) (código abierto). La app detecta los dos y ayuda a activarlos; OpenRPC lo puede descargar e instalar ella misma. No incluye `xbdm.xex` ni JRPC2, que son de terceros con código cerrado.
 
 **Logros en tiempo real.** Mientras juegas, la app lee tu perfil de la consola (solo lectura) y, cuando consigues un logro, muestra un aviso con su icono y sus puntos. La tarjeta *Jugando ahora* enseña tu progreso y la lista completa del juego.
 

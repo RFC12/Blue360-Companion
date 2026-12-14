@@ -105,3 +105,14 @@ test('con el estado que ya conoce la interfaz no consulta antes de lanzar', asyn
   assert.ok(/ord=420/.test(state.cmds[0]), 'la primera orden debe ser el cambio');
   srv.close();
 });
+
+test('OpenRPC: la app fija la version revisada (SHA-256) y el hueco de JRPC2 se reutiliza', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'main', 'handlers.js'), 'utf8');
+  assert.match(src, /sha256: '2cf327b19df259b42bf1db5ac2ba509109e1d7d60dcfe189d24995015845ee09'/);
+  assert.match(src, /releases\/download\/v1\.0\.0\/OpenRPC\.xex/);
+  const dl = require('../src/core/dashlaunch');
+  const ini = '[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\nplugin2 = Hdd:\\JRPC2.xex\r\n';
+  const out = dl.apply(ini, [{ section: 'Plugins', key: 'plugin2', value: 'Hdd:\\OpenRPC.xex' }]);
+  assert.match(out, /plugin2 = Hdd:\\OpenRPC\.xex/);
+  assert.match(out, /plugin1 = Hdd:\\xbdm\.xex/);
+});

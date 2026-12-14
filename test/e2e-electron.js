@@ -62,6 +62,13 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const { server, port } = await start(root);
 
   /* ---------- xbdm falso ---------- */
+  // OpenRPC.xex (el de verdad, para que su SHA-256 coincida): de /tmp si ya esta, si no de su Release
+  let openrpcBuf = null;
+  try { openrpcBuf = fs.readFileSync('/tmp/dl-openrpc/OpenRPC.xex'); } catch (_) {
+    openrpcBuf = await new Promise((res) => { const get = (u) => require('https').get(u, { headers: { 'User-Agent': 'e2e' } }, (r) => { if (r.statusCode >= 300 && r.headers.location) return get(r.headers.location); const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => res(Buffer.concat(c))); }).on('error', () => res(null)); get('https://github.com/rovyn-win/OpenRPC/releases/download/v1.0.0/OpenRPC.xex'); });
+  }
+  const rpcSrv = require('http').createServer((q, r) => { r.writeHead(openrpcBuf ? 200 : 404); r.end(openrpcBuf || ''); });
+  await new Promise((r) => rpcSrv.listen(0, '127.0.0.1', r));
   const xbdmCmds = [];
   // perfil de la consola con los logros de Kite Kingdom (TitleID D0000002 en este xbdm falso)
   const medal = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'icon.png'));
@@ -117,7 +124,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   for (const f of fs.readdirSync(ART)) fs.copyFileSync(path.join(ART, f), path.join(userData, 'arte', f));
   const app = await electron.launch({
     args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
-    env: { ...process.env, COMPANION_E2E: '1', BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win = await app.firstWindow();
   await win.setViewportSize({ width: 1360, height: 860 }).catch(() => {});
@@ -305,16 +312,38 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await shot('logros-lista.png');
   await win.keyboard.press('Escape');
 
+  console.log('paso: GOD');
   // GOD (Frostline) desde un juego: un toque, sin volver a preguntar, con XamContentLaunchImageFromFileInternal
   await win.locator('.now-playing .btn.primary').click();
   await win.waitForSelector('#sheet[open] .qs-item');
+  console.log('paso: elegir Frostline');
   await win.locator('.qs-item', { hasText: 'Frostline' }).first().click();
+  console.log('paso: confirmar');
   await win.waitForSelector('#confirm[open]');
   await win.locator('#confirmBody input[type=checkbox]').check();
   await win.click('#confirmYes');
   await win.waitForFunction(() => /Cambiado a/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 });
   check(/D0000005/.test(running) && xbdmCmds.some((c) => /ord=599/.test(c)), 'el GOD debe abrirse con ord=599: ' + running);
   check(await win.evaluate(() => App.state.confirmSwitch === false), 'la casilla debe desactivar la pregunta');
+
+  console.log('paso: OpenRPC');
+  // OpenRPC: se descarga, se comprueba su SHA-256, se sube a Hdd1 y ocupa el hueco de JRPC2 en launch.ini
+  if (openrpcBuf) {
+    const before = fs.readFileSync(path.join(root, 'Hdd1', 'launch.ini'), 'latin1');
+    if (!/JRPC2/i.test(before)) fs.writeFileSync(path.join(root, 'Hdd1', 'launch.ini'), before.replace(/\[Plugins\]\r?\n/i, '[Plugins]\r\nplugin4 = Hdd:\\JRPC2.xex\r\n'));
+    fs.writeFileSync(path.join(root, 'Hdd1', 'JRPC2.xex'), Buffer.alloc(16));
+    await win.evaluate(() => { App.enableJrpc(); });
+    await win.waitForSelector('#sheet[open] .rpc-card.rec .btn');
+    await shot('openrpc.png');
+    await win.locator('#sheet .rpc-card.rec .btn').click();
+    await win.waitForSelector('#confirm[open]', { timeout: 20000 });
+    await win.click('#confirmNo').catch(() => win.keyboard.press('Escape'));
+    const ini = fs.readFileSync(path.join(root, 'Hdd1', 'launch.ini'), 'latin1');
+    check(/plugin4 = Hdd:\\OpenRPC\.xex/i.test(ini) && !/JRPC2/i.test(ini), 'OpenRPC debe ocupar el hueco de JRPC2: ' + ini);
+    const up = fs.readFileSync(path.join(root, 'Hdd1', 'OpenRPC.xex'));
+    check(require('crypto').createHash('sha256').update(up).digest('hex') === '2cf327b19df259b42bf1db5ac2ba509109e1d7d60dcfe189d24995015845ee09', 'OpenRPC.xex subido no coincide');
+    console.log('openrpc: OK');
+  } else console.log('openrpc: sin acceso a GitHub; se omite');
   await win.locator('.game').first().click();
   await win.waitForSelector('#sheet[open] .detail');
   await shot('ficha.png');
@@ -325,7 +354,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await app.close();
   const app2 = await electron.launch({
     args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
-    env: { ...process.env, COMPANION_E2E: '1', BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win2 = await app2.firstWindow();
   win2.on('pageerror', (e) => errors.push(String(e)));
@@ -354,6 +383,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   }
   await app2.close();
   await server.close();
+  rpcSrv.close();
   xbdm.close();
   if (errors.length) { console.error('Errores en la ventana:', errors); process.exit(1); }
   console.log(`E2E OK: ${nGames} juegos, navegacion, xbdm, instalacion GOD/TU/XEX, vistas; capturas en ${out}`);

@@ -112,8 +112,9 @@
     input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
   });
   /** Hoja grande (editor, detalles). build(close) devuelve el contenido. */
-  App.sheet = (build) => {
+  App.sheet = (build, { onClose } = {}) => {
     const d = $('#sheet');
+    if (onClose) d.addEventListener('close', onClose, { once: true });
     const body = $('#sheetBody');
     body.textContent = '';
     const close = () => d.close();

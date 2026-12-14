@@ -16,6 +16,7 @@ const { XboxFtp: FtpClass } = require('../core/xboxftp');
 const games = require('../core/games');
 const content = require('../core/content');
 const xbdm = require('../core/xbdm');
+const net = require('../core/net');
 const catalog = require('../core/catalog');
 const dashlaunch = require('../core/dashlaunch');
 const aurora = require('../core/aurora');
@@ -600,6 +601,78 @@ handle('dashlaunch:enablePlugin', async ({ ftpPath }) => {
   await writeIni(ini, dashlaunch.apply(ini.text, [{ section: 'Plugins', key: `plugin${free}`, value: dashPath }]), 'activar_plugin');
   return { slot: free, dashPath };
 });
+/* ---------------- Plugin RPC: JRPC2 u OpenRPC ----------------
+ * OpenRPC (https://github.com/rovyn-win/OpenRPC, MIT) es una version de codigo abierto de JRPC2 con los mismos comandos.
+ * Se descarga de su Release oficial y solo se acepta si coincide byte a byte con la version revisada (SHA-256 fijado).
+ */
+const OPENRPC = {
+  version: '1.0.0',
+  // COMPANION_OPENRPC_URL solo lo usan las pruebas automaticas (sirven el mismo archivo en local); el SHA-256 no cambia
+  url: (process.env.COMPANION_E2E === '1' && process.env.COMPANION_OPENRPC_URL) || 'https://github.com/rovyn-win/OpenRPC/releases/download/v1.0.0/OpenRPC.xex',
+  sha256: '2cf327b19df259b42bf1db5ac2ba509109e1d7d60dcfe189d24995015845ee09',
+  size: 53248,
+  home: 'https://github.com/rovyn-win/OpenRPC',
+};
+const RPC_FILES = { jrpc2: { file: 'JRPC2.xex', re: /(^|\\)jrpc2?\.xex$/i }, openrpc: { file: 'OpenRPC.xex', re: /(^|\\)openrpc\.xex$/i } };
+
+handle('rpc:status', async () => {
+  const ini = await activeIni();
+  const r = ini ? dashlaunch.read(ini.text) : { plugins: [] };
+  const loaded = (k) => r.plugins.find((p) => RPC_FILES[k].re.test(p.value || ''));
+  const top = await ftp.list('/Hdd1').catch(() => []);
+  const has = (k) => top.some((i) => !i.isDir && i.name.toLowerCase() === RPC_FILES[k].file.toLowerCase());
+  let live = { available: false };
+  try { live = await xbdm.jrpc(ftp.target.host); } catch (_) { /* sin xbdm */ }
+  return {
+    inIni: loaded('openrpc') ? 'openrpc' : loaded('jrpc2') ? 'jrpc2' : null,
+    slot: (loaded('openrpc') || loaded('jrpc2') || {}).key || null,
+    files: { jrpc2: has('jrpc2'), openrpc: has('openrpc') },
+    responding: !!live.available,
+    openrpc: { version: OPENRPC.version, home: OPENRPC.home },
+  };
+});
+
+/** Pone el plugin RPC elegido en DashLaunch: en el mismo hueco del otro si ya habia uno, o en el primero libre. */
+async function useRpc(kind) {
+  const ini = await activeIni();
+  if (!ini) throw new Error('No se encontro launch.ini');
+  const r = dashlaunch.read(ini.text);
+  const want = `Hdd:\\${RPC_FILES[kind].file}`;
+  const other = kind === 'openrpc' ? 'jrpc2' : 'openrpc';
+  if (r.plugins.some((p) => RPC_FILES[kind].re.test(p.value || ''))) return { already: true };
+  const prev = r.plugins.find((p) => RPC_FILES[other].re.test(p.value || ''));
+  let key = prev ? prev.key : null;
+  if (!key) {
+    const used = new Set(r.plugins.filter((p) => p.value).map((p) => p.key.toLowerCase()));
+    const n = [1, 2, 3, 4, 5].find((x) => !used.has(`plugin${x}`));
+    if (!n) throw new Error('Los 5 huecos de plugins estan ocupados; libera uno en Consola > DashLaunch');
+    key = `plugin${n}`;
+  }
+  await writeIni(ini, dashlaunch.apply(ini.text, [{ section: 'Plugins', key, value: want }]), `usar_${kind}`);
+  return { slot: key, replaced: prev ? prev.value : null, value: want };
+}
+
+handle('rpc:installOpenRpc', async () => {
+  const buf = await net.getBuffer(OPENRPC.url, { timeout: 60000, maxBytes: 1024 * 1024 });
+  const sum = require('node:crypto').createHash('sha256').update(buf).digest('hex');
+  if (sum !== OPENRPC.sha256) throw new Error(`OpenRPC.xex no coincide con la version revisada (${OPENRPC.version}); no se instala. Su autor puede haberlo cambiado.`);
+  const info = parseXex(buf.subarray(0, Math.min(buf.length, HEAD_BYTES)));
+  if (!info.isDll) throw new Error('El archivo descargado no es un plugin .xex valido');
+  const dest = '/Hdd1/OpenRPC.xex';
+  const old = await ftp.stat(dest);
+  if (old && !old.isDir) { newBackupSession('openrpc'); await backupFile('Hdd1_OpenRPC.xex', await ftp.download(dest), dest); }
+  await ftp.upload(dest, buf);
+  const back = await ftp.stat(dest);
+  if (!back || back.size !== buf.length) throw new Error('OpenRPC.xex no quedo completo en la consola');
+  const r = await useRpc('openrpc');
+  ftp.log(`OpenRPC ${OPENRPC.version} instalado en ${dest} (${r.slot || 'ya estaba'})`);
+  return { ...r, version: OPENRPC.version, sha256: sum };
+});
+handle('rpc:use', (kind) => {
+  if (!RPC_FILES[kind]) throw new Error('Plugin RPC desconocido');
+  return useRpc(kind);
+});
+
 handle('xbdm:wizard', async () => {
   const host = ftp.target.host;
   const running = await xbdm.probe(host);
