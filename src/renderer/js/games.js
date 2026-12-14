@@ -34,7 +34,7 @@
   }
 
   async function launch(g) {
-    if (!App.state.xbdm) { await App.checkXbdm(); if (!App.state.xbdm) { App.xbdmWizard(); return; } }
+    if (!(await App.needXbdm())) return;
     const cur = playing && !playing.isDash ? playing : null;
     const curName = cur ? nameOf(cur) : '';
     if (g.kind !== 'xex') {
@@ -50,9 +50,12 @@
     if (!ok) return;
     try {
       call(api.consola.notify(`Blue360 Companion: ${title(g)}`)).catch(() => {});
-      await call(api.xbdm.launch(g.path));
-      App.toast(t(cur ? 'play.switched' : 'games.launched', { name: title(g) }));
-      setTimeout(refreshPlaying, 6000);
+      App.toast(t(cur ? 'play.switching' : 'games.launched', { name: title(g) }));
+      const r = await call(api.xbdm.launch(g.path));
+      if (r && r.inGame) App.toast(t('play.switched', { name: title(g) }));
+      if (r && r.now) { playing = r.now; paintPlaying(); }
+      App.refreshLive();
+      setTimeout(refreshPlaying, 4000);
     } catch (err) { App.toast(err.message, true); }
   }
   /* ---------- Juego en curso y cambio rapido ---------- */
@@ -75,6 +78,7 @@
   async function refreshPlaying() {
     if (!App.state.xbdm) { playing = null; paintPlaying(); return; }
     try { playing = await call(api.consola.running()); } catch (_) { playing = null; }
+    if (!items.length) { try { items = (await call(api.library.get())).items || []; } catch (_) { /* nada */ } }
     paintPlaying();
   }
 
@@ -128,7 +132,10 @@
     });
   }
   App.quickSwitch = quickSwitch;
+  // la cabecera consulta la consola cada pocos segundos: se reutiliza para la tarjeta "Jugando ahora"
+  document.addEventListener('live-state', (e) => { if (playBox && playBox.isConnected) { playing = e.detail.running; paintPlaying(); } });
 
+  App.libraryIndex = () => items;
   App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
 
   App.explainXbdm = () => App.xbdmWizard();

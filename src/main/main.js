@@ -7,7 +7,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } = require('ele
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const fss = require('node:fs');
-const { XboxFtp } = require('../core/xboxftp');
+const { XboxFtp, portOpen } = require('../core/xboxftp');
 const discover = require('../core/discover');
 const b360 = require('../core/blue360');
 const { parseXex, HEAD_BYTES } = require('../core/xex');
@@ -311,7 +311,7 @@ handle('files:xexInfo', async (p) => {
 handle('xbdm:probe', () => (ftp.target ? xbdm.probe(ftp.target.host) : false));
 handle('xbdm:launch', (p) => {
   if (!ftp.target) throw new Error('No hay consola conectada');
-  return xbdm.launch(ftp.target.host, p);
+  return xbdm.smartLaunch(ftp.target.host, p);
 });
 
 /* ---------------- Instalar juegos y contenido ---------------- */
@@ -413,26 +413,71 @@ const toFtp = (p) => {
   return `/${d}/${m[2].replace(/\\/g, '/')}`;
 };
 
+/* Ultimo estado leido por FTP de cada consola: sirve cuando hay un juego abierto y el FTP de Aurora esta cerrado. */
+const ftpCache = new Map();
+function rememberDash(def) {
+  if (!ftp.target || !def) return;
+  ftpCache.set(ftp.target.host, { ...(ftpCache.get(ftp.target.host) || {}), dashboard: def });
+}
+/** Ruta FTP del panel (Default de DashLaunch); si no se puede leer, la ultima conocida o el Aurora de la biblioteca. */
+async function dashPath() {
+  let def = null;
+  try {
+    const ini = await activeIni();
+    def = ini ? (dashlaunch.read(ini.text).options.find((o) => o.key === 'Default') || {}).value : null;
+    rememberDash(def);
+  } catch (e) { if (e.code !== 'FTP_OFFLINE') throw e; }
+  def = def || (ftpCache.get(ftp.target.host) || {}).dashboard;
+  let p = toFtp(def);
+  if (!p) { const a = (loadLib().items || []).find((g) => /\/aurora\.xex$/i.test(g.path)); p = a ? a.path : null; }
+  return p;
+}
+
+handle('console:state', async () => {
+  if (!ftp.target) return { connected: false };
+  const host = ftp.target.host;
+  const [ftpUp, run] = await Promise.all([portOpen(host, ftp.target.port || 21, 1500), xbdm.running(host).catch(() => null)]);
+  return { connected: true, ftp: ftpUp, xbdm: !!run, running: run };
+});
+
 handle('console:info', async () => {
-  const drives = (await ftp.list('/')).filter((i) => i.isDir).map((i) => i.name);
-  const ini = await activeIni();
+  const host = ftp.target.host;
+  const cached = ftpCache.get(host) || {};
+  let drives = cached.drives || [];
+  let ini = null;
+  let hddTop = null;
+  let ftpOk = true;
+  try {
+    drives = (await ftp.list('/')).filter((i) => i.isDir).map((i) => i.name);
+    ini = await activeIni();
+    hddTop = drives.includes('Hdd1') ? await ftp.list('/Hdd1').catch(() => []) : [];
+  } catch (e) {
+    if (e.code !== 'FTP_OFFLINE') throw e;
+    ftpOk = false;
+  }
   const r = ini ? dashlaunch.read(ini.text) : null;
-  const def = r ? (r.options.find((o) => o.key === 'Default') || {}).value : null;
-  const hddTop = drives.includes('Hdd1') ? await ftp.list('/Hdd1').catch(() => []) : [];
-  const has = (re) => hddTop.filter((i) => re.test(i.name)).map((i) => i.name);
+  const def = r ? (r.options.find((o) => o.key === 'Default') || {}).value : cached.dashboard || null;
+  if (ftpOk) {
+    const has0 = (re) => (hddTop || []).filter((i) => re.test(i.name)).map((i) => i.name);
+    ftpCache.set(host, {
+      drives, dashboard: def, iniPath: ini ? ini.path : null, plugins: r ? r.plugins : [],
+      dashlaunchDirs: has0(/dash.?launch/i), auroraDirs: has0(/aurora/i),
+      xbdmFile: (hddTop || []).some((i) => /^xbdm\.xex$/i.test(i.name)), jrpcFile: (hddTop || []).some((i) => /^jrpc2?\.xex$/i.test(i.name)),
+    });
+  }
+  const c = ftpCache.get(host) || {};
   let x = null;
-  try { x = await xbdm.info(ftp.target.host); } catch (_) { x = null; }
+  try { x = await xbdm.info(host); } catch (_) { x = null; }
   const lib = loadLib();
   return {
-    host: ftp.target.host, server: 'FTP', drives,
-    iniPath: ini ? ini.path : null, dashboard: def, dashboardFtp: toFtp(def),
-    plugins: r ? r.plugins : [],
-    dashlaunchDirs: has(/dash.?launch/i), auroraDirs: has(/aurora/i),
-    xbdmFile: hddTop.some((i) => /^xbdm\.xex$/i.test(i.name)), jrpcFile: hddTop.some((i) => /^jrpc2?\.xex$/i.test(i.name)),
+    host, server: 'FTP', ftpOffline: !ftpOk, drives,
+    iniPath: c.iniPath || null, dashboard: def, dashboardFtp: toFtp(def),
+    plugins: c.plugins || [],
+    dashlaunchDirs: c.dashlaunchDirs || [], auroraDirs: c.auroraDirs || [],
+    xbdmFile: !!c.xbdmFile, jrpcFile: !!c.jrpcFile,
     games: (lib.items || []).length, xbdm: x,
   };
 });
-
 handle('dashlaunch:read', async () => {
   const ini = await activeIni();
   if (!ini) throw new Error('No se encontro launch.ini en Hdd1 ni en los USB');
@@ -465,16 +510,17 @@ handle('dashlaunch:pickXbdm', async () => {
 });
 
 handle('console:reboot', async ({ cold = true } = {}) => {
+  if (!ftp.target) throw new Error('No hay consola conectada');
   const host = ftp.target.host;
-  await ftp.disconnect();
-  return xbdm.reboot(host, { cold });
+  // primero la orden a la consola: el FTP puede estar colgado si hay un juego abierto
+  const r = await xbdm.reboot(host, { cold });
+  ftp.disconnect().catch(() => {});
+  return r;
 });
 handle('console:restartDash', async () => {
-  const ini = await activeIni();
-  const def = ini ? (dashlaunch.read(ini.text).options.find((o) => o.key === 'Default') || {}).value : null;
-  const p = toFtp(def);
-  if (!p) throw new Error('No hay panel Default en launch.ini');
-  return xbdm.launch(ftp.target.host, p);
+  const p = await dashPath();
+  if (!p) throw new Error('No se conoce la ruta del panel (Default de launch.ini). Abre Consola > Informacion estando en Aurora una vez.');
+  return xbdm.smartLaunch(ftp.target.host, p);
 });
 
 handle('aurora:status', async () => {
@@ -524,7 +570,13 @@ handle('aurora:applySkin', async (skinFile) => {
 handle('xbdm:setName', (name) => xbdm.setName(ftp.target.host, name));
 handle('console:jrpc', () => xbdm.jrpc(ftp.target.host));
 handle('console:running', () => xbdm.running(ftp.target.host));
-handle('console:shutdown', async () => { const host = ftp.target.host; await ftp.disconnect(); return xbdm.shutdown(host); });
+handle('console:shutdown', async () => {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  const host = ftp.target.host;
+  const r = await xbdm.shutdown(host); // la orden va directa por xbdm, sin esperar al FTP
+  ftp.disconnect().catch(() => {});
+  return r;
+});
 handle('console:notify', (msg) => xbdm.notify(ftp.target.host, msg));
 handle('console:officialDash', () => xbdm.officialDash(ftp.target.host));
 /** Anade cualquier .xex de la consola como plugin de DashLaunch (primer hueco libre), con copia. */

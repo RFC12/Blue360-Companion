@@ -1,10 +1,12 @@
-## Blue360 Companion 1.7.0
+## Blue360 Companion 1.8.0
 
-### Cambiar de juego sin salir del que estás jugando
-- En **Juegos** aparece la tarjeta **Jugando ahora**, con la portada, el nombre y la ruta del juego abierto en la consola. Se actualiza cada 10 segundos.
-- **Cambiar de juego** abre un buscador con tu biblioteca. Al elegir otro juego, la app avisa de que el actual se cerrará sin guardar y abre el nuevo directamente.
-- **Salir a Aurora** cierra el juego y vuelve al panel.
-- El botón **Cambiar de juego** también está en la barra de la consola, así que se puede usar desde Consola.
-- Si el juego que eliges es un paquete GOD o Arcade, la app lo indica ("se abre desde Aurora") y te ofrece volver a Aurora para abrirlo allí.
+### Ahora funciona estando dentro de un juego
+- **Cambiar de juego desde un juego.** Dentro de un juego, la consola ignora la orden `magicboot`: contestaba "OK" pero no cambiaba. Ahora la app usa JRPC2, el mismo método que los lanzadores caseros, y comprueba que el juego cambió de verdad. Si no cambia, lo dice en lugar de fingir.
+- **Volver a Aurora, reiniciar y apagar** funcionan dentro de los juegos. Estas órdenes van directo por xbdm, sin esperar al FTP.
+- **Sin cuelgues cuando el FTP se cierra.** Aurora cierra su FTP mientras juegas. Antes la app se quedaba esperándolo y se perdía la información de la consola. Ahora lo detecta en un segundo:
+  - La cabecera muestra "En juego: nombre · FTP en pausa".
+  - Consola › Información enseña los últimos datos leídos.
+  - Las funciones que no necesitan FTP siguen disponibles.
+- La tarjeta **Jugando ahora** se actualiza sola al cambiar de juego.
 
-Requiere xbdm activo. Con JRPC2 cargado, la app también reconoce el juego por su TitleID.
+Para cambiar de juego desde dentro de otro hace falta JRPC2 cargado en DashLaunch.

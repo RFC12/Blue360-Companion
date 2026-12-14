@@ -558,3 +558,17 @@ Object.assign(window.I18N.en, {
   'play.pickTitle': 'Switch game', 'play.pickSub': 'You are in {cur}. Pick another one: the current game will close.', 'play.pickSubIdle': 'Pick a game to open it on the console.',
   'play.viaAurora': 'opens from Aurora',
 });
+Object.assign(window.I18N.es, {
+  'live.playing': 'En juego: {name}', 'live.ftpOff': ' · FTP en pausa', 'live.backAurora': 'De vuelta en Aurora',
+  'live.tip': 'Mientras juegas, Aurora cierra su FTP. Siguen funcionando: cambiar de juego, volver a Aurora, reiniciar y apagar.',
+  'live.infoOff': 'Hay un juego abierto y el FTP de Aurora está cerrado: se muestran los últimos datos leídos. Cambiar de juego, volver a Aurora, reiniciar y apagar siguen funcionando.',
+  'play.switching': 'Cambiando a {name}… tarda unos segundos',
+});
+Object.assign(window.I18N.en, {
+  'live.playing': 'In game: {name}', 'live.ftpOff': ' · FTP paused', 'live.backAurora': 'Back in Aurora',
+  'live.tip': 'While you play, Aurora closes its FTP. Switching games, going back to Aurora, restarting and powering off still work.',
+  'live.infoOff': 'A game is open and Aurora’s FTP is closed: showing the last data read. Switching games, going back to Aurora, restarting and powering off still work.',
+  'play.switching': 'Switching to {name}… this takes a few seconds',
+});
+Object.assign(window.I18N.es, { 'play.switched': 'Cambiado a {name}' });
+Object.assign(window.I18N.en, { 'play.switched': 'Switched to {name}' });

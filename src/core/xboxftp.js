@@ -25,6 +25,22 @@ class Cancelled extends Error {
   constructor() { super('Transferencia cancelada'); this.cancelled = true; }
 }
 
+/** Comprueba rapido si el puerto acepta conexiones (el FTP de Aurora se cierra al entrar en un juego). */
+function portOpen(host, port, ms = 1500) {
+  return new Promise((resolve) => {
+    const s = require('net').connect({ host, port });
+    const done = (v) => { clearTimeout(timer); s.destroy(); resolve(v); };
+    const timer = setTimeout(() => done(false), ms);
+    s.once('connect', () => done(true));
+    s.once('error', () => done(false));
+  });
+}
+function offline() {
+  const e = new Error('El FTP no responde: es parte de Aurora y se cierra mientras juegas. Vuelve a Aurora para usar archivos, instalar o temas; cambiar de juego, reiniciar y apagar siguen funcionando.');
+  e.code = 'FTP_OFFLINE';
+  return e;
+}
+
 class XboxFtp {
   constructor() {
     this.client = null;
@@ -51,7 +67,10 @@ class XboxFtp {
     const dropped = (e) => /ECONNRESET|EPIPE|ETIMEDOUT|ECONNABORTED|Client is closed|socket|421|Not connected|timeout/i.test(String(e && e.message));
     const job = this.queue.then(async () => {
       if (!this.connected) {
-        if (this.target && this._password) await this._open(); // reconexion silenciosa si la consola corto
+        if (this.target && this._password) {
+          if (!(await portOpen(this.target.host, this.target.port || 21))) throw offline();
+          await this._open(); // reconexion silenciosa si la consola corto
+        }
         else throw new Error('No hay conexion con la consola');
       }
       try {
@@ -61,6 +80,7 @@ class XboxFtp {
         if (this._cancel || !dropped(err) || !this.target || !this._password) throw err;
         this.log(`... conexion perdida (${err.message}); reconectando`);
         try { this.client.close(); } catch (_) { /* nada */ }
+        if (!(await portOpen(this.target.host, this.target.port || 21))) { this.log('... el puerto 21 esta cerrado (juego en marcha)'); throw offline(); }
         let lastErr = err;
         for (let i = 0; i < 3; i++) {
           try { await this._open(); lastErr = null; break; } catch (e) { lastErr = e; await new Promise((r) => setTimeout(r, 1500)); }
@@ -355,4 +375,4 @@ class XboxFtp {
   }
 }
 
-module.exports = { XboxFtp, Cancelled };
+module.exports = { portOpen, XboxFtp, Cancelled };

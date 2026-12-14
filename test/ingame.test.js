@@ -1,0 +1,69 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const net = require('net');
+
+/** xbdm falso que imita la consola real: dentro de un juego magicboot contesta OK pero no hace nada. */
+function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' } = {}) {
+  const state = { running: start, cmds: [] };
+  const srv = net.createServer((s) => {
+    s.on('error', () => {});
+    s.write('201- connected\r\n');
+    s.on('data', (d) => {
+      const c = d.toString().trim();
+      state.cmds.push(c);
+      const inGame = !/aurora/i.test(state.running);
+      const m = c.match(/magicboot title="([^"]+)"/);
+      if (m && !inGame) state.running = m[1];
+      const j = c.match(/ord=420 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\1\\0\\"/);
+      if (j && jrpc) {
+        const txt = Buffer.from(j[2], 'hex').toString('latin1');
+        assert.strictEqual(Number(j[1]), txt.length, 'la longitud debe contar el 0 final');
+        assert.ok(txt.endsWith('\0'));
+        state.running = txt.slice(0, -1);
+      }
+      if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\nname="${state.running}"\r\n.\r\n`);
+      else if (/type=16 /.test(c)) s.write(jrpc ? `200- ${inGame ? '4156084E' : '0'}\r\n` : '400- unknown command\r\n');
+      else s.write('200- OK\r\n');
+    });
+  });
+  return new Promise((r) => srv.listen(0, '127.0.0.1', () => { process.env.BLUE360_XBDM_PORT = String(srv.address().port); r({ srv, state }); }));
+}
+const fresh = () => { delete require.cache[require.resolve('../src/core/xbdm')]; return require('../src/core/xbdm'); };
+
+test('desde Aurora abre con magicboot', async () => {
+  const { srv, state } = await fakeConsole();
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 3000 });
+  assert.strictEqual(r.method, 'magicboot');
+  assert.match(state.running, /PROTOTYPE/);
+  srv.close();
+});
+
+test('dentro de un juego cambia con JRPC2 XamLoaderLaunchTitle', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 4000 });
+  assert.strictEqual(r.method, 'jrpc');
+  assert.strictEqual(state.running, '\\Device\\Harddisk0\\Partition1\\XPLAY 500\\Batman Arkham City\\Default.xex');
+  assert.ok(state.cmds.some((c) => c.includes('module="xam.xex" ord=420')));
+  srv.close();
+});
+
+test('sin JRPC2 dentro de un juego no finge: da un error claro', async () => {
+  const { srv } = await fakeConsole({ jrpc: false, start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
+  const x = fresh();
+  await assert.rejects(x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman/default.xex', { waitMs: 2000 }), (e) => e.code === 'NEED_JRPC');
+  srv.close();
+});
+
+test('FTP cerrado (juego abierto): error rapido FTP_OFFLINE, sin colgarse', async () => {
+  const { XboxFtp } = require('../src/core/xboxftp');
+  const f = new XboxFtp();
+  const dead = net.createServer(); await new Promise((r) => dead.listen(0, '127.0.0.1', r));
+  const port = dead.address().port; dead.close();
+  f.target = { host: '127.0.0.1', port, user: 'x' }; f._password = 'x';
+  const t0 = Date.now();
+  await assert.rejects(f.run(async () => 1), (e) => e.code === 'FTP_OFFLINE');
+  assert.ok(Date.now() - t0 < 2500);
+});

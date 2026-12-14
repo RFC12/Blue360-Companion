@@ -735,3 +735,10 @@ html.superwide .cons-opts { grid-template-columns: repeat(4, 1fr); }
 .qs-cover > * { width: 34px !important; }
 .qs-name { flex: 1; font-weight: 500; }
 .modal #confirmBody { white-space: pre-line; }
+
+.ingame { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line); color: var(--accent); font-weight: 600; font-size: 12.5px; max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ingame[hidden] { display: none; }
+.ingame svg { width: 15px; height: 15px; flex: none; }
+.ingame em { font-style: normal; color: var(--warn); font-weight: 600; }
+.note.warn { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--warn) 12%, var(--bg-2)); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.note.warn svg { width: 18px; height: 18px; flex: none; color: var(--warn); }

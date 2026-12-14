@@ -271,11 +271,78 @@ async function running(host) {
   const out = { consolePath: name, path: fromConsolePath(name), titleId: null };
   const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000 }).catch(() => null);
   const v = j && j.code === 200 ? (j.text || '').trim().split(/\s+/).pop() : '';
-  if (/^(0x)?[0-9a-f]{1,8}$/i.test(v) && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
+  out.jrpc = /^(0x)?[0-9a-f]{1,8}$/i.test(v);
+  if (out.jrpc && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
   const file = (out.path || '').split('/').pop().toLowerCase();
   // Paneles conocidos: Aurora/FSD/el panel oficial no son "un juego en curso"
   out.isDash = /^(aurora|fsd|freestyle|dash|xshell)\.xex$/i.test(file) || out.titleId === 'FFFE07D1' || /\/aurora[^/]*\//i.test(out.path || '');
   return out;
 }
 
-module.exports = { running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/**
+ * Abre un .xex llamando a XamLoaderLaunchTitle (xam.xex, ordinal 0x1A4) por JRPC2.
+ * Es como lo hacen los lanzadores caseros: funciona tambien con un juego abierto, donde magicboot contesta OK pero no hace nada.
+ * Ruta en formato de dispositivo (\Device\Harddisk0\Partition1\...), con su 0 final.
+ */
+async function xamLaunch(host, ftpPath) {
+  const dev = toDevicePath(ftpPath);
+  const cmd = `consolefeatures ver=2 type=0 module="xam.xex" ord=420 as=0 params="A\\0\\A\\2\\7/${dev.length + 1}\\${hexText(dev)}00\\1\\0\\"`;
+  const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'cambiando' }; // al cerrarse el juego la respuesta puede no llegar
+  });
+  if (r.code >= 400) throw new Error(`JRPC2 no pudo abrir el juego (${r.code} ${r.text})`);
+  return true;
+}
+
+/** magicboot con ruta de dispositivo (no depende de que Hdd1: exista dentro del juego). */
+async function launchDevice(host, ftpPath) {
+  const dev = toDevicePath(ftpPath);
+  const dir = dev.replace(/\\[^\\]+$/, '');
+  return command(host, `magicboot title="${dev}" directory="${dir}"`, { timeout: 5000 }).catch((e) => {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'cambiando' };
+  });
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Espera hasta que lo que se ejecuta deja de ser `beforePath`. */
+async function waitChange(host, beforePath, ms) {
+  const before = (beforePath || '').toLowerCase();
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    await wait(1500);
+    const now = await running(host).catch(() => null);
+    if (now && now.path && now.path.toLowerCase() !== before) return now;
+  }
+  return null;
+}
+
+/**
+ * Abre un .xex aunque haya un juego en marcha.
+ * - En Aurora: magicboot (comprobado en la consola).
+ * - En un juego: JRPC2 XamLoaderLaunchTitle y, si no cambia, magicboot con ruta de dispositivo. Se verifica que cambio.
+ */
+async function smartLaunch(host, ftpPath, { waitMs = 14000 } = {}) {
+  const before = await running(host).catch(() => null);
+  const inGame = !!(before && before.path && !before.isDash);
+  if (!inGame) { await launch(host, ftpPath); return { method: 'magicboot', inGame: false }; }
+  const tried = [];
+  if (before.jrpc) {
+    tried.push('JRPC2');
+    await xamLaunch(host, ftpPath);
+    const now = await waitChange(host, before.path, waitMs);
+    if (now) return { method: 'jrpc', inGame: true, now };
+  }
+  tried.push('magicboot');
+  await launchDevice(host, ftpPath);
+  const now = await waitChange(host, before.path, waitMs);
+  if (now) return { method: 'magicboot-device', inGame: true, now };
+  const e = new Error(before.jrpc
+    ? 'La consola no cambio de juego (probado con JRPC2 y magicboot). Sal a Aurora desde el mando y vuelve a intentarlo.'
+    : 'Dentro de un juego la consola ignora magicboot. Activa JRPC2 (Consola > Informacion) para poder cambiar de juego, o sal a Aurora desde el mando.');
+  e.code = before.jrpc ? 'NO_SWITCH' : 'NEED_JRPC';
+  throw e;
+}
+
+module.exports = { smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

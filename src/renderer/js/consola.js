@@ -7,13 +7,23 @@
 
   function row(label, value, mono) { return h('div', { class: 'status-row' }, h('span', { class: 'muted' }, label), h('span', { class: mono ? 'mono' : '' }, value === null || value === undefined || value === '' ? '—' : value)); }
 
+  /** xbdm puede haberse marcado inactivo por un fallo puntual: se comprueba otra vez antes de abrir el asistente. */
+  async function needXbdm() {
+    if (App.state.xbdm) return true;
+    await App.checkXbdm();
+    if (App.state.xbdm) return true;
+    App.xbdmWizard();
+    return false;
+  }
+  App.needXbdm = needXbdm;
+
   async function rebootFlow(cold = true) {
-    if (!App.state.xbdm) { App.xbdmWizard(); return; }
+    if (!(await needXbdm())) return;
     const ok = await App.confirm(t(cold ? 'cons.rebootQ' : 'cons.dashQ'), t(cold ? 'cons.rebootBody' : 'cons.dashBody'), t(cold ? 'cons.reboot' : 'cons.restartDash'), { danger: cold });
     if (!ok) return;
     try {
       if (cold) { await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); setTimeout(() => App.showConnect(), 1200); }
-      else { await call(api.consola.restartDash()); App.toast(t('cons.dashRestarting')); }
+      else { App.toast(t('cons.dashRestarting')); await call(api.consola.restartDash()); App.toast(t('live.backAurora')); setTimeout(App.refreshLive, 1500); }
     } catch (err) { App.toast(err.message, true); }
   }
   App.rebootFlow = rebootFlow;
@@ -43,7 +53,7 @@
   App.enableJrpc = enableJrpc;
 
   async function shutdownFlow() {
-    if (!App.state.xbdm) { App.xbdmWizard(); return; }
+    if (!(await needXbdm())) return;
     const j = await jrpcState();
     if (!j.available) {
       if (await App.confirm(t('jrpc.needTitle'), t('jrpc.needBody'), t('jrpc.add'))) enableJrpc();
@@ -54,7 +64,7 @@
   }
 
   async function officialDash() {
-    if (!App.state.xbdm) { App.xbdmWizard(); return; }
+    if (!(await needXbdm())) return;
     if (!(await App.confirm(t('power.dashQ'), t('power.dashBody'), t('power.dash')))) return;
     try { await call(api.consola.officialDash()); App.toast(t('power.dashDone')); } catch (err) { App.toast(err.message, true); }
   }
@@ -185,7 +195,8 @@
       info.plugins.length ? info.plugins.map((p) => row(p.key, p.value || t('cons.empty'), true)) : h('p', { class: 'muted' }, t('cons.noPlugins')),
       h('div', { class: 'toolbar', style: 'margin-top:10px' }, h('button', { class: 'btn ghost', onclick: () => App.go('consola', 'dashlaunch') }, icon('gear'), t('cons.editDl')), h('button', { class: 'btn ghost', onclick: () => App.go('blue360', 'plugins') }, icon('chip'), t('cons.memmap'))));
 
-    const root = h('div', {}, head, h('div', { style: 'margin:-2px 0 14px' }, App.powerBar()), h('div', { class: 'cons-grid' }, drives, system, config));
+    const off = info.ftpOffline ? h('div', { class: 'note warn', style: 'margin:0 0 14px' }, icon('pad'), h('span', {}, t('live.infoOff'))) : null;
+    const root = h('div', {}, head, off, h('div', { style: 'margin:-2px 0 14px' }, App.powerBar()), h('div', { class: 'cons-grid' }, drives, system, config));
     if (x) jrpcState().then((j) => {
       const cell = root.querySelector('#jrpcCell');
       if (cell) cell.replaceChildren(j.available ? h('span', { class: 'pill ok' }, t('jrpc.on')) : h('button', { class: 'btn ghost', style: 'padding:3px 10px', onclick: enableJrpc }, icon('bolt'), t('jrpc.add')));

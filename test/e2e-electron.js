@@ -64,9 +64,14 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const xbdmCmds = [];
   const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => {
     const c = d.toString(); xbdmCmds.push(c);
+    const inGame = !/aurora/i.test(running);
     const m = c.match(/magicboot title="([^"]+)"/);
-    if (m) running = m[1];
+    // como la consola real: dentro de un juego magicboot contesta OK pero no hace nada
+    if (m && !inGame) running = m[1];
+    const j = c.match(/ord=420 .*params="A\\0\\A\\2\\7\/\d+\\([0-9A-F]+)00\\/);
+    if (j) running = Buffer.from(j[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\ntimestamp=0x00000000 checksum=0x00000000\r\nname="${running}"\r\n.\r\n`);
+    else if (/type=16 /.test(c)) s.write(`200- ${inGame ? 'D0000001' : '0'}\r\n`);
     else s.write('200- OK\r\n');
   }); });
   let running = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex';
@@ -258,7 +263,12 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   check(/Nebula Drift/.test(await win.locator('#confirmBody').textContent()), 'la confirmacion debe nombrar el juego que se cierra');
   await win.click('#confirmYes');
   await win.waitForFunction(() => /Cambiando/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
-  check(/Kite Kingdom/.test(running), 'xbdm no recibio el cambio: ' + running);
+  await win.waitForFunction(() => /Cambiado a|Switched/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 });
+  check(/Kite Kingdom/.test(running), 'la consola no cambio de juego: ' + running);
+  check(xbdmCmds.some((c) => /ord=420/.test(c)), 'dentro de un juego debe usar JRPC2 XamLoaderLaunchTitle');
+  await win.waitForFunction(() => /Kite Kingdom/.test(document.querySelector('#inGame').textContent) && !document.querySelector('#inGame').hidden, null, { timeout: 12000 })
+    .catch(async () => check(false, 'la cabecera debe mostrar el juego en curso: ' + await win.locator('#inGame').textContent()));
+  await shot('en-juego.png');
   await win.locator('.game').first().click();
   await win.waitForSelector('#sheet[open] .detail');
   await shot('ficha.png');

@@ -92,7 +92,42 @@
     el.title = App.state.xbdm ? t('xbdm.onTip') : t('xbdm.offTip');
   };
 
+  /* Estado en vivo: juego en curso y si el FTP de Aurora esta abierto (se cierra dentro de los juegos). */
+  let stateTimer = null;
+  App.state.live = { ftp: true, running: null };
+  App.refreshLive = async () => {
+    if (!App.state.conn) return;
+    let s;
+    try { s = await call(api.consola.state()); } catch (_) { return; }
+    if (!s.connected) return;
+    const wasFtp = App.state.live.ftp;
+    App.state.live = s;
+    if (s.xbdm !== App.state.xbdm) {
+      App.state.xbdm = s.xbdm;
+      const el = $('#xbdmState');
+      el.textContent = s.xbdm ? t('xbdm.on') : t('xbdm.off');
+      el.className = 'xbdm' + (s.xbdm ? ' on' : '');
+    }
+    const pill = $('#inGame');
+    const r = s.running;
+    const game = r && r.path && !r.isDash;
+    pill.hidden = !game && s.ftp;
+    if (!pill.hidden) {
+      const lib = App.libraryIndex ? App.libraryIndex() : [];
+      const p = (r && r.path || '').toLowerCase();
+      const g = game && (lib.find((x) => x.path.toLowerCase() === p) || (r.titleId && lib.find((x) => (x.titleId || '').toUpperCase() === r.titleId)));
+      const name = game ? (g ? (g.officialName || g.name) : (r.path.split('/').slice(-2, -1)[0] || r.titleId)) : '';
+      pill.replaceChildren(App.icon('pad'), game ? t('live.playing', { name }) : '', s.ftp ? '' : App.h('em', {}, t('live.ftpOff')));
+      pill.title = t('live.tip');
+    }
+    document.dispatchEvent(new CustomEvent('live-state', { detail: s }));
+    if (wasFtp !== s.ftp) document.dispatchEvent(new CustomEvent('live-change', { detail: s }));
+  };
+
   App.showShell = () => {
+    clearInterval(stateTimer);
+    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 6000);
+    setTimeout(App.refreshLive, 1500);
     $('#connect').hidden = true;
     $('#shell').hidden = false;
     $('#consoleHost').textContent = App.state.conn.host;
