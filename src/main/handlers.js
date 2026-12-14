@@ -1164,16 +1164,22 @@ async function startPatched(gamePath, { file: filePath, ids, titleId = null, aut
   ids = (ids || []).map(Number);
   const exe = /\.xex$/i.test(gamePath) ? gamePath.split('/').pop().toLowerCase() : 'default.xex';
   const home = () => dashPath().catch(() => null);
-  let r = await xbdm.smartLaunch(host, gamePath, { home });
-  if (r.method === 'already') {
-    // ya estaba abierto: se reinicia para parchear desde el principio
+  const isExe = (m) => m.name.toLowerCase() === exe && m.base >= 0x82000000 && m.base < 0x90000000;
+  // Hay que leer el ejecutable de la instancia NUEVA: si el juego ya estaba abierto (o hay otro con el mismo nombre de
+  // ejecutable), primero se vuelve a Aurora y se espera a que el viejo desaparezca de la memoria.
+  const before = await xbdm.running(host).catch(() => null);
+  if (before && !before.isDash) {
     const h = await home();
     if (h) await xbdm.smartLaunch(host, h, {});
-    r = await xbdm.smartLaunch(host, gamePath, { home });
+    for (let i = 0; i < 100; i++) {
+      if (!(await xbdm.modules(host).catch(() => [])).some(isExe)) break;
+      await new Promise((q) => setTimeout(q, 150));
+    }
   }
+  const r = await xbdm.smartLaunch(host, gamePath, { home });
   let mod = null;
   for (let i = 0; i < 300 && !mod; i++) {
-    mod = (await xbdm.modules(host).catch(() => [])).find((m) => m.name.toLowerCase() === exe && m.base >= 0x82000000 && m.base < 0x90000000);
+    mod = (await xbdm.modules(host).catch(() => [])).find(isExe);
     if (!mod) await new Promise((q) => setTimeout(q, 120));
   }
   if (!mod) throw new Error('El juego no termino de cargar su ejecutable');
