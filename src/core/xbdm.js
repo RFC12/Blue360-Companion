@@ -738,7 +738,7 @@ async function rpcResult(host, cmd, { timeout = 8000, quiet = false } = {}) {
   let m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
   while (m && Date.now() < end) {
     await wait(150);
-    r = await command(host, `consolefeatures buf_addr=${m[1]}`, { timeout: 5000, quiet: true });
+    r = await command(host, `consolefeatures buf_addr=0x${m[1]}`, { timeout: 5000, quiet: true });
     m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
   }
   return { code: r.code, text: (r.text || '').trim(), pending: !!m };
