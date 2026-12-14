@@ -19,7 +19,7 @@
 
   $$('.piv').forEach((b) => b.addEventListener('click', () => App.go(b.dataset.view)));
   $('#refresh').addEventListener('click', () => { App.checkXbdm(); App.go(App.state.current); });
-  $('#disconnect').addEventListener('click', async () => { await call(api.ftp.disconnect()); App.showConnect(); });
+  $('#disconnect').addEventListener('click', async () => { await call(api.ftp.disconnect()); App.showConnect({ manual: true }); });
   $('#xbdmState').addEventListener('click', () => { if (!App.state.xbdm) App.explainXbdm(); });
   $('#dockCancel').addEventListener('click', () => api.transfer.cancel());
   api.transfer.on(App.onTransfer);

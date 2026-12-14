@@ -154,6 +154,22 @@ class XboxFtp {
     return { host, port, user };
   }
 
+  /**
+   * Deja la consola como destino sin abrir el FTP (por ejemplo, porque hay un juego abierto y Aurora cerro su FTP).
+   * La primera operacion de FTP conectara sola cuando el puerto vuelva a estar abierto.
+   */
+  attach({ host, port = 21, user, password }) {
+    if (this.client) { try { this.client.close(); } catch (_) { /* nada */ } }
+    this.client = null;
+    this._cwd = null;
+    this._rootNames = null;
+    this.target = { host, port, user };
+    this._password = password;
+    this.queue = Promise.resolve();
+    this.log(`--- ${host}: FTP cerrado (juego abierto); se conectara al volver a Aurora`);
+    return this.target;
+  }
+
   async disconnect() {
     if (this.client) { try { this.client.close(); } catch (_) { /* ya cerrado */ } }
     this.client = null;

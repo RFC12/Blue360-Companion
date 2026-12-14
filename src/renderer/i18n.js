@@ -582,3 +582,49 @@ Object.assign(window.I18N.en, {
   'games.pkgNeedJrpc': 'GOD and Arcade games open through the JRPC2 plugin. You have JRPC2.xex on Hdd1: the app can add it to DashLaunch (from Aurora) and then they open with one tap, like .xex games.',
   'play.needJrpc': 'needs JRPC2',
 });
+Object.assign(window.I18N.es, {
+  'ach.unlocked': 'Logro desbloqueado · {gs} G', 'ach.title': 'Logros', 'ach.open': 'Ver los logros de este juego', 'ach.count': 'logros',
+  'ach.all': 'Todos', 'ach.got': 'Conseguidos', 'ach.left': 'Pendientes', 'ach.secret': 'Logro secreto',
+  'ach.none': 'Abre un juego en la consola y aquí verás sus logros. Cuando consigas uno, aparece al momento.',
+  'ach.off': 'Los logros en tiempo real están desactivados. Actívalos en Ajustes.',
+  'ach.notPlayed': 'Ningún perfil de la consola tiene datos de este juego todavía. Aparecerán al conseguir el primer logro.',
+  'ach.readErr': 'No se pudo leer el perfil de la consola mientras juegas: {e}',
+});
+Object.assign(window.I18N.en, {
+  'ach.unlocked': 'Achievement unlocked · {gs} G', 'ach.title': 'Achievements', 'ach.open': 'See this game’s achievements', 'ach.count': 'achievements',
+  'ach.all': 'All', 'ach.got': 'Unlocked', 'ach.left': 'Locked', 'ach.secret': 'Secret achievement',
+  'ach.none': 'Open a game on the console to see its achievements here. When you unlock one, it shows up right away.',
+  'ach.off': 'Real-time achievements are off. Turn them on in Settings.',
+  'ach.notPlayed': 'No profile on the console has data for this game yet. It will appear after the first achievement.',
+  'ach.readErr': 'Couldn’t read the console profile while playing: {e}',
+});
+Object.assign(window.I18N.es, {
+  'settings.play': 'Consola y juegos',
+  'settings.autoConnect': 'Conectar automáticamente al abrir la app', 'settings.autoConnectSub': 'Usa la última consola guardada con su contraseña. Si estás jugando, conecta igual y el FTP se activa al volver a Aurora.',
+  'settings.confirmSwitch': 'Preguntar antes de cambiar de juego', 'settings.confirmSwitchSub': 'Si lo quitas, el cambio es inmediato con un toque (el juego abierto se cierra sin guardar).',
+  'settings.achievements': 'Logros en tiempo real', 'settings.achievementsSub': 'Lee tu perfil de la consola mientras juegas y avisa al conseguir un logro. Solo lectura.',
+});
+Object.assign(window.I18N.en, {
+  'settings.play': 'Console and games',
+  'settings.autoConnect': 'Connect automatically when the app opens', 'settings.autoConnectSub': 'Uses the last saved console and its password. If you are playing, it connects anyway and FTP comes back when you return to Aurora.',
+  'settings.confirmSwitch': 'Ask before switching games', 'settings.confirmSwitchSub': 'If off, switching is instant with one tap (the open game closes without saving).',
+  'settings.achievements': 'Real-time achievements', 'settings.achievementsSub': 'Reads your console profile while you play and alerts you when you unlock one. Read-only.',
+});
+Object.assign(window.I18N.es, {
+  'connect.autoLabel': 'Conectar automáticamente a esta consola al abrir la app',
+  'connect.autoTrying': 'Conectando a tu consola {host}…', 'connect.autoWaiting': 'Tu consola {host} no responde. Lo vuelvo a intentar cada 5 segundos…',
+  'connect.autoFail': 'No se pudo conectar automáticamente: {e}', 'connect.modeGame': 'en juego (FTP en pausa)',
+});
+Object.assign(window.I18N.en, {
+  'connect.autoLabel': 'Connect to this console automatically when the app opens',
+  'connect.autoTrying': 'Connecting to your console {host}…', 'connect.autoWaiting': 'Your console {host} isn’t responding. Trying again every 5 seconds…',
+  'connect.autoFail': 'Couldn’t connect automatically: {e}', 'connect.modeGame': 'in game (FTP paused)',
+});
+Object.assign(window.I18N.es, {
+  'live.offTitle': 'Estás en un juego', 'live.offBody': 'Aurora cierra su FTP mientras juegas, así que esta sección vuelve cuando regreses a Aurora. Desde Juegos puedes cambiar de juego, ver tus logros, reiniciar o apagar.',
+  'live.toGames': 'Ir a Juegos',
+});
+Object.assign(window.I18N.en, {
+  'live.offTitle': 'You’re in a game', 'live.offBody': 'Aurora closes its FTP while you play, so this section comes back when you return to Aurora. From Games you can switch games, see your achievements, restart or power off.',
+  'live.toGames': 'Go to Games',
+});

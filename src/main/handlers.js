@@ -19,6 +19,7 @@ const xbdm = require('../core/xbdm');
 const catalog = require('../core/catalog');
 const dashlaunch = require('../core/dashlaunch');
 const aurora = require('../core/aurora');
+const { AchievementWatcher } = require('../core/achievements');
 
 function register(P) {
 const ftp = new XboxFtp();
@@ -75,7 +76,9 @@ handle('settings:get', () => {
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
   if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements'].includes(key)) throw new Error('Ajuste desconocido');
-  const s = loadSettings(); s[key] = value; saveSettings(s); return value;
+  const s = loadSettings(); s[key] = value; saveSettings(s);
+  if (key === 'achievements') achievementsOn = value !== false;
+  return value;
 });
 handle('settings:forget', (host) => { const s = loadSettings(); s.consoles = (s.consoles || []).filter((c) => c.host !== host); saveSettings(s); return true; });
 
@@ -84,16 +87,43 @@ handle('discover:scan', async () => {
   return found;
 });
 
+/** Conecta por FTP; si el FTP esta cerrado porque hay un juego abierto pero xbdm responde, entra igual (modo juego). */
+async function connectOrAttach({ host, port = 21, user, password }) {
+  if (!(await portOpen(host, port, 2500)) && await xbdm.probe(host)) {
+    ftp.attach({ host, port, user, password });
+    return 'xbdm';
+  }
+  await ftp.connect({ host, port, user, password });
+  return 'ftp';
+}
+
+/** Conexion automatica a la ultima consola guardada (con contrasena). No hace nada si esta desactivada. */
+handle('ftp:auto', async () => {
+  const s = loadSettings();
+  if (s.autoConnect === false) return { skipped: 'off' };
+  const c = (s.consoles || []).find((x) => x.password);
+  if (!c) return { skipped: 'none' };
+  const pass = decrypt(c.password);
+  if (!pass) return { skipped: 'nopass', host: c.host };
+  const port = c.port || 21;
+  const reachable = (await portOpen(c.host, port, 2500)) || (await xbdm.probe(c.host));
+  if (!reachable) return { skipped: 'offline', host: c.host };
+  const mode = await connectOrAttach({ host: c.host, port, user: c.user || 'xboxftp', password: pass });
+  c.lastSeen = new Date().toISOString();
+  saveSettings(s);
+  return { host: c.host, port, user: c.user, mode };
+});
+
 handle('ftp:connect', async ({ host, port = 21, user, password, remember }) => {
   const s = loadSettings();
   const saved = (s.consoles || []).find((c) => c.host === host);
   const pass = password || (saved ? decrypt(saved.password) : null);
   if (!pass) throw new Error('Escribe la contrasena del FTP de la consola');
-  await ftp.connect({ host, port, user, password: pass });
+  const mode = await connectOrAttach({ host, port, user, password: pass });
   s.consoles = (s.consoles || []).filter((c) => c.host !== host);
   s.consoles.unshift({ host, port, user, name: saved && saved.name, lastSeen: new Date().toISOString(), password: remember ? encrypt(pass) : null });
   saveSettings(s);
-  return { host, port, user };
+  return { host, port, user, mode };
 });
 handle('ftp:disconnect', () => ftp.disconnect());
 handle('ftp:list', (dir) => ftp.list(dir));
@@ -394,6 +424,17 @@ async function dashPath() {
   if (!p) { const a = (loadLib().items || []).find((g) => /\/aurora\.xex$/i.test(g.path)); p = a ? a.path : null; }
   return p;
 }
+
+/* ---------------- Logros en tiempo real ---------------- */
+let achievementsOn = loadSettings().achievements !== false;
+const watcher = new AchievementWatcher({
+  host: () => (achievementsOn && ftp.target ? ftp.target.host : null),
+  onUnlock: (ev) => { ftp.log(`logro: ${ev.gamertag} · ${ev.name} (${ev.gamerscore} G)`); send('achievement', ev); },
+  onState: (st) => send('achievements:state', st),
+});
+watcher.start();
+handle('achievements:get', () => watcher.state);
+handle('achievements:refresh', () => watcher.tick());
 
 handle('console:state', async () => {
   if (!ftp.target) return { connected: false };

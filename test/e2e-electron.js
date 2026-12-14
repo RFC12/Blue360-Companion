@@ -13,6 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const { start, xexWithTitle, stfs } = require('./helpers/xboxserver');
+const { buildStfs, buildGpd } = require('./helpers/stfswrite');
 
 const out = path.resolve(process.argv[2] || 'build/e2e');
 const ART = path.join(__dirname, 'fixtures', 'demo-art');
@@ -62,6 +63,16 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
 
   /* ---------- xbdm falso ---------- */
   const xbdmCmds = [];
+  // perfil de la consola con los logros de Kite Kingdom (TitleID D0000002 en este xbdm falso)
+  const medal = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'icon.png'));
+  const kiteAchs = [
+    { id: 1, name: 'Primer vuelo', desc: 'Despegaste por primera vez', gs: 10, unlocked: true, image: medal },
+    { id: 2, name: 'Rey del viento', desc: 'Ganaste la copa de cometas', locked: 'Gana la copa', gs: 50, unlocked: false, image: medal },
+    { id: 3, name: 'Coleccionista', desc: '', locked: 'Reúne 100 cintas', gs: 30, unlocked: false },
+  ];
+  const profile = { ver: 1, pkg: null };
+  const makeProfile = () => { profile.pkg = buildStfs([{ name: 'Account', data: Buffer.alloc(404, 1) }, { name: 'D0000002.gpd', data: buildGpd(kiteAchs, { titleName: 'Kite Kingdom' }) }], { displayName: 'RogerRGH', pad: 120 }); profile.ver++; };
+  makeProfile();
   const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => {
     const c = d.toString(); xbdmCmds.push(c);
     const inGame = !/aurora/i.test(running);
@@ -72,8 +83,16 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
     if (j) running = Buffer.from(j[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/\d+\\([0-9A-F]+)00\\/);
     if (k) running = Buffer.from(k[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
+    const dl = c.match(/^dirlist name="(.*)"/);
+    if (dl) {
+      const dir = dl[1].replace(/\\$/, '');
+      if (/^Hdd1:\\Content$/i.test(dir)) return s.write('202- multiline response follows\r\nname="E0000ABCDEF12345" sizehi=0x0 sizelo=0x0 directory\r\n.\r\n');
+      if (/00010000$/.test(dir)) return s.write(`202- multiline response follows\r\nname="E0000ABCDEF12345" sizehi=0x0 sizelo=0x${profile.pkg.length.toString(16)} changehi=0x01dc0000 changelo=0x${(profile.ver * 0x1000000).toString(16)}\r\n.\r\n`);
+      return s.write('402- file not found\r\n');
+    }
+    if (/^getfile name=/.test(c)) { const len = Buffer.alloc(4); len.writeUInt32LE(profile.pkg.length); return s.write(Buffer.concat([Buffer.from('203- binary response follows\r\n'), len, profile.pkg])); }
     if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\ntimestamp=0x00000000 checksum=0x00000000\r\nname="${running}"\r\n.\r\n`);
-    else if (/type=16 /.test(c)) s.write(`200- ${inGame ? (/kite/i.test(running) ? 'D0000002' : /0000000000000000/.test(running) ? 'D0000003' : 'D0000001') : '0'}\r\n`);
+    else if (/type=16 /.test(c)) s.write(`200- ${inGame ? (/kite/i.test(running) ? 'D0000002' : /D0000005/.test(running) ? 'D0000005' : /0000000000000000/.test(running) ? 'D0000003' : 'D0000001') : '0'}\r\n`);
     else s.write('200- OK\r\n');
   }); });
   let running = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex';
@@ -97,8 +116,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   fs.mkdirSync(path.join(userData, 'arte'), { recursive: true });
   for (const f of fs.readdirSync(ART)) fs.copyFileSync(path.join(ART, f), path.join(userData, 'arte', f));
   const app = await electron.launch({
-    args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu'],
-    env: { ...process.env, BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
+    env: { ...process.env, COMPANION_E2E: '1', BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win = await app.firstWindow();
   await win.setViewportSize({ width: 1360, height: 860 }).catch(() => {});
@@ -270,11 +289,59 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.waitForFunction(() => /Kite Kingdom/.test(document.querySelector('#inGame').textContent) && !document.querySelector('#inGame').hidden, null, { timeout: 12000 })
     .catch(async () => check(false, 'la cabecera debe mostrar el juego en curso: ' + await win.locator('#inGame').textContent()));
   await shot('en-juego.png');
+
+  // Logros: la tarjeta muestra el progreso y al conseguir uno aparece el aviso al momento
+  await win.waitForSelector('.now-playing .ach-chip', { timeout: 15000 });
+  check(/1\/3/.test(await win.locator('.now-playing .ach-chip').textContent()), 'el progreso de logros debe ser 1/3');
+  kiteAchs[1].unlocked = true;
+  makeProfile();
+  await win.waitForSelector('#achPop:not([hidden])', { timeout: 15000 });
+  check(/Rey del viento/.test(await win.locator('#achPop').textContent()), 'el aviso debe nombrar el logro');
+  check(/50 G/.test(await win.locator('#achPop').textContent()), 'el aviso debe mostrar los puntos');
+  await shot('logro.png');
+  await win.locator('#achPop').click();
+  await win.waitForSelector('#sheet[open] .ach-row');
+  check((await win.locator('#sheet .ach-row.got').count()) === 2, 'la lista debe tener 2 conseguidos');
+  await shot('logros-lista.png');
+  await win.keyboard.press('Escape');
+
+  // GOD (Frostline) desde un juego: un toque, sin volver a preguntar, con XamContentLaunchImageFromFileInternal
+  await win.locator('.now-playing .btn.primary').click();
+  await win.waitForSelector('#sheet[open] .qs-item');
+  await win.locator('.qs-item', { hasText: 'Frostline' }).first().click();
+  await win.waitForSelector('#confirm[open]');
+  await win.locator('#confirmBody input[type=checkbox]').check();
+  await win.click('#confirmYes');
+  await win.waitForFunction(() => /Cambiado a/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 });
+  check(/D0000005/.test(running) && xbdmCmds.some((c) => /ord=599/.test(c)), 'el GOD debe abrirse con ord=599: ' + running);
+  check(await win.evaluate(() => App.state.confirmSwitch === false), 'la casilla debe desactivar la pregunta');
   await win.locator('.game').first().click();
   await win.waitForSelector('#sheet[open] .detail');
   await shot('ficha.png');
 
+  // Conexion automatica: se guarda la consola con contrasena y la app entra sola al abrirse otra vez
+  const saved = await win.evaluate((p) => window.companion.ftp.connect({ host: '127.0.0.1', port: p, user: 'xboxftp', password: 'secreto', remember: true }), port);
+  check(saved.ok, 'no conecta con recordar: ' + saved.error);
   await app.close();
+  const app2 = await electron.launch({
+    args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
+    env: { ...process.env, COMPANION_E2E: '1', BLUE360_XBDM_PORT: String(xbdm.address().port) },
+  });
+  const win2 = await app2.firstWindow();
+  win2.on('pageerror', (e) => errors.push(String(e)));
+  const hasPass = await win2.evaluate(async () => (await window.companion.settings.get()).data.consoles.some((c) => c.hasPassword));
+  if (hasPass) {
+    await win2.waitForSelector('#shell:not([hidden])', { timeout: 15000 });
+    check(!(await win2.locator('#connectBtn').isVisible()), 'debe entrar sin pulsar Conectar');
+    await sleep(600);
+    await win2.screenshot({ path: path.join(out, 'auto-conectado.png') }).catch(() => {});
+    console.log('auto-conexion: OK');
+  } else {
+    console.log('auto-conexion: este entorno no cifra contrasenas (sin llavero); se omite');
+  }
+  // vista movil (Android): mismo interfaz a 390 px
+  await win2.setViewportSize({ width: 390, height: 844 }).catch(() => {});
+  await app2.close();
   await server.close();
   xbdm.close();
   if (errors.length) { console.error('Errores en la ventana:', errors); process.exit(1); }

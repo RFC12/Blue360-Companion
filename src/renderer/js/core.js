@@ -255,7 +255,16 @@
   }
   addEventListener('resize', placeGlow);
   App.loading = () => h('div', { class: 'loading' }, h('div', { class: 'scan-ring busy' }, h('i'), h('i'), h('i'), h('i')), t('common.loading'));
-  App.errorBox = (err) => h('div', { class: 'callout' }, App.icon('warn'), h('div', {}, h('b', {}, t('common.errorTitle')), h('p', {}, err.message || String(err))));
+  App.errorBox = (err) => {
+    if (err && (err.code === 'FTP_OFFLINE' || /FTP no responde/.test(err.message || ''))) {
+      // juego abierto: el FTP de Aurora esta cerrado; se explica y se ofrece lo que si funciona
+      return h('div', { class: 'callout game' }, App.icon('pad'), h('div', {}, h('b', {}, t('live.offTitle')), h('p', {}, t('live.offBody')),
+        h('div', { class: 'toolbar' },
+          h('button', { class: 'btn primary', onclick: () => App.go('games') }, App.icon('pad'), t('live.toGames')),
+          h('button', { class: 'btn ghost', onclick: () => App.rebootFlow && App.rebootFlow(false) }, App.icon('home'), t('power.aurora')))));
+    }
+    return h('div', { class: 'callout' }, App.icon('warn'), h('div', {}, h('b', {}, t('common.errorTitle')), h('p', {}, err.message || String(err))));
+  };
   App.pageHead = (title, sub, ...actions) => h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, title), sub ? h('p', {}, sub) : null), h('span', { class: 'grow' }), actions.length ? h('div', { class: 'toolbar' }, actions) : null);
 
   let navSeq = 0;

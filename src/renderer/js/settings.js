@@ -54,7 +54,18 @@
     auto.addEventListener('change', async () => { App.state.autoUpdate = auto.checked; await call(api.update.setAuto(auto.checked)); });
     const checkBtn = h('button', { class: 'btn primary', onclick: async () => { checkBtn.disabled = true; await App.checkUpdates({ silent: false }); checkBtn.disabled = false; } }, icon('refresh'), t('upd.check'));
 
+    const toggle = (key, label, sub) => {
+      const cb = h('input', { type: 'checkbox', checked: s[key] !== false });
+      cb.addEventListener('change', async () => { App.state[key] = cb.checked; await call(api.settings.set(key, cb.checked)); });
+      return h('label', { class: 'check big' }, cb, h('span', {}, h('b', {}, label), h('small', { class: 'muted' }, sub)));
+    };
+    const play = h('section', { class: 'card' }, h('h3', {}, t('settings.play')),
+      toggle('autoConnect', t('settings.autoConnect'), t('settings.autoConnectSub')),
+      toggle('confirmSwitch', t('settings.confirmSwitch'), t('settings.confirmSwitchSub')),
+      toggle('achievements', t('settings.achievements'), t('settings.achievementsSub')));
+
     return h('div', {}, App.pageHead(t('settings.title')), h('div', { class: 'settings' },
+      play,
       h('section', { class: 'card' }, h('h3', {}, t('upd.title')), h('p', { class: 'muted' }, t('upd.sub', { v: info.version })),
         h('div', { class: 'toolbar' }, checkBtn, h('label', { class: 'check' }, auto, t('upd.auto')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.theme')), h('p', { class: 'muted' }, t('settings.themeSub')), themes),

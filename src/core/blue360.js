@@ -3,7 +3,7 @@
  * Todo lo que es especifico de Blue360 en la consola: estado de la instalacion, mapa de memoria de los plugins,
  * instalacion con respaldo, registros y fuentes de descarga (Releases de GitHub).
  */
-const https = require('node:https');
+const net = require('./net');
 const crypto = require('node:crypto');
 const posix = require('node:path').posix;
 const ini = require('./launchini');
@@ -185,50 +185,18 @@ async function setPluginEnabled(ftp, iniPath, line, enabled, { backup }) {
 
 /* ---------------- GitHub Releases ---------------- */
 
-function getJson(url) {
-  return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'Blue360-Companion', Accept: 'application/vnd.github+json' } }, (res) => {
-      let body = '';
-      res.on('data', (d) => { body += d; });
-      res.on('end', () => {
-        if (res.statusCode === 404) return resolve(null);
-        if (res.statusCode === 403 || res.statusCode === 429) return reject(new Error('limite de consultas de GitHub'));
-        if (res.statusCode !== 200) return reject(new Error(`codigo ${res.statusCode}`));
-        try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
-      });
-    }).on('error', reject);
-  });
+// Todo el trafico a Internet pasa por net.js: en Android se sustituye por la pila HTTP del sistema.
+async function getJson(url) {
+  try { return await net.getJson(url, { headers: { Accept: 'application/vnd.github+json' } }); } catch (e) {
+    if (e.status === 404) return null;
+    if (e.status === 403 || e.status === 429) throw new Error('limite de consultas de GitHub');
+    throw e;
+  }
 }
-
-function getBuffer(url, onProgress, redirects = 5) {
-  return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'Blue360-Companion', Accept: 'application/octet-stream' } }, (res) => {
-      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
-        res.resume();
-        return resolve(getBuffer(res.headers.location, onProgress, redirects - 1));
-      }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`Descarga fallida (${res.statusCode})`)); }
-      const total = Number(res.headers['content-length'] || 0);
-      const chunks = [];
-      let got = 0;
-      res.on('data', (d) => { chunks.push(d); got += d.length; if (onProgress && total) onProgress(got / total); });
-      res.on('end', () => resolve(Buffer.concat(chunks)));
-    }).on('error', reject);
-  });
-}
-
+const getBuffer = (url, onProgress) => net.getBuffer(url, { onProgress: onProgress && ((f) => onProgress(f)), timeout: 60000, headers: { Accept: 'application/octet-stream' } });
 /** true si la URL existe (sigue redirecciones). */
-function headOk(url, redirects = 5) {
-  return new Promise((resolve, reject) => {
-    const req = https.request(url, { method: 'HEAD', headers: { 'User-Agent': 'Blue360-Companion' } }, (res) => {
-      res.resume();
-      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) return resolve(headOk(res.headers.location, redirects - 1));
-      resolve(res.statusCode === 200);
-    });
-    req.on('error', reject);
-    req.setTimeout(8000, () => req.destroy(new Error('timeout')));
-    req.end();
-  });
+async function headOk(url) {
+  try { await net.getBuffer(url, { timeout: 8000, maxBytes: 64 * 1024 * 1024 }); return true; } catch (e) { if (e.status) return false; throw e; }
 }
 
 /** Ultimo Release (incluye pre-releases) de cada fuente con sus .xex. */

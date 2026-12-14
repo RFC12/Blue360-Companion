@@ -10,7 +10,7 @@ const { register } = require('./handlers');
 
 // La carpeta de datos se mantiene aunque la app cambio de nombre (Blue360 Companion -> 360 Companion):
 // asi se conservan consolas guardadas, biblioteca, caratulas y respaldos.
-app.setPath('userData', path.join(app.getPath('appData'), 'Blue360 Companion'));
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'Blue360 Companion'));
 
 let win = null;
 
@@ -67,6 +67,8 @@ const platform = {
 
 let ctx = null;
 app.whenReady().then(() => {
+  // Solo en las pruebas automaticas de Linux (sin llavero): permite guardar la contrasena para probar la conexion automatica
+  if (process.env.COMPANION_E2E === '1' && process.platform === 'linux' && safeStorage.setUsePlainTextEncryption) safeStorage.setUsePlainTextEncryption(true);
   ctx = register(platform);
   createWindow();
   updater.init((p) => platform.send('update', p));

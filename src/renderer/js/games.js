@@ -113,7 +113,8 @@
       h('div', { class: 'np-text' },
         h('span', { class: 'np-live' }, h('i'), t('play.now')),
         h('strong', {}, nameOf(playing)),
-        h('span', { class: 'muted mono' }, playing.titleId ? `${playing.titleId} · ${playing.path}` : playing.path)),
+        h('span', { class: 'muted mono' }, playing.titleId ? `${playing.titleId} · ${playing.path}` : playing.path),
+        App.achChip && App.achChip()),
       h('div', { class: 'np-actions' },
         h('button', { class: 'btn primary', onclick: quickSwitch }, icon('flow'), t('play.switchBtn')),
         h('button', { class: 'btn ghost', onclick: () => App.rebootFlow(false) }, icon('home'), t('play.exit'))));
@@ -152,6 +153,7 @@
   }
   App.quickSwitch = quickSwitch;
   // la cabecera consulta la consola cada pocos segundos: se reutiliza para la tarjeta "Jugando ahora"
+  document.addEventListener('ach-state', () => paintPlaying());
   document.addEventListener('live-state', (e) => { if (playBox && playBox.isConnected) { playing = e.detail.running; paintPlaying(); } });
 
   App.libraryIndex = () => items;

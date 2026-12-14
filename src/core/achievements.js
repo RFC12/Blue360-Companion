@@ -1,0 +1,143 @@
+'use strict';
+/*
+ * Logros en tiempo real.
+ *
+ * Cuando consigues un logro, la consola lo guarda en tu perfil (un paquete STFS en Hdd1:\Content\<XUID>\FFFE07D1\00010000\)
+ * dentro del archivo <TitleID>.gpd del juego. Mientras juegas, el FTP de Aurora esta cerrado, asi que se lee por xbdm:
+ *   1. TitleID del juego en curso (JRPC2), 2. fecha del archivo del perfil (dirlist),
+ *   3. si cambio, se descarga el perfil (getfile) y se compara la lista de logros con la anterior.
+ * Solo lectura: nunca se modifica el perfil.
+ */
+const xbdm = require('./xbdm');
+const { StfsReader } = require('./stfsread');
+const { parseGpd, imageUri } = require('./gpd');
+
+const PROFILE_DASH = 'FFFE07D1';
+const PROFILE_TYPE = '00010000';
+const DASH_TITLES = new Set(['00000000', 'FFFE07D1', 'FFFE07DE']);
+
+class AchievementWatcher {
+  /**
+   * @param {object} o
+   * @param {() => string|null} o.host
+   * @param {(ev:object) => void} o.onUnlock   nuevo logro conseguido
+   * @param {(st:object) => void} [o.onState]  estado actualizado (lista del juego en curso)
+   * @param {number} [o.interval] ms entre comprobaciones
+   */
+  constructor({ host, onUnlock, onState = () => {}, interval = 4000, drives = ['Hdd1'] }) {
+    this.host = host;
+    this.onUnlock = onUnlock;
+    this.onState = onState;
+    this.interval = interval;
+    this.drives = drives;
+    this.timer = null;
+    this.busy = false;
+    this.profiles = null; // [{ xuid, path, changed, size, readAt, gamertag }]
+    this.profilesAt = 0;
+    this.baseline = new Map(); // `${xuid}:${titleId}` -> Set(ids desbloqueados)
+    this.state = { titleId: null, profiles: [], error: null, at: 0 };
+  }
+
+  start() {
+    if (this.timer) return;
+    const loop = async () => {
+      await this.tick().catch((e) => { this.state.error = e.message; });
+      this.timer = setTimeout(loop, this.interval);
+    };
+    this.timer = setTimeout(loop, 500);
+  }
+
+  stop() { clearTimeout(this.timer); this.timer = null; this.profiles = null; }
+
+  async findProfiles(host) {
+    const out = [];
+    for (const d of this.drives) {
+      let dirs = [];
+      try { dirs = await xbdm.dirlist(host, `${d}:\\Content`); } catch (_) { continue; }
+      for (const e of dirs.filter((x) => x.isDir && /^E[0-9A-F]{15}$/i.test(x.name))) {
+        const folder = `${d}:\\Content\\${e.name}\\${PROFILE_DASH}\\${PROFILE_TYPE}`;
+        const files = await xbdm.dirlist(host, folder).catch(() => []);
+        for (const f of files.filter((x) => !x.isDir)) out.push({ xuid: e.name.toUpperCase(), folder, path: `${folder}\\${f.name}`, file: f.name, changed: 0, size: 0, readAt: 0 });
+      }
+    }
+    return out;
+  }
+
+  /** Una comprobacion. Devuelve el estado (tambien se emite por onState). */
+  async tick() {
+    if (this.busy) return this.state;
+    const host = this.host();
+    if (!host) return this.state;
+    this.busy = true;
+    try {
+      const titleId = await xbdm.titleNow(host);
+      if (!titleId || DASH_TITLES.has(titleId)) {
+        if (this.state.titleId) { this.state = { titleId: null, profiles: [], error: null, at: Date.now() }; this.onState(this.state); }
+        return this.state;
+      }
+      if (!this.profiles || Date.now() - this.profilesAt > 120000) {
+        const found = await this.findProfiles(host);
+        const old = new Map((this.profiles || []).map((p) => [p.path, p]));
+        this.profiles = found.map((p) => old.get(p.path) || p);
+        this.profilesAt = Date.now();
+      }
+      const titleChanged = this.state.titleId !== titleId;
+      const result = [];
+      let dirty = titleChanged;
+      for (const p of this.profiles) {
+        const listing = await xbdm.dirlist(host, p.folder).catch(() => []);
+        const meta = listing.find((f) => f.name === p.file);
+        const changed = !meta || meta.changed !== p.changed || meta.size !== p.size;
+        // se relee si el archivo cambio, al cambiar de juego, o cada 30 s por si la fecha no se actualiza
+        if (!(changed || titleChanged || Date.now() - p.readAt > 30000) && p.last && p.last.titleId === titleId) { result.push(p.last); continue; }
+        let pkg;
+        try { pkg = new StfsReader(await xbdm.getFile(host, p.path, { timeout: 20000 })); } catch (e) {
+          result.push({ xuid: p.xuid, gamertag: p.gamertag || p.xuid, titleId, error: e.message });
+          continue;
+        }
+        p.readAt = Date.now();
+        dirty = true;
+        if (meta) { p.changed = meta.changed; p.size = meta.size; }
+        p.gamertag = pkg.displayName || p.xuid;
+        const gpdEntry = pkg.find(`${titleId}.gpd`);
+        if (!gpdEntry) { p.last = { xuid: p.xuid, gamertag: p.gamertag, titleId, played: false }; result.push(p.last); continue; }
+        const g = parseGpd(pkg.read(gpdEntry));
+        const key = `${p.xuid}:${titleId}`;
+        const now = new Set(g.achievements.filter((a) => a.unlocked).map((a) => a.id));
+        const before = this.baseline.get(key);
+        if (before) {
+          for (const a of g.achievements) {
+            if (a.unlocked && !before.has(a.id)) {
+              this.onUnlock({
+                xuid: p.xuid, gamertag: p.gamertag, titleId, titleName: g.titleName,
+                id: a.id, name: a.name, description: a.description, gamerscore: a.gamerscore,
+                unlockedAt: a.unlockedAt ? a.unlockedAt.toISOString() : new Date().toISOString(),
+                icon: imageUri(g.images.get(a.imageId)),
+                unlockedCount: g.unlockedCount, total: g.total, gamerscoreNow: g.gamerscore, gamerscoreTotal: g.gamerscoreTotal,
+              });
+            }
+          }
+        }
+        this.baseline.set(key, now);
+        p.last = {
+          xuid: p.xuid, gamertag: p.gamertag, titleId, played: true, titleName: g.titleName,
+          unlockedCount: g.unlockedCount, total: g.total, gamerscore: g.gamerscore, gamerscoreTotal: g.gamerscoreTotal,
+          list: g.achievements.map((a) => ({
+            id: a.id, name: a.name, description: a.unlocked ? a.description : a.lockedDescription, gamerscore: a.gamerscore,
+            unlocked: a.unlocked, unlockedAt: a.unlockedAt ? a.unlockedAt.toISOString() : null, icon: a.unlocked ? imageUri(g.images.get(a.imageId)) : null,
+          })),
+        };
+        result.push(p.last);
+      }
+      // el perfil que jugo a este juego primero
+      result.sort((a, b) => (b.played ? 1 : 0) - (a.played ? 1 : 0) || (b.unlockedCount || 0) - (a.unlockedCount || 0));
+      this.state = { titleId, profiles: result, error: null, at: Date.now() };
+      if (dirty) this.onState(this.state); // solo se avisa a la interfaz cuando algo cambio
+      return this.state;
+    } finally {
+      this.busy = false;
+    }
+  }
+}
+
+module.exports = { AchievementWatcher, DASH_TITLES };

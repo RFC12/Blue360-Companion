@@ -45,6 +45,7 @@
           <input id="password" type="password">
         </div>
         <label class="check wide"><input type="checkbox" id="remember" checked><span data-t="connect.remember"></span></label>
+        <label class="check wide"><input type="checkbox" id="autoConnect" checked><span data-t="connect.autoLabel"></span></label>
         <p class="form-error wide" id="loginError" role="alert" hidden></p>
         <button class="btn primary big wide" type="submit" id="connectBtn" data-t="connect.button"></button>
       </form>
@@ -97,6 +98,7 @@
     <div id="confirmBody"></div>
     <div class="dialog-actions"><button class="btn ghost" value="no" id="confirmNo"></button><button class="btn primary" value="yes" id="confirmYes"></button></div>
   </dialog>
+  <div class="ach-pop" id="achPop" role="status" aria-live="polite" hidden></div>
   <dialog class="modal wide" id="sheet"><div id="sheetBody"></div></dialog>
 
   <!-- Iconos (trazo 1.75 px, dibujados para esta app) -->
@@ -139,6 +141,7 @@
     <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 0 16c1.2 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.4-2.2H17a3.5 3.5 0 0 0 3.5-3.5C20.5 7.6 16.7 4 12 4z"/><circle cx="8" cy="11" r="1"/><circle cx="11" cy="7.8" r="1"/><circle cx="15.2" cy="8.4" r="1"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M17 13.5V19H5V7h5.5"/></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="5.5"/><path d="M8.5 9.8 6 3.5h4l2 4.5 2-4.5h4l-2.5 6.3"/><path d="m12 12 .9 1.8 2 .3-1.45 1.4.35 2L12 16.6l-1.8.9.35-2-1.45-1.4 2-.3z"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3.5 5.5 13.5H11l-1 7 7.5-10H12z"/></symbol>
   </svg>
   <script src="i18n.js"></script>
@@ -154,6 +157,7 @@
   <script src="js/store.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/update.js"></script>
+  <script src="js/achievements.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

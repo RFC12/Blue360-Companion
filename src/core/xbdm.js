@@ -78,7 +78,8 @@ function toDevicePath(ftpPath) {
 }
 
 /** Envia un comando y devuelve {code, text, lines} (las respuestas 202 traen varias lineas hasta "."). */
-async function command(host, cmd, { timeout = 6000 } = {}) {
+async function command(host, cmd, { timeout = 6000, quiet = false } = {}) {
+  const log = quiet ? () => {} : logger;
   let c;
   try { c = await open(host); } catch (_) {
     const e = new Error('La consola no tiene xbdm activo (puerto 730).');
@@ -86,10 +87,10 @@ async function command(host, cmd, { timeout = 6000 } = {}) {
     throw e;
   }
   try {
-    logger(`xbdm> ${cmd}`);
+    log(`xbdm> ${cmd}`);
     c.sock.write(`${cmd}\r\n`);
     const first = await c.readLine(timeout);
-    logger(`xbdm< ${first}`);
+    log(`xbdm< ${first}`);
     const code = parseInt(first.slice(0, 3), 10);
     const lines = [];
     if (code === 202) {
@@ -265,11 +266,11 @@ function fromConsolePath(p) {
  */
 async function running(host) {
   let r;
-  try { r = await command(host, 'xbeinfo running', { timeout: 4000 }); } catch (e) { if (e.code === 'NO_XBDM') return null; throw e; }
+  try { r = await command(host, 'xbeinfo running', { timeout: 4000, quiet: true }); } catch (e) { if (e.code === 'NO_XBDM') return null; throw e; }
   let name = null;
   for (const l of [r.text, ...(r.lines || [])]) { const kv = parseKv(l || ''); if (kv.name) { name = kv.name; break; } }
   const out = { consolePath: name, path: fromConsolePath(name), titleId: null };
-  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000 }).catch(() => null);
+  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000, quiet: true }).catch(() => null);
   const v = j && j.code === 200 ? (j.text || '').trim().split(/\s+/).pop() : '';
   out.jrpc = /^(0x)?[0-9a-f]{1,8}$/i.test(v);
   if (out.jrpc && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
@@ -309,7 +310,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** TitleID en ejecucion por JRPC2 (una sola orden, rapida). null si no responde. */
 async function titleNow(host) {
-  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 2000 }).catch(() => null);
+  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 2000, quiet: true }).catch(() => null);
   const v = j && j.code === 200 ? (j.text || '').trim().split(/\s+/).pop() : '';
   return /^(0x)?[0-9a-f]{1,8}$/i.test(v) ? parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0') : null;
 }
@@ -399,4 +400,69 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null } = {}) 
   throw e;
 }
 
-module.exports = { contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/* ---------------- Archivos por xbdm (funciona tambien dentro de los juegos, cuando el FTP de Aurora esta cerrado) ---------------- */
+
+/** Lista una carpeta: [{ name, size, isDir, changed (ms) }]. Ruta de consola: Hdd1:\Content\ */
+async function dirlist(host, consoleDir, opts = {}) {
+  const dir = consoleDir.endsWith('\\') ? consoleDir : `${consoleDir}\\`;
+  const r = await command(host, `dirlist name="${dir}"`, { timeout: 5000, quiet: true, ...opts });
+  if (r.code !== 202) { const e = new Error(`xbdm no pudo listar ${dir} (${r.code} ${r.text})`); e.code = r.code; throw e; }
+  return r.lines.map((l) => {
+    const kv = parseKv(l);
+    if (!kv.name) return null;
+    const n = (k) => (kv[k] ? parseInt(kv[k], 16) >>> 0 : 0);
+    const ft = n('changehi') * 4294967296 + n('changelo');
+    return { name: kv.name, size: n('sizehi') * 4294967296 + n('sizelo'), isDir: /\bdirectory\b/.test(l), changed: ft ? ft / 10000 - 11644473600000 : 0 };
+  }).filter(Boolean);
+}
+
+/**
+ * Descarga un archivo con "getfile": respuesta "203- binary response follows", 4 bytes de longitud (LE) y los datos.
+ */
+function getFile(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 1024, port = PORT } = {}) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host, port });
+    let buf = Buffer.alloc(0);
+    let stage = 'greet';
+    let need = 0;
+    const timer = setTimeout(() => fail(new Error('xbdm dejo de responder al leer el archivo')), timeout);
+    function fail(e) { clearTimeout(timer); sock.destroy(); reject(e); }
+    function line() {
+      const i = buf.indexOf('\r\n');
+      if (i < 0) return null;
+      const l = buf.toString('latin1', 0, i);
+      buf = buf.subarray(i + 2);
+      return l;
+    }
+    sock.on('error', (e) => fail(Object.assign(new Error('La consola no tiene xbdm activo (puerto 730).'), { code: 'NO_XBDM', cause: e })));
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {
+        if (stage === 'greet') {
+          const l = line(); if (l === null) return;
+          if (!/^20[01]-/.test(l)) return fail(new Error(`Saludo inesperado de xbdm: ${l}`));
+          sock.write(`getfile name="${consolePath}"\r\n`);
+          stage = 'resp';
+        } else if (stage === 'resp') {
+          const l = line(); if (l === null) return;
+          if (!/^203-/.test(l)) { const e = new Error(`xbdm no entrego ${consolePath}: ${l}`); e.code = parseInt(l, 10); return fail(e); }
+          stage = 'len';
+        } else if (stage === 'len') {
+          if (buf.length < 4) return;
+          need = buf.readUInt32LE(0);
+          buf = buf.subarray(4);
+          if (need > maxBytes) return fail(new Error(`${consolePath} es demasiado grande (${need} bytes)`));
+          stage = 'data';
+        } else {
+          if (buf.length < need) return;
+          clearTimeout(timer);
+          const out = Buffer.from(buf.subarray(0, need));
+          sock.destroy();
+          return resolve(out);
+        }
+      }
+    });
+  });
+}
+
+module.exports = { dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

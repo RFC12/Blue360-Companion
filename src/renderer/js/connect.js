@@ -61,9 +61,11 @@
     btn.textContent = t('connect.connecting');
     const host = $('#host').value.trim();
     try {
-      await call(api.ftp.connect({ host, user: $('#user').value.trim(), password: $('#password').value, remember: $('#remember').checked }));
+      const r = await call(api.ftp.connect({ host, user: $('#user').value.trim(), password: $('#password').value, remember: $('#remember').checked }));
       $('#password').value = '';
-      App.state.conn = { host, server: (found.get(host) || {}).server || 'FTP' };
+      const auto = $('#autoConnect');
+      if (auto && auto.checked !== (App.state.autoConnect !== false)) { App.state.autoConnect = auto.checked; call(api.settings.set('autoConnect', auto.checked)).catch(() => {}); }
+      App.state.conn = { host, server: r.mode === 'xbdm' ? t('connect.modeGame') : (found.get(host) || {}).server || 'FTP' };
       App.showShell();
     } catch (ex) {
       err.textContent = ex.message;
@@ -74,13 +76,57 @@
     }
   }
 
-  App.showConnect = () => {
+  App.showConnect = ({ manual = false } = {}) => {
     App.state.conn = null;
     App.dropTarget = null;
     $('#shell').hidden = true;
     $('#connect').hidden = false;
+    if (manual) autoStopped = true; // al desconectar a mano no se vuelve a entrar solo
     scan();
+    if (!autoStopped) autoConnect();
   };
+
+  /* ---------- Conexion automatica a la consola conocida ---------- */
+  let autoStopped = false;
+  let autoTimer = null;
+  function autoBanner(text, { busy = true } = {}) {
+    let el = $('#autoBanner');
+    if (!el) {
+      el = h('div', { class: 'auto-banner', id: 'autoBanner', role: 'status' });
+      $('#loginForm').before(el);
+    }
+    el.replaceChildren(h('span', { class: 'spin' + (busy ? '' : ' idle') }), h('span', {}, text),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { autoStopped = true; clearTimeout(autoTimer); el.remove(); } }, t('common.cancel')));
+    el.hidden = false;
+  }
+  async function autoConnect() {
+    clearTimeout(autoTimer);
+    if (autoStopped || App.state.autoConnect === false || $('#connect').hidden) return;
+    const saved = App.saved.find((s) => s.hasPassword);
+    if (!saved) return;
+    autoBanner(t('connect.autoTrying', { host: saved.host }));
+    let r;
+    try { r = await call(api.ftp.auto()); } catch (ex) {
+      autoBanner(t('connect.autoFail', { e: ex.message }), { busy: false });
+      autoStopped = true;
+      return;
+    }
+    if (autoStopped) return;
+    if (r && r.host && r.mode) {
+      const el = $('#autoBanner'); if (el) el.remove();
+      App.state.conn = { host: r.host, server: r.mode === 'xbdm' ? t('connect.modeGame') : 'Aurora' };
+      App.showShell();
+      return;
+    }
+    if (r && r.skipped === 'offline') {
+      // la consola esta apagada o fuera de la red: se vuelve a probar sin molestar
+      autoBanner(t('connect.autoWaiting', { host: r.host }));
+      autoTimer = setTimeout(autoConnect, 5000);
+      return;
+    }
+    const el = $('#autoBanner'); if (el) el.remove();
+  }
+  App.autoConnect = autoConnect;
 
   App.checkXbdm = async () => {
     const el = $('#xbdmState');
@@ -143,6 +189,8 @@
       $('#user').value = App.saved[0].user || 'xboxftp';
       if (App.saved[0].hasPassword) $('#password').placeholder = t('connect.savedPass');
     }
+    const auto = $('#autoConnect');
+    if (auto) auto.checked = App.state.autoConnect !== false;
     $('#loginForm').addEventListener('submit', onConnect);
     $('#rescan').addEventListener('click', scan);
     api.discover.onFound((c) => { found.set(c.host, c); renderFound(); });

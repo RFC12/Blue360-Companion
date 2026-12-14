@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('companion', {
   },
   discover: { scan: () => call('discover:scan'), onFound: (f) => on('discover:found', f), onProgress: (f) => on('discover:progress', f) },
   ftp: {
-    connect: (o) => call('ftp:connect', o), disconnect: () => call('ftp:disconnect'), list: (d) => call('ftp:list', d),
+    connect: (o) => call('ftp:connect', o), auto: () => call('ftp:auto'), disconnect: () => call('ftp:disconnect'), list: (d) => call('ftp:list', d),
     log: () => call('ftp:log'), logOpen: () => call('ftp:logOpen'),
   },
   console: { status: () => call('console:status') },
@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('companion', {
     onItem: (f) => on('library:item', f), onStatus: (f) => on('library:status', f),
   },
   art: { get: (tid) => call('art:get', tid) },
+  achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },
   backups: { list: () => call('backups:list'), open: (d) => call('backups:open', d), restore: (o) => call('backups:restore', o) },
   app: { open: (u) => call('app:open', u), info: () => call('app:info'), fullscreen: () => call('app:fullscreen') },

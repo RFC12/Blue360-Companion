@@ -5,7 +5,7 @@ const https = require('node:https');
 
 const UA = 'Blue360-Companion (+https://github.com/RFC12/Blue360-Companion)';
 
-function getBuffer(url, { onProgress, timeout = 20000, redirects = 6, headers = {}, maxBytes = 1024 * 1024 * 1024 } = {}) {
+function nodeGet(url, { onProgress, timeout = 20000, redirects = 6, headers = {}, maxBytes = 1024 * 1024 * 1024 } = {}) {
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('https:') ? https : http;
     const req = mod.get(url, { headers: { 'User-Agent': UA, ...headers } }, (res) => {
@@ -13,7 +13,7 @@ function getBuffer(url, { onProgress, timeout = 20000, redirects = 6, headers = 
         res.resume();
         if (redirects <= 0) return reject(new Error('Demasiadas redirecciones'));
         const next = new URL(res.headers.location, url).toString();
-        return resolve(getBuffer(next, { onProgress, timeout, redirects: redirects - 1, headers, maxBytes }));
+        return resolve(nodeGet(next, { onProgress, timeout, redirects: redirects - 1, headers, maxBytes }));
       }
       if (res.statusCode !== 200) {
         res.resume();
@@ -38,9 +38,19 @@ function getBuffer(url, { onProgress, timeout = 20000, redirects = 6, headers = 
   });
 }
 
+/*
+ * Transporte intercambiable: en Windows se usa Node (https); en Android la app pone el suyo (CapacitorHttp,
+ * la pila HTTP de Android con sus certificados actualizados) para no depender del Node 18 de nodejs-mobile.
+ */
+let transport = null;
+function setTransport(fn) { transport = fn; }
+function getBuffer(url, opts = {}) {
+  return transport ? transport(url, { ...opts, headers: { 'User-Agent': UA, ...(opts.headers || {}) } }) : nodeGet(url, opts);
+}
+
 async function getJson(url, opts) {
   const buf = await getBuffer(url, { ...opts, headers: { Accept: 'application/json', ...(opts && opts.headers) } });
   return JSON.parse(buf.toString('utf8'));
 }
 
-module.exports = { getBuffer, getJson, UA };
+module.exports = { getBuffer, getJson, setTransport, UA };
