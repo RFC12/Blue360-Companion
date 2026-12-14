@@ -442,6 +442,15 @@ async function dashPath() {
     rememberDash(def);
   } catch (e) { if (e.code !== 'FTP_OFFLINE') throw e; }
   def = def || (ftpCache.get(ftp.target.host) || {}).dashboard;
+  if (!def && ftp.target) {
+    // sin FTP (dentro de un juego el de Aurora esta cerrado): launch.ini se lee por xbdm
+    for (const f of ['Hdd1:\\launch.ini', 'Usb0:\\launch.ini']) {
+      const buf = await xbdm.getFile(ftp.target.host, f, { maxBytes: 256 * 1024, timeout: 8000 }).catch(() => null);
+      if (!buf) continue;
+      def = (dashlaunch.read(buf.toString('latin1')).options.find((o) => o.key === 'Default') || {}).value || null;
+      if (def) { rememberDash(def); break; }
+    }
+  }
   let p = toFtp(def);
   if (!p) { const a = (loadLib().items || []).find((g) => /\/aurora\.xex$/i.test(g.path)); p = a ? a.path : null; }
   return p;
@@ -1170,20 +1179,30 @@ async function startPatched(gamePath, { file: filePath, ids, titleId = null, aut
   const before = await xbdm.running(host).catch(() => null);
   if (before && !before.isDash) {
     const h = await home();
-    if (h) await xbdm.smartLaunch(host, h, {});
-    for (let i = 0; i < 100; i++) {
-      if (!(await xbdm.modules(host).catch(() => [])).some(isExe)) break;
-      await new Promise((q) => setTimeout(q, 150));
+    if (!h) throw new Error('No se pudo cerrar el juego abierto para reiniciarlo (no se sabe dónde está Aurora). Sal a Aurora y vuelve a intentarlo.');
+    await xbdm.smartLaunch(host, h, {});
+    let gone = false;
+    for (let i = 0; i < 100 && !gone; i++) {
+      gone = !(await xbdm.modules(host).catch(() => [])).some(isExe);
+      if (!gone) await new Promise((q) => setTimeout(q, 150));
     }
+    if (!gone) throw new Error('El juego anterior no terminó de cerrarse. Vuelve a intentarlo en unos segundos.');
   }
-  const r = await xbdm.smartLaunch(host, gamePath, { home });
+  // Se vigila la memoria mientras el juego se abre (no al terminar de abrirse): algunos juegos (Red Dead Redemption)
+  // cambian parte de su codigo al arrancar, y hay que pausarlos antes. Cada 200 ms, para no saturar xbdm.
+  let launchErr = null;
+  const launching = xbdm.smartLaunch(host, gamePath, { home }).catch((e) => { launchErr = e; return null; });
   let mod = null;
-  for (let i = 0; i < 300 && !mod; i++) {
+  let paused = false;
+  for (let i = 0; i < 200 && !mod && !launchErr; i++) {
     mod = (await xbdm.modules(host).catch(() => [])).find(isExe);
-    if (!mod) await new Promise((q) => setTimeout(q, 120));
+    if (mod) { paused = await pauseGame(host); break; }
+    await new Promise((q) => setTimeout(q, 200));
   }
+  const r = await launching;
+  if (launchErr) { if (paused) await resumeGame(host); throw launchErr; }
   if (!mod) throw new Error('El juego no termino de cargar su ejecutable');
-  const paused = await pauseGame(host);
+  if (!paused) paused = await pauseGame(host);
   liveVerify = null; liveApplied = [];
   try {
     const tid = (await xbdm.titleNow(host)) || titleId;
