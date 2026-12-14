@@ -917,3 +917,11 @@ label.check.big small { font-size: 12.5px; }
   .cons-hero > *, .now-playing > * { min-width: 0; }
   .masthead .mast-right { margin-left: auto; }
 }
+@media (max-width: 760px) {
+  .console-chip::-webkit-scrollbar, .power-bar::-webkit-scrollbar, .chips::-webkit-scrollbar, .subpivot::-webkit-scrollbar,
+  .drives::-webkit-scrollbar, .pivot::-webkit-scrollbar { display: none; height: 0; }
+  .np-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .np-actions .btn { min-width: 0; padding: 10px 8px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand { flex: 0 1 auto; min-width: 0; }
+  .mast-right { flex: none; }
+}
