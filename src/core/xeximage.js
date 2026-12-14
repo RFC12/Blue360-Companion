@@ -284,14 +284,57 @@ function xeniaImports(buf, header, slice, sliceAddr, typeImage = null) {
 }
 
 /**
- * XEX sin cifrar ni comprimir con la imagen dada (igual que "xextool -e u" + "xextool -c u"). La consola RGH lo
- * ejecuta igual. Se mantiene la cabecera; solo cambia el formato (cifrado 0, compresion 0) y los datos.
+ * XEX sin cifrar con la imagen dada, en compresion "basica" (bloques de datos + ceros), que es lo que genera
+ * "xextool -e u -c u" y la consola RGH ejecuta (comprobado: el formato "sin compresion" (0) no arranca).
+ *  - Si el original ya era basico (la mayoria), se mantienen sus bloques y solo se quita el cifrado.
+ *  - Si era LZX, la informacion de formato (36 bytes) se reescribe en su sitio como basica con bloques de datos y
+ *    tramos de ceros calculados de la imagen.
  */
 function buildPlainXex(buf, header, image) {
   const head = Buffer.from(buf.subarray(0, header.headerSize));
-  head.writeUInt16BE(0, header.format.offset + 4); // sin cifrar
-  head.writeUInt16BE(0, header.format.offset + 6); // sin comprimir
-  return Buffer.concat([head, image]);
+  const fo = header.format.offset;
+  head.writeUInt16BE(0, fo + 4); // sin cifrar
+  let blocks;
+  if (header.format.compression === 1) {
+    blocks = header.format.blocks;
+  } else {
+    blocks = zeroBlocks(image, Math.floor((header.format.size - 8) / 8));
+    head.writeUInt32BE(8 + blocks.length * 8, fo);
+    head.writeUInt16BE(1, fo + 6);
+    blocks.forEach((b, i) => { head.writeUInt32BE(b.data, fo + 8 + i * 8); head.writeUInt32BE(b.zero, fo + 12 + i * 8); });
+  }
+  const parts = [head];
+  let pos = 0;
+  for (const b of blocks) {
+    parts.push(image.subarray(pos, pos + b.data));
+    for (let i = pos + b.data; i < Math.min(pos + b.data + b.zero, image.length); i++) {
+      if (image[i]) throw fail(`Un parche cae en una zona que el formato guarda como ceros (0x${(header.base + i).toString(16)}): usa "Aplicar en el juego"`, 'PATCH_ZERO');
+    }
+    pos += b.data + b.zero;
+  }
+  return Buffer.concat(parts);
+}
+
+/** Hasta max bloques {data, zero}: los tramos de ceros mas largos (alineados a 4 KB) se guardan como ceros. */
+function zeroBlocks(image, max) {
+  const runs = [];
+  const P = 0x1000;
+  for (let i = 0; i < image.length;) {
+    if (image[i] !== 0) { i++; continue; }
+    let j = i; while (j < image.length && image[j] === 0) j++;
+    const s = Math.ceil(i / P) * P; const e = j === image.length ? j : Math.floor(j / P) * P;
+    if (e - s >= P) runs.push([s, e]);
+    i = j;
+  }
+  runs.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+  const keep = runs.slice(0, Math.max(0, max)).sort((a, b) => a[0] - b[0]);
+  const blocks = [];
+  let pos = 0;
+  for (const [s, e] of keep) { blocks.push({ data: s - pos, zero: e - s }); pos = e; }
+  if (pos < image.length || !blocks.length) blocks.push({ data: image.length - pos, zero: 0 });
+  // como mucho max bloques: si sobra uno, el ultimo tramo de ceros se une a los datos
+  while (blocks.length > max) { const last = blocks.pop(); const prev = blocks[blocks.length - 1]; prev.data += prev.zero + last.data; prev.zero = last.zero; }
+  return blocks;
 }
 
 /** Escribe valores de parche en la imagen; addr es direccion virtual. Devuelve los bytes originales por si se deshace. */
@@ -306,4 +349,4 @@ function applyToImage(image, base, writes) {
   return undo;
 }
 
-module.exports = { codeRangeFromPe, memoryHashNoFile, codeRange, memoryHash, importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
+module.exports = { zeroBlocks, codeRangeFromPe, memoryHashNoFile, codeRange, memoryHash, importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
