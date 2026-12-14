@@ -722,7 +722,7 @@ function sendFileRaw(host, consolePath, data, { timeout = 300000, port = PORT } 
 }
 async function sendFile(host, consolePath, data, opts = {}) {
   try { return await sendFileRaw(host, consolePath, data, opts); } catch (e) {
-    if (e.code === 414 && deviceAlias(consolePath)) return sendFileRaw(host, deviceAlias(consolePath), data, opts);
+    if ((e.code === 413 || e.code === 414) && deviceAlias(consolePath)) return sendFileRaw(host, deviceAlias(consolePath), data, opts);
     throw e;
   }
 }
