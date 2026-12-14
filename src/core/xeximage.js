@@ -303,6 +303,7 @@ function buildPlainXex(buf, header, image) {
     head.writeUInt16BE(1, fo + 6);
     blocks.forEach((b, i) => { head.writeUInt32BE(b.data, fo + 8 + i * 8); head.writeUInt32BE(b.zero, fo + 12 + i * 8); });
   }
+  fixHeaderDigest(head, header);
   const parts = [head];
   let pos = 0;
   for (const b of blocks) {
@@ -313,6 +314,19 @@ function buildPlainXex(buf, header, image) {
     pos += b.data + b.zero;
   }
   return Buffer.concat(parts);
+}
+
+/**
+ * Tras cambiar la cabecera hay que rehacer su resumen (header_digest, seguridad+0x164): la consola lo comprueba aunque
+ * sea RGH. Es SHA-1 de [seguridad+8+info_size, fin de cabecera) seguido de [0, seguridad+8); comprobado con 3 .xex
+ * (originales y una copia de xextool). La firma RSA se pone a cero como hace xextool.
+ */
+function fixHeaderDigest(head, header) {
+  const s = header.secOff;
+  const info = head.readUInt32BE(s + 0x108);
+  head.fill(0, s + 8, s + 0x108);
+  const d = crypto.createHash('sha1').update(head.subarray(s + 8 + info, header.headerSize)).update(head.subarray(0, s + 8)).digest();
+  d.copy(head, s + 0x164);
 }
 
 /** Hasta max bloques {data, zero}: los tramos de ceros mas largos (alineados a 4 KB) se guardan como ceros. */
@@ -349,4 +363,4 @@ function applyToImage(image, base, writes) {
   return undo;
 }
 
-module.exports = { zeroBlocks, codeRangeFromPe, memoryHashNoFile, codeRange, memoryHash, importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
+module.exports = { fixHeaderDigest, zeroBlocks, codeRangeFromPe, memoryHashNoFile, codeRange, memoryHash, importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
