@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld('companion', {
   art: { get: (tid) => call('art:get', tid) },
   patches: { ids: () => call('patches:ids'), forGame: (o) => call('patches:forGame', o), verifyLive: () => call('patches:verifyLive'), applyLive: (o) => call('patches:applyLive', o), undoLive: () => call('patches:undoLive'), copy: (o) => call('patches:copy', o), savePrefs: (o) => call('patches:savePrefs', o), auto: (t) => call('patches:auto', t), onProgress: (f) => on('patchProgress', f) },
   perf: { start: () => call('perf:start'), stop: () => call('perf:stop'), reset: () => call('perf:reset'), benchStart: (o) => call('perf:benchStart', o), benchStop: () => call('perf:benchStop'), benchList: () => call('perf:benchList'), benchCsv: (id) => call('perf:benchCsv', id), install: () => call('perf:installXenonFps'), mini: () => call('perf:mini'), on: (f) => on('perf', f), onBench: (f) => on('perf:bench', f) },
-  trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t) },
+  trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t), loaded: (t) => call('trainers:loaded', t) },
   achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },
   backups: { list: () => call('backups:list'), open: (d) => call('backups:open', d), restore: (o) => call('backups:restore', o) },

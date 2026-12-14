@@ -639,6 +639,19 @@ handle('trainers:install', async (titleId) => {
   ftp.log(`trucos: ${tid} instalados en ${r.dir} (${r.files} archivos, de ${trainers.HOME})`);
   return r;
 });
+/** Si el juego en marcha tiene su trainer cargado: Aurora solo lo carga si abre el juego el (Y > Trainers). */
+handle('trainers:loaded', async (titleId) => {
+  const tid = String(titleId || '').toUpperCase();
+  if (!ftp.target) return { running: false };
+  const host = ftp.target.host;
+  const now = await xbdm.titleNow(host).catch(() => null);
+  if (!now || now !== tid) return { running: false };
+  const idx = await getTrainerIndex(false).catch(() => null);
+  const files = idx && idx.games[tid] ? idx.games[tid].files.map((f) => f.name.split('/').pop().toLowerCase()) : [];
+  const mods = await xbdm.modules(host).catch(() => []);
+  const hit = mods.find((m) => files.includes(m.name.toLowerCase()) || /trainer/i.test(m.name));
+  return { running: true, loaded: !!hit, module: hit ? hit.name : null };
+});
 handle('trainers:remove', async (titleId) => {
   const tid = String(titleId || '').toUpperCase();
   if (!/^[0-9A-F]{8}$/.test(tid)) throw new Error('TitleID no valido');

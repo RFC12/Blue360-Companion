@@ -271,15 +271,26 @@ async function running(host) {
   let name = null;
   for (const l of [r.text, ...(r.lines || [])]) { const kv = parseKv(l || ''); if (kv.name) { name = kv.name; break; } }
   const out = { consolePath: name, path: fromConsolePath(name), titleId: null };
-  const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000, quiet: true }).catch(() => null);
-  const v = j && j.code === 200 ? (j.text || '').trim().split(/\s+/).pop() : '';
-  out.jrpc = /^(0x)?[0-9a-f]{1,8}$/i.test(v);
-  if (out.jrpc && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
+  // El plugin RPC a veces esta ocupado justo al cargar un juego ("error=..."): se reintenta antes de darlo por ausente
+  let v = '';
+  let busy = false;
+  for (let i = 0; i < 3; i++) {
+    const j = await command(host, 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { timeout: 3000, quiet: true }).catch(() => null);
+    const txt = j && j.code === 200 ? (j.text || '').trim() : '';
+    v = txt.split(/\s+/).pop();
+    if (/^(0x)?[0-9a-f]{1,8}$/i.test(v)) { busy = false; break; }
+    busy = /^error=|buf_addr=/i.test(txt);
+    if (!busy) break; // sin plugin xbdm contesta "unknown command": no se insiste
+    await wait(350);
+  }
+  const valid = /^(0x)?[0-9a-f]{1,8}$/i.test(v);
+  out.jrpc = valid || busy;
+  if (valid && parseInt(v, 16)) out.titleId = parseInt(v, 16).toString(16).toUpperCase().padStart(8, '0');
   const file = (out.path || '').split('/').pop().toLowerCase();
   const dashPath = /^(aurora|fsd|freestyle|dash|xshell)\.xex$/i.test(file) || /\/aurora[^/]*\//i.test(out.path || '');
   // Con JRPC2/OpenRPC manda el TitleID: un juego GOD/Arcade puede no dar una ruta util en xbeinfo.
-  // TitleID 0 (Aurora/FSD) o los del panel = panel; cualquier otro = juego en curso.
-  out.isDash = out.jrpc ? (!out.titleId || PANEL_TITLES.has(out.titleId)) : dashPath;
+  // TitleID 0 (Aurora/FSD) o los del panel = panel; cualquier otro = juego en curso. Plugin ocupado: por la ruta.
+  out.isDash = valid ? (!out.titleId || PANEL_TITLES.has(out.titleId)) : (dashPath || /\\Device\\Flash\\dash\.xex$/i.test(name || ''));
   return out;
 }
 
@@ -446,7 +457,11 @@ const fresh = (h) => h && h.at && Date.now() - h.at < 15000;
 async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = null } = {}) {
   // El estado se consulta siempre al momento (2 ordenes, unos milisegundos): el que guarda la interfaz puede tener
   // varios segundos y ser de antes de que el juego terminara de cargar, que era lo que hacia fallar el cambio.
-  const before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
+  let before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
+  // sin respuesta del plugin RPC justo ahora (un juego recien cargado lo tiene ocupado): se vuelve a mirar
+  if (before && !before.jrpc && (isPackage(ftpPath) || !before.isDash)) {
+    for (let i = 0; i < 3 && !before.jrpc; i++) { await wait(900); before = (await running(host).catch(() => null)) || before; }
+  }
   if (!before) { const e = new Error('xbdm no responde: comprueba que la consola esta encendida'); e.code = 'NO_XBDM'; throw e; }
   const inGame = !before.isDash;
   // ya esta abierto lo que se pide (p. ej. volver a Aurora estando en Aurora): nada que hacer

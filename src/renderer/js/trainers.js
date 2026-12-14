@@ -48,7 +48,15 @@
     };
     (async () => {
       if (!cache) await App.loadTrainerIds();
-      paint(cache && cache.all.find((r) => r.titleId === tid));
+      const row = cache && cache.all.find((r) => r.titleId === tid);
+      paint(row);
+      // juego en marcha: se mira si Aurora cargo el trainer (si se abrio desde la app, no)
+      const st = row ? await call(api.trainers.loaded(tid)).catch(() => null) : null;
+      if (st && st.running && box.isConnected) {
+        box.append(st.loaded
+          ? h('div', { class: 'note' }, icon('check'), h('span', {}, t('tr.loadedNow', { m: st.module })))
+          : h('div', { class: 'note warn' }, icon('warn'), h('span', {}, row.installed ? t('tr.notLoaded') : t('tr.notInstalledRun'))));
+      }
     })();
     return box;
   };

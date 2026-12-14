@@ -871,3 +871,15 @@ Object.assign(window.I18N.en, {
   'games.licReboot': 'licpatch applies at boot. Restart the console now?',
   'games.licNeedAurora': 'To change DashLaunch go back to Aurora (FTP is closed inside games).',
 });
+Object.assign(window.I18N.es, {
+  'tr.loadedNow': 'El trainer está cargado en este juego ({m}): su menú se abre con el mando, dentro del juego.',
+  'tr.notLoaded': 'Este juego está en marcha sin el trainer. Aurora solo lo carga cuando abre el juego ella: sal a Aurora, ponte sobre el juego, pulsa Y, ve a Trainers y elígelo. Al abrir el juego desde la app arranca sin trucos.',
+  'tr.notInstalledRun': 'Instala los trucos y luego abre el juego desde Aurora (Y > Trainers) para que se carguen.',
+  'tr.how3': 'El juego se abre con el trainer: su menú de trucos aparece en pantalla y se maneja con el mando. Si abres el juego desde la app, arranca sin trainer.',
+});
+Object.assign(window.I18N.en, {
+  'tr.loadedNow': 'The trainer is loaded in this game ({m}): its menu opens with the gamepad, in game.',
+  'tr.notLoaded': 'This game is running without the trainer. Aurora only loads it when Aurora starts the game: go back to Aurora, highlight the game, press Y, go to Trainers and pick it. Games started from the app run without cheats.',
+  'tr.notInstalledRun': 'Install the cheats, then start the game from Aurora (Y > Trainers) so they load.',
+  'tr.how3': 'The game starts with the trainer: its cheat menu appears on screen and works with the gamepad. Games started from the app run without the trainer.',
+});
