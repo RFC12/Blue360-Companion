@@ -160,6 +160,26 @@ async function moduleHash(header, image, buf) {
   return (await xxhash3(slice)).toUpperCase().padStart(16, '0');
 }
 
+/** Tramo de codigo que entra en el hash de Xenia: { start, end } como direcciones virtuales. */
+function codeRange(header) {
+  const codeIdx = header.pages.map((p, i) => (p.type === 1 ? i : -1)).filter((i) => i >= 0);
+  if (!codeIdx.length) return null;
+  const ps = heapPageSize(header.base);
+  return { start: header.base + codeIdx[0] * ps, end: header.base + (codeIdx[codeIdx.length - 1] + 1) * ps };
+}
+
+/**
+ * Hash de Xenia calculado con la memoria del juego en marcha (sirve aunque haya una actualizacion aplicada): se
+ * normalizan los thunks de importacion como haria Xenia, usando las importaciones del archivo .xex base.
+ */
+async function memoryHash(header, buf, fileImage, memSlice) {
+  const { xxhash3 } = require('hash-wasm');
+  const r = codeRange(header);
+  const slice = Buffer.from(memSlice);
+  xeniaImports(buf, header, slice, r.start, fileImage);
+  return (await xxhash3(slice)).toUpperCase().padStart(16, '0');
+}
+
 const KEY_IMPORT_LIBRARIES = 0x000103ff;
 const KERNEL_MODULES = new Set(['xboxkrnl.exe', 'xam.xex', 'xbdm.xex']);
 
@@ -198,13 +218,14 @@ function importLibraries(buf, header) {
  * del kernel pasan a "sc 2; blr; nop; nop" y los registros de funciones del kernel a 0xDEADC0DE. Las variables del
  * kernel reciben punteros propios de Xenia (no reproducibles), pero estan en las secciones de datos.
  */
-function xeniaImports(buf, header, slice, sliceAddr) {
+function xeniaImports(buf, header, slice, sliceAddr, typeImage = null) {
   for (const lib of importLibraries(buf, header)) {
     if (!KERNEL_MODULES.has(lib.name.toLowerCase())) continue;
     for (const addr of lib.records) {
       const o = addr - sliceAddr;
       if (o < 0 || o + 4 > slice.length) continue;
-      const type = slice.readUInt32BE(o) >>> 24;
+      // en memoria de la consola los thunks ya estan reescritos: el tipo se lee de la imagen del archivo
+      const type = typeImage ? typeImage.readUInt32BE(addr - header.base) >>> 24 : slice.readUInt32BE(o) >>> 24;
       if (type === 1 && o + 16 <= slice.length) {
         slice.writeUInt32BE(0x44000042, o); slice.writeUInt32BE(0x4e800020, o + 4);
         slice.writeUInt32BE(0x60000000, o + 8); slice.writeUInt32BE(0x60000000, o + 12);
@@ -238,4 +259,4 @@ function applyToImage(image, base, writes) {
   return undo;
 }
 
-module.exports = { importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
+module.exports = { codeRange, memoryHash, importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };

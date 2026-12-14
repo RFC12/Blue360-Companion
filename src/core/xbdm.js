@@ -611,4 +611,19 @@ async function getFile(host, consolePath, opts = {}) {
   }
 }
 
-module.exports = { deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/**
+ * Escribe en la memoria de la consola ("setmem", en trozos de 128 bytes) y lo comprueba leyendolo despues.
+ * Devuelve true si la memoria queda con los bytes pedidos.
+ */
+async function setmem(host, addr, bytes, { verify = true } = {}) {
+  for (let i = 0; i < bytes.length; i += 128) {
+    const part = bytes.subarray(i, i + 128);
+    const r = await command(host, `setmem addr=0x${(addr + i).toString(16)} data=${Buffer.from(part).toString('hex')}`, { timeout: 5000 });
+    if (r.code >= 400) { const e = new Error(`xbdm no pudo escribir en 0x${(addr + i).toString(16)} (${r.code} ${r.text})`); e.code = 'SETMEM'; throw e; }
+  }
+  if (!verify) return true;
+  const got = await getmem(host, addr, bytes.length);
+  return Buffer.from(got.buf).equals(Buffer.from(bytes));
+}
+
+module.exports = { setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
