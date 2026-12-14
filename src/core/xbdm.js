@@ -466,6 +466,14 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
   const inGame = !before.isDash;
   // ya esta abierto lo que se pide (p. ej. volver a Aurora estando en Aurora): nada que hacer
   if (before.path && pathTail(before.consolePath || before.path) === pathTail(ftpPath)) return { method: 'already', inGame, now: before, tries: [] };
+  // un GOD/Arcade en marcha se ve como \Device\Package_...: se compara el TitleID de la cabecera del paquete
+  // (abrir el mismo paquete otra vez hace que la consola conteste "no encontrado")
+  if (isPackage(ftpPath) && inGame && before.titleId) {
+    const head = await getFilePart(host, toConsolePath(ftpPath), 0x360, 4).catch(() => null);
+    if (head && head.length === 4 && head.readUInt32BE(0).toString(16).toUpperCase().padStart(8, '0') === before.titleId) {
+      return { method: 'already', inGame, now: before, tries: [] };
+    }
+  }
   const tries = [];
   let state = before; // donde esta la consola ahora (cambia si un intento la deja en el panel)
   let fellToPanel = false;
@@ -785,4 +793,38 @@ async function rpcResult(host, cmd, { timeout = 8000, quiet = false } = {}) {
   return { code: r.code, text: (r.text || '').trim(), pending: !!m };
 }
 
-module.exports = { packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/** Trozo de un archivo de la consola (getfile con offset/size); con la ruta de dispositivo si se niega la Hdd1:. */
+function getFilePartRaw(host, consolePath, offset, size, { timeout = 10000, port = PORT } = {}) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host, port });
+    let buf = Buffer.alloc(0); let stage = 'greet'; let need = 0;
+    const timer = setTimeout(() => fail(new Error('xbdm dejo de responder')), timeout);
+    function fail(e) { clearTimeout(timer); sock.destroy(); reject(e); }
+    sock.on('error', (e) => fail(Object.assign(new Error('La consola no tiene xbdm activo (puerto 730).'), { code: 'NO_XBDM', cause: e })));
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {
+        if (stage === 'greet' || stage === 'resp') {
+          const i = buf.indexOf('\r\n'); if (i < 0) return;
+          const l = buf.toString('latin1', 0, i); buf = buf.subarray(i + 2);
+          if (stage === 'greet') { sock.write(`getfile name="${consolePath}" offset=0x${offset.toString(16)} size=0x${size.toString(16)}\r\n`); stage = 'resp'; continue; }
+          if (!/^203-/.test(l)) { const e = new Error(`getfile: ${l}`); e.code = parseInt(l, 10); return fail(e); }
+          stage = 'len';
+        } else if (stage === 'len') {
+          if (buf.length < 4) return; need = buf.readUInt32LE(0); buf = buf.subarray(4); stage = 'data';
+        } else {
+          if (buf.length < need) return;
+          clearTimeout(timer); sock.destroy(); return resolve(buf.subarray(0, need));
+        }
+      }
+    });
+  });
+}
+async function getFilePart(host, consolePath, offset, size, opts) {
+  try { return await getFilePartRaw(host, consolePath, offset, size, opts); } catch (e) {
+    if (e.code === 414 && deviceAlias(consolePath)) return getFilePartRaw(host, deviceAlias(consolePath), offset, size, opts);
+    throw e;
+  }
+}
+
+module.exports = { getFilePart, packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
