@@ -998,6 +998,15 @@ async function verifyRunning(onProgress) {
   }
   liveVerify = null;
   liveApplied = [];
+  // lo escrito en vivo en otra sesion de la app (si sigue en memoria, el juego no se ha reiniciado)
+  const saved = loadSettings().patchLive;
+  if (saved && saved.titleId === titleId && saved.base === mod.base && saved.size === mod.size) {
+    for (const w of saved.writes || []) {
+      const val = Buffer.from(w.val, 'hex');
+      const cur = await xbdm.getmem(host, w.address, val.length).catch(() => null);
+      if (cur && cur.buf.equals(val)) liveApplied.push({ address: w.address, bytes: Buffer.from(w.orig, 'hex'), val });
+    }
+  }
   const pe = (await xbdm.getmem(host, mod.base, 0x1000)).buf;
   const range = xi.codeRangeFromPe(pe, mod.base);
   if (!range) throw new Error('No se pudo leer la cabecera del ejecutable en memoria');
@@ -1068,13 +1077,22 @@ async function applyLive(filePath, ids) {
       // el original sale de la memoria leida al comprobar (sin lo ya escrito), o de la consola si cae fuera del codigo
       const inCode = w.address >= v.range.start && w.address + w.bytes.length <= v.range.end;
       const orig = inCode ? Buffer.from(v.mem.subarray(w.address - v.range.start, w.address - v.range.start + w.bytes.length)) : (await xbdm.getmem(host, w.address, w.bytes.length)).buf;
-      liveApplied.push({ address: w.address, bytes: orig });
+      liveApplied.push({ address: w.address, bytes: orig, val: w.bytes });
+    } else {
+      liveApplied.find((a) => a.address === w.address).val = w.bytes;
     }
     if (await xbdm.setmem(host, w.address, w.bytes)) ok++;
   }
+  rememberLive(v);
   ftp.log(`parches: ${ok}/${writes.length} escrituras en vivo en ${v.titleId} (${file.name}: ${file.patches.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ')})`);
   if (ok < writes.length) throw new Error(`Solo se pudieron escribir ${ok} de ${writes.length} cambios`);
   return { titleId: v.titleId, writes: ok };
+}
+/** Se guarda lo escrito en vivo para reconocerlo si la app se cierra con el juego abierto. */
+function rememberLive(v) {
+  const s = loadSettings();
+  s.patchLive = liveApplied.length ? { titleId: v.titleId, base: v.base, size: v.size, writes: liveApplied.map((w) => ({ address: w.address, orig: w.bytes.toString('hex'), val: Buffer.from(w.val || []).toString('hex') })) } : null;
+  saveSettings(s);
 }
 handle('patches:applyLive', async ({ file, ids, remember = false, auto = false } = {}) => {
   const r = await applyLive(file, (ids || []).map(Number));
@@ -1088,6 +1106,7 @@ handle('patches:undoLive', async () => {
   for (const w of liveApplied) if (await xbdm.setmem(ftp.target.host, w.address, w.bytes)) n++;
   ftp.log(`parches: deshechas ${n} escrituras en vivo`);
   liveApplied = [];
+  if (liveVerify) rememberLive(liveVerify);
   return { restored: n };
 });
 handle('patches:savePrefs', ({ titleId, file, ids, auto }) => {
