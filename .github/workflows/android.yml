@@ -33,6 +33,7 @@ jobs:
   # La app instalada en un Android de verdad (emulador x86_64) contra una consola simulada
   emulador:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

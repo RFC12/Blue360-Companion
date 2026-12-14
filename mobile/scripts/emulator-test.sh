@@ -12,7 +12,7 @@ for i in $(seq 1 40); do
 done
 echo "socket del WebView: ${SOCK:-ninguno}"
 adb forward tcp:9222 "localabstract:$SOCK"
-sudo -E env "PATH=$PATH" node mobile/test/android-device.e2e.js
+timeout 420 sudo -E env "PATH=$PATH" node mobile/test/android-device.e2e.js
 RC=$?
 echo "----- logcat (Node y la app) -----"
 adb logcat -d | grep -iE 'nodejs|NODEJS-MOBILE|Capacitor|companion360|AndroidRuntime' | tail -120

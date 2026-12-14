@@ -22,6 +22,8 @@ const shotToLog = (label, buf) => {
   console.log(`===FIN ${label}===`);
 };
 
+setTimeout(() => { console.error('ANDROID REAL FALLO: la prueba supero 6 minutos'); process.exit(1); }, 6 * 60 * 1000);
+const step = (m) => console.log(`paso: ${m}`);
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'x360d-'));
   const put = (p, d) => { const f = path.join(root, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, d); };
@@ -60,7 +62,12 @@ const shotToLog = (label, buf) => {
     if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); }
     if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text);
   });
-  const cdp = (method, params = {}) => new Promise((res) => { const id = ++mid; wait.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+  const cdp = (method, params = {}, ms = 20000) => new Promise((res, rej) => {
+    const id = ++mid;
+    const tm = setTimeout(() => { wait.delete(id); rej(new Error(`CDP sin respuesta: ${method}`)); }, ms);
+    wait.set(id, (d) => { clearTimeout(tm); res(d); });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
   await cdp('Runtime.enable');
   const ev = async (expr) => {
     const r = await cdp('Runtime.evaluate', { expression: `(async () => (${expr}))()`, awaitPromise: true, returnByValue: true });
@@ -70,6 +77,7 @@ const shotToLog = (label, buf) => {
   const until = async (expr, ms, what) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ev(expr).catch(() => false)) return; await sleep(700); } throw new Error('tiempo agotado: ' + what); };
   const shot = async (label) => { const r = await cdp('Page.captureScreenshot', { format: 'png' }); if (r.result) shotToLog(label, Buffer.from(r.result.data, 'base64')); };
 
+  step('WebView encontrado');
   await until("!document.querySelector('#connect').hidden", 60000, 'pantalla de conexion');
   check(await ev('App.isAndroid'), 'la app no se reconoce como Android');
   await sleep(1500);
@@ -86,13 +94,16 @@ const shotToLog = (label, buf) => {
   await ev("(App.launchXex('/Hdd1/Games/Nebula Drift/default.xex', 'Nebula Drift'), true)");
   await sleep(2500);
   check(cmds.some((c) => c.includes('Nebula Drift')), 'no llego la orden a xbdm desde el movil');
+  step('actualizaciones');
   const upd = await ev('window.companion.update.check()');
   console.log('actualizacion:', JSON.stringify(upd).slice(0, 200));
   check(upd.ok || !/certificate|CERT|SSL/i.test(upd.error || ''), 'error de certificados: ' + upd.error);
   await ev("(App.go('consola'), true)");
   await sleep(2500);
   await shot('consola');
+  step('comprobando anchos');
   for (const v of ['home', 'games', 'files', 'consola', 'store', 'settings']) {
+    step(`vista ${v}`);
     await ev(`(App.go('${v}'), true)`);
     await sleep(1800);
     const w = await ev("({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth })");
