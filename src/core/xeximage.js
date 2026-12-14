@@ -155,7 +155,64 @@ async function moduleHash(header, image) {
   const end = (codeIdx[codeIdx.length - 1] + 1) * ps;
   const slice = Buffer.alloc(end - start);
   image.copy(slice, 0, start, Math.min(end, image.length));
+  // Xenia calcula el hash despues de resolver las importaciones: hay que reescribir los thunks igual que el
+  if (buf) xeniaImports(buf, header, slice, header.base + start);
   return (await xxhash3(slice)).toUpperCase().padStart(16, '0');
+}
+
+const KEY_IMPORT_LIBRARIES = 0x000103ff;
+const KERNEL_MODULES = new Set(['xboxkrnl.exe', 'xam.xex', 'xbdm.xex']);
+
+/** Bibliotecas importadas: [{ name, records: [direccion, ...] }] (cabecera opcional 0x000103FF). */
+function importLibraries(buf, header) {
+  const off = header.opt.get(KEY_IMPORT_LIBRARIES);
+  if (off === undefined) return [];
+  const total = buf.readUInt32BE(off);
+  const stSize = buf.readUInt32BE(off + 4);
+  const stCount = buf.readUInt32BE(off + 8);
+  const names = [];
+  for (let i = 0; i < stSize && names.length < stCount;) {
+    const s = off + 12 + i;
+    const z = buf.indexOf(0, s);
+    names.push(buf.toString('latin1', s, z));
+    i += z - s + 1;
+    if (i % 4) i += 4 - (i % 4);
+  }
+  const libs = [];
+  for (let lo = stSize + 12; lo < total;) {
+    const p = off + lo;
+    const size = buf.readUInt32BE(p);
+    if (!size) break;
+    const nameIndex = buf.readUInt16BE(p + 0x24) & 0xff;
+    const count = buf.readUInt16BE(p + 0x26);
+    const records = [];
+    for (let i = 0; i < count; i++) records.push(buf.readUInt32BE(p + 0x28 + i * 4));
+    libs.push({ name: names[nameIndex] || '', records });
+    lo += size;
+  }
+  return libs;
+}
+
+/**
+ * Lo que Xenia (XexModule::SetupLibraryImports) escribe en memoria antes de calcular el hash: los thunks de funciones
+ * del kernel pasan a "sc 2; blr; nop; nop" y los registros de funciones del kernel a 0xDEADC0DE. Las variables del
+ * kernel reciben punteros propios de Xenia (no reproducibles), pero estan en las secciones de datos.
+ */
+function xeniaImports(buf, header, slice, sliceAddr) {
+  for (const lib of importLibraries(buf, header)) {
+    if (!KERNEL_MODULES.has(lib.name.toLowerCase())) continue;
+    for (const addr of lib.records) {
+      const o = addr - sliceAddr;
+      if (o < 0 || o + 4 > slice.length) continue;
+      const type = slice.readUInt32BE(o) >>> 24;
+      if (type === 1 && o + 16 <= slice.length) {
+        slice.writeUInt32BE(0x44000042, o); slice.writeUInt32BE(0x4e800020, o + 4);
+        slice.writeUInt32BE(0x60000000, o + 8); slice.writeUInt32BE(0x60000000, o + 12);
+      } else if (type === 0) {
+        slice.writeUInt32BE(0xdeadc0de, o);
+      }
+    }
+  }
 }
 
 /**
@@ -181,4 +238,4 @@ function applyToImage(image, base, writes) {
   return undo;
 }
 
-module.exports = { readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
+module.exports = { importLibraries, readHeader, loadImage, moduleHash, buildPlainXex, applyToImage, heapPageSize, SECTION, RETAIL_KEY };
