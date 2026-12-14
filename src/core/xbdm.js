@@ -299,6 +299,23 @@ async function xamLaunch(host, ftpPath) {
   return true;
 }
 
+/**
+ * XamLoaderLaunchTitleEx (xam.xex 421): (ruta del .xex, carpeta que se monta como game:, linea de comandos, flags).
+ * Es lo que usa Aurora. Comprobado en consola real (14-12-2026): cambia de un juego a otro en ~2,5 s y saca la consola
+ * del panel de Xbox, donde magicboot y XamLoaderLaunchTitle (420, sin carpeta de montaje) no hacen nada.
+ */
+async function xamLaunchEx(host, ftpPath) {
+  const dev = toDevicePath(ftpPath);
+  const mnt = dev.replace(/\\[^\\]+$/, '');
+  const cmd = `consolefeatures ver=2 type=1 module="xam.xex" ord=421 as=0 params="A\\0\\A\\4\\7/${dev.length + 1}\\${hexText(dev)}00\\7/${mnt.length + 1}\\${hexText(mnt)}00\\1\\0\\1\\0\\"`;
+  const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
+    if (e.code === 'NO_XBDM') throw e;
+    return { code: 200, text: 'cambiando' };
+  });
+  if (r.code >= 400) throw new Error(`El plugin RPC no pudo abrir el juego (${r.code} ${r.text})`);
+  return true;
+}
+
 /** magicboot con ruta de dispositivo (no depende de que Hdd1: exista dentro del juego). */
 async function launchDevice(host, ftpPath) {
   const dev = toDevicePath(ftpPath);
@@ -343,6 +360,41 @@ async function waitChange(host, before, ms) {
   return null;
 }
 
+/** Ultimos dos segmentos de una ruta (carpeta\archivo), en minusculas, sea ruta FTP, de consola o de dispositivo. */
+function pathTail(p) { return String(p || '').replace(/\//g, '\\').toLowerCase().split('\\').filter(Boolean).slice(-2).join('\\'); }
+
+/**
+ * Espera a que la consola "aterrice" tras una orden de lanzar: devuelve { ok: true, now } cuando hay un juego distinto
+ * del de antes (o la ruta pedida, si lo pedido es el panel); { ok: false, now } si acaba en el panel (Aurora o el
+ * panel de Xbox) y se queda ahi unos segundos: eso es que el juego nuevo no arranco y la consola volvio al panel;
+ * null si no cambio nada.
+ */
+async function waitLanded(host, before, ms, target) {
+  const wantPanel = /(aurora|dash)\.xex$/i.test(String(target || ''));
+  const tail = pathTail(target);
+  const deadline = Date.now() + ms;
+  let panelSince = 0;
+  let last = null;
+  while (Date.now() < deadline) {
+    const now = await waitChange(host, last || before, Math.min(deadline - Date.now(), last ? 1500 : ms)) || (last ? await running(host).catch(() => null) : null);
+    if (!now) { if (!last) return null; continue; }
+    last = now;
+    // entre un titulo y otro xbdm no da ni ruta ni TitleID, o da un ayudante del sistema (\Device\Flash\lhelper.xex):
+    // no es haber llegado, se sigue esperando
+    if ((!now.consolePath && !now.path && !now.titleId) || /^\\Device\\Flash\\(?!dash\.xex)/i.test(now.consolePath || '')) { await wait(500); continue; }
+    const onTarget = tail && now.path && pathTail(now.path) === tail;
+    if (onTarget || (!wantPanel && !now.isDash)) return { ok: true, now };
+    if (now.isDash) {
+      if (wantPanel && /(aurora|dash)\.xex$/i.test(now.consolePath || now.path || '')) return { ok: true, now };
+      panelSince = panelSince || Date.now();
+      if (Date.now() - panelSince >= 4500) return { ok: false, now };
+      await wait(700);
+    }
+  }
+  if (!last || (!last.consolePath && !last.path && !last.titleId)) return null;
+  return { ok: !last.isDash || (wantPanel && !!(last.consolePath || last.path)), now: last };
+}
+
 /**
  * Abre un paquete GOD o Arcade (contenedor STFS) con XamContentLaunchImageFromFileInternal (xam.xex, ordinal 599):
  * (ruta del contenedor, "default.xex"). Es la funcion del sistema para lanzar contenido empaquetado.
@@ -369,19 +421,33 @@ const fresh = (h) => h && h.at && Date.now() - h.at < 15000;
  * - GOD/Arcade: JRPC2 XamContentLaunchImageFromFileInternal, desde Aurora o desde un juego.
  * `hint` es el ultimo estado que ya conoce la interfaz (evita una consulta antes de lanzar).
  */
-async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null } = {}) {
+async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = null } = {}) {
   // El estado se consulta siempre al momento (2 ordenes, unos milisegundos): el que guarda la interfaz puede tener
   // varios segundos y ser de antes de que el juego terminara de cargar, que era lo que hacia fallar el cambio.
   const before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
   if (!before) { const e = new Error('xbdm no responde: comprueba que la consola esta encendida'); e.code = 'NO_XBDM'; throw e; }
   const inGame = !before.isDash;
   const tries = [];
+  let state = before; // donde esta la consola ahora (cambia si un intento la deja en el panel)
+  let fellToPanel = false;
   const attempt = async (method, fn, ms) => {
     tries.push(method);
     await fn();
-    const now = await waitChange(host, before, ms);
-    return now ? { method, inGame, now, tries } : null;
+    const r = await waitLanded(host, state, ms, ftpPath);
+    if (!r) return null; // nada cambio: se prueba el siguiente metodo
+    if (r.ok) return { method, inGame, now: r.now, tries };
+    // El juego anterior se cerro pero el nuevo no arranco y la consola volvio al panel (Aurora o el de Xbox).
+    // Desde el panel magicboot si funciona: se sigue desde ahi.
+    fellToPanel = true;
+    state = r.now;
+    return null;
   };
+  // Con plugin RPC: XamLoaderLaunchTitleEx (funciona en Aurora, dentro de un juego y en el panel de Xbox);
+  // magicboot (solo funciona en Aurora) y XamLoaderLaunchTitle quedan de respaldo.
+  const fromPanel = async () => (state.jrpc
+    ? (await attempt('jrpc-ex', () => xamLaunchEx(host, ftpPath), waitMs))
+      || (await attempt('magicboot', () => launch(host, ftpPath), 7000))
+    : await attempt('magicboot', () => launch(host, ftpPath), waitMs));
   let r = null;
   if (isPackage(ftpPath)) {
     if (!before.jrpc) {
@@ -389,31 +455,61 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null } = {}) 
       e.code = 'NEED_JRPC'; throw e;
     }
     r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device'), waitMs))
-      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000));
+      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000))
+      || (fellToPanel ? await attempt('jrpc-content-panel', () => contentLaunch(host, ftpPath, 'device'), waitMs) : null);
   } else if (!inGame) {
-    // Desde Aurora: magicboot (comprobado); si la consola lo ignora, JRPC2/OpenRPC
-    r = (await attempt('magicboot', () => launch(host, ftpPath), before.jrpc ? 7000 : waitMs))
-      || (before.jrpc ? await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs) : null);
+    r = await fromPanel();
   } else {
-    // Dentro de un juego magicboot se ignora: primero JRPC2/OpenRPC, y magicboot con ruta de dispositivo como respaldo
-    if (before.jrpc) r = await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs);
-    if (!r) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
-    if (!r && before.jrpc) r = await attempt('jrpc-retry', () => xamLaunch(host, ftpPath), waitMs);
+    // Dentro de un juego: JRPC2/OpenRPC; si deja la consola en el panel, se abre desde ahi; si no hizo nada,
+    // magicboot con ruta de dispositivo y un ultimo intento por JRPC
+    if (before.jrpc) r = await attempt('jrpc-ex', () => xamLaunchEx(host, ftpPath), waitMs);
+    if (!r && fellToPanel) r = await fromPanel();
+    if (!r && !fellToPanel && before.jrpc) r = await attempt('jrpc', () => xamLaunch(host, ftpPath), waitMs);
+    if (!r && fellToPanel && !tries.includes('magicboot')) r = await fromPanel();
+    if (!r && !fellToPanel) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
   }
   if (r) return r;
-  const e = new Error(before.jrpc
-    ? `La consola no cambio de juego (probado: ${tries.join(', ')}). Puede estar en una pantalla de carga o guardando: espera unos segundos y vuelve a intentarlo, o sal a Aurora desde el mando.`
-    : 'Dentro de un juego la consola ignora magicboot. Activa JRPC2 u OpenRPC (Consola > Informacion) para poder cambiar de juego, o sal a Aurora desde el mando.');
-  e.code = before.jrpc ? 'NO_SWITCH' : 'NEED_JRPC';
+  // Nunca dejar la consola en el panel de Xbox: si el juego nuevo no arranco, de vuelta a Aurora
+  let backHome = false;
+  if (fellToPanel && home) {
+    try {
+      const h = typeof home === 'function' ? await home() : home;
+      const cur = await running(host).catch(() => null);
+      if (h && !(cur && cur.path && pathTail(cur.path) === pathTail(h))) {
+        // en el panel de Xbox magicboot no hace nada: con plugin RPC se vuelve con XamLoaderLaunchTitleEx
+        if (state.jrpc || before.jrpc) await xamLaunchEx(host, h); else await launch(host, h);
+        backHome = true;
+      }
+    } catch { /* se informa abajo */ }
+  }
+  const e = new Error(fellToPanel
+    ? `El juego anterior se cerro pero este no llego a arrancar (probado: ${tries.join(', ')}).${backHome ? ' La consola vuelve a Aurora.' : ''} Prueba a abrirlo otra vez desde Aurora; si sigue sin arrancar, el ejecutable puede estar danado o necesitar una actualizacion o DLC que no esta.`
+    : before.jrpc
+      ? `La consola no cambio de juego (probado: ${tries.join(', ')}). Puede estar en una pantalla de carga o guardando: espera unos segundos y vuelve a intentarlo, o sal a Aurora desde el mando.`
+      : 'Dentro de un juego la consola ignora magicboot. Activa JRPC2 u OpenRPC (Consola > Informacion) para poder cambiar de juego, o sal a Aurora desde el mando.');
+  e.code = fellToPanel ? 'NO_START' : before.jrpc ? 'NO_SWITCH' : 'NEED_JRPC';
+  e.backHome = backHome;
   throw e;
 }
 
 /* ---------------- Archivos por xbdm (funciona tambien dentro de los juegos, cuando el FTP de Aurora esta cerrado) ---------------- */
 
+/**
+ * Hdd1:\x -> \Device\Harddisk0\Partition1\x (y Usb0..2). Dentro de un juego xbdm contesta "414 access denied" a las
+ * rutas Hdd1: (son enlaces de DashLaunch/Aurora) pero acepta las de dispositivo (comprobado en consola real).
+ */
+function deviceAlias(consolePath) {
+  const m = /^(hdd1|usb[0-2]):\\?(.*)$/i.exec(String(consolePath || ''));
+  if (!m) return null;
+  const dev = { hdd1: '\\Device\\Harddisk0\\Partition1', usb0: '\\Device\\Mass0', usb1: '\\Device\\Mass1', usb2: '\\Device\\Mass2' }[m[1].toLowerCase()];
+  return `${dev}\\${m[2]}`;
+}
+
 /** Lista una carpeta: [{ name, size, isDir, changed (ms) }]. Ruta de consola: Hdd1:\Content\ */
 async function dirlist(host, consoleDir, opts = {}) {
   const dir = consoleDir.endsWith('\\') ? consoleDir : `${consoleDir}\\`;
-  const r = await command(host, `dirlist name="${dir}"`, { timeout: 5000, quiet: true, ...opts });
+  let r = await command(host, `dirlist name="${dir}"`, { timeout: 5000, quiet: true, ...opts });
+  if (r.code === 414 && deviceAlias(dir)) r = await command(host, `dirlist name="${deviceAlias(dir)}"`, { timeout: 5000, quiet: true, ...opts });
   if (r.code !== 202) { const e = new Error(`xbdm no pudo listar ${dir} (${r.code} ${r.text})`); e.code = r.code; throw e; }
   return r.lines.map((l) => {
     const kv = parseKv(l);
@@ -427,7 +523,7 @@ async function dirlist(host, consoleDir, opts = {}) {
 /**
  * Descarga un archivo con "getfile": respuesta "203- binary response follows", 4 bytes de longitud (LE) y los datos.
  */
-function getFile(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 1024, port = PORT } = {}) {
+function getFileRaw(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 1024, port = PORT } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect({ host, port });
     let buf = Buffer.alloc(0);
@@ -508,4 +604,128 @@ async function getmem(host, addr, length, { chunk = 0x1000 } = {}) {
   return { buf, readable };
 }
 
-module.exports = { modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/** getfile; si xbdm niega la ruta Hdd1: (dentro de un juego), se repite con la ruta de dispositivo. */
+async function getFile(host, consolePath, opts = {}) {
+  try { return await getFileRaw(host, consolePath, opts); } catch (e) {
+    if (e.code === 414 && deviceAlias(consolePath)) return getFileRaw(host, deviceAlias(consolePath), opts);
+    throw e;
+  }
+}
+
+/**
+ * Escribe en la memoria de la consola ("setmem", en trozos de 128 bytes) y lo comprueba leyendolo despues.
+ * Devuelve true si la memoria queda con los bytes pedidos.
+ */
+async function setmem(host, addr, bytes, { verify = true } = {}) {
+  for (let i = 0; i < bytes.length; i += 128) {
+    const part = bytes.subarray(i, i + 128);
+    const r = await command(host, `setmem addr=0x${(addr + i).toString(16)} data=${Buffer.from(part).toString('hex')}`, { timeout: 5000 });
+    if (r.code >= 400) { const e = new Error(`xbdm no pudo escribir en 0x${(addr + i).toString(16)} (${r.code} ${r.text})`); e.code = 'SETMEM'; throw e; }
+  }
+  if (!verify) return true;
+  const got = await getmem(host, addr, bytes.length);
+  return Buffer.from(got.buf).equals(Buffer.from(bytes));
+}
+
+/**
+ * Lectura binaria de memoria ("getmemex"): "203- binary response follows" y bloques de hasta 1024 bytes, cada uno con
+ * una cabecera de 2 bytes little-endian (longitud; el bit 0x8000 marca memoria no legible). Formato comprobado en
+ * consola real: unas 3 veces mas rapido que getmem, que devuelve texto hexadecimal.
+ */
+function getmemBin(host, addr, length, { timeout = 30000, port = PORT } = {}) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host, port });
+    const out = Buffer.alloc(length);
+    const readable = Buffer.alloc(length, 1);
+    let buf = Buffer.alloc(0);
+    let stage = 'greet';
+    let got = 0;
+    const timer = setTimeout(() => fail(new Error('xbdm dejo de responder al leer memoria')), timeout);
+    function fail(e) { clearTimeout(timer); sock.destroy(); reject(e); }
+    sock.on('error', (e) => fail(Object.assign(new Error('La consola no tiene xbdm activo (puerto 730).'), { code: 'NO_XBDM', cause: e })));
+    sock.on('data', (d) => {
+      buf = buf.length ? Buffer.concat([buf, d]) : d;
+      for (;;) {
+        if (stage === 'greet' || stage === 'resp') {
+          const i = buf.indexOf('\r\n');
+          if (i < 0) return;
+          const l = buf.toString('latin1', 0, i);
+          buf = buf.subarray(i + 2);
+          if (stage === 'greet') { sock.write(`getmemex addr=0x${(addr >>> 0).toString(16)} length=0x${length.toString(16)}\r\n`); stage = 'resp'; continue; }
+          if (!/^203-/.test(l)) { const e = new Error(`getmemex fallo: ${l}`); e.code = parseInt(l, 10); return fail(e); }
+          stage = 'data';
+        } else {
+          if (got >= length) { clearTimeout(timer); sock.destroy(); return resolve({ buf: out, readable }); }
+          if (buf.length < 2) return;
+          const h = buf.readUInt16LE(0);
+          const n = Math.min(h & 0x7fff, length - got);
+          if (buf.length < 2 + n) return;
+          buf.copy(out, got, 2, 2 + n);
+          if (h & 0x8000) readable.fill(0, got, got + n);
+          got += n;
+          buf = buf.subarray(2 + n);
+          if (!n) return fail(new Error('getmemex: bloque vacio'));
+        }
+      }
+    });
+  });
+}
+
+/** Lee un tramo grande de memoria con varias conexiones a la vez (xbdm atiende varias); onProgress(leidos, total). */
+async function readRange(host, start, end, { workers = 1, block = 0x40000, onProgress } = {}) {
+  const total = end - start;
+  const out = Buffer.alloc(total);
+  let next = start;
+  let done = 0;
+  const worker = async () => {
+    for (;;) {
+      const a = next;
+      if (a >= end) return;
+      next += block;
+      const n = Math.min(block, end - a);
+      const r = await getmemBin(host, a, n).catch(() => getmem(host, a, n, { chunk: 0x10000 }));
+      r.buf.copy(out, a - start);
+      done += n;
+      if (onProgress) onProgress(done, total);
+    }
+  };
+  await Promise.all(Array.from({ length: workers }, worker));
+  return out;
+}
+
+/** Envia un archivo a la consola ("sendfile"): 204 y los datos en binario. Si niega la ruta Hdd1:, con la de dispositivo. */
+function sendFileRaw(host, consolePath, data, { timeout = 300000, port = PORT } = {}) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host, port });
+    let buf = Buffer.alloc(0);
+    let stage = 'greet';
+    const timer = setTimeout(() => fail(new Error('xbdm dejo de responder al enviar el archivo')), timeout);
+    function fail(e) { clearTimeout(timer); sock.destroy(); reject(e); }
+    sock.on('error', (e) => fail(Object.assign(new Error('La consola no tiene xbdm activo (puerto 730).'), { code: 'NO_XBDM', cause: e })));
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {
+        const i = buf.indexOf('\r\n');
+        if (i < 0) return;
+        const l = buf.toString('latin1', 0, i);
+        buf = buf.subarray(i + 2);
+        if (stage === 'greet') { sock.write(`sendfile name="${consolePath}" length=0x${data.length.toString(16)}\r\n`); stage = 'ask'; continue; }
+        if (stage === 'ask') {
+          if (!/^204-/.test(l)) { const e = new Error(`xbdm no acepto ${consolePath}: ${l}`); e.code = parseInt(l, 10); return fail(e); }
+          sock.write(data); stage = 'done'; continue;
+        }
+        clearTimeout(timer); sock.end();
+        if (/^200-/.test(l)) return resolve(true);
+        const e = new Error(`xbdm no guardo ${consolePath}: ${l}`); e.code = parseInt(l, 10); return fail(e);
+      }
+    });
+  });
+}
+async function sendFile(host, consolePath, data, opts = {}) {
+  try { return await sendFileRaw(host, consolePath, data, opts); } catch (e) {
+    if ((e.code === 413 || e.code === 414) && deviceAlias(consolePath)) return sendFileRaw(host, deviceAlias(consolePath), data, opts);
+    throw e;
+  }
+}
+
+module.exports = { sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

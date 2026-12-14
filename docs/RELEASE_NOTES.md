@@ -1,3 +1,26 @@
+## 360 Companion 2.2.0
+
+### Cambiar de juego ya no te deja en el panel de Xbox
+- La causa estaba en la orden que usaba la app (XamLoaderLaunchTitle). Cerraba el juego, pero a veces el nuevo no llegaba a arrancar y la consola caía al panel original de Xbox. Ahora usa **XamLoaderLaunchTitleEx**, que monta la carpeta del juego como hace Aurora.
+- Probado en una consola real: carpeta → carpeta, carpeta → GOD, GOD → Arcade, Arcade → carpeta y vuelta a Aurora, todo desde dentro de los juegos y en unos 2 segundos cada cambio.
+- Un cambio solo cuenta como bueno si al final hay un juego en marcha. Si la consola cae al panel, la app abre el juego desde ahí.
+- Si un juego no llega a arrancar, la consola vuelve a **Aurora**, nunca al panel de Xbox, y la app explica qué pasó.
+- Dentro de un juego, Archivos usa rutas de dispositivo cuando xbdm rechaza las de Hdd1:.
+
+### Parches de FPS y gráficos (nuevo)
+- Parches de Xenia Canary (game-patches) para tus juegos: FPS desbloqueados, sin desenfoque, filtrado anisótropo y más. Están en la ficha del juego (filtro **Con parches**) y en **rendimiento**.
+- La app comprueba que tu copia es exactamente la versión de cada parche antes de dejar aplicarlo: calcula el mismo hash de módulo que Xenia. Con otra versión lo avisa y no aplica nada.
+- **Aplicar en el juego**:
+  - los parches se escriben en la memoria del juego en marcha, sin tocar archivos;
+  - vale para juegos de carpeta, GOD, Arcade y juegos con actualización;
+  - se pueden quitar con **Quitar parches**;
+  - con **Aplicar siempre al abrir este juego** se aplican solos cada vez (comprobando antes la versión).
+- **Crear copia con parches**: un .xex nuevo sin cifrar en la misma carpeta, como el que generan xextool o Mod XEX. El original no se toca. Se abre desde la app con **Jugar con parches**.
+- La app descifra y descomprime los .xex por sí misma (AES y LZX), sin xextool.
+
+### Rendimiento
+- El frame time de cada fotograma, el 1% low y los tirones ahora funcionan en la consola real. Antes no se encontraba el anillo de XenonFPS, que en la versión real está separado de su índice.
+
 ## 360 Companion 2.1.0
 
 ### 360 Performance (nuevo)

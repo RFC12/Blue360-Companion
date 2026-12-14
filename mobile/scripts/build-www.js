@@ -2,7 +2,7 @@
 /*
  * Arma mobile/www con la MISMA interfaz y logica que la app de Windows:
  *   www/            <- src/renderer (+ preload.js y el puente android-shim.js)
- *   www/nodejs/     <- src/core, src/main/handlers.js, data/, y basic-ftp, sql.js, fflate
+ *   www/nodejs/     <- src/core, src/main/handlers.js, data/, y basic-ftp, sql.js, fflate, hash-wasm, smol-toml
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +39,7 @@ cp(path.join(MOB, 'nodejs', 'main.js'), path.join(NODE, 'main.js'));
 const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 fs.writeFileSync(path.join(NODE, 'app.json'), JSON.stringify({ version: rootPkg.version }));
 fs.writeFileSync(path.join(NODE, 'package.json'), JSON.stringify({ name: 'companion360-node', private: true, main: 'main.js' }, null, 2));
-for (const dep of ['basic-ftp', 'sql.js', 'fflate']) {
+for (const dep of ['basic-ftp', 'sql.js', 'fflate', 'hash-wasm', 'smol-toml']) {
   const src = path.join(ROOT, 'node_modules', dep);
   if (!fs.existsSync(src)) throw new Error(`Falta ${dep}: ejecuta npm ci en la raiz`);
   cp(src, path.join(NODE, 'node_modules', dep));

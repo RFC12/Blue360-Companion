@@ -28,6 +28,12 @@
 
 **360 Performance.** Página *rendimiento* con los FPS del juego en tiempo real, frame time, 1% y 0.1% low, percentiles y tirones; gráfica de cada fotograma, benchmark con CSV y ventana flotante siempre visible en PC. Los datos los mide [XenonFPS](https://github.com/pookatv/XenonFPS) (MIT) dentro de la consola —la app lo descarga, comprueba su SHA-256 y lo añade a DashLaunch— y se leen por xbdm. El contador en la tele tiene 4 modos (RS + cruceta). Cómo se mide: [docs/PERFORMANCE_PROTOCOL.md](docs/PERFORMANCE_PROTOCOL.md).
 
+**Parches de FPS y gráficos.** En la ficha de cada juego (filtro *Con parches*) y en *rendimiento*, los parches de [Xenia Canary](https://github.com/xenia-canary/game-patches): FPS desbloqueados, sin desenfoque de movimiento, mejor filtrado, etc. Antes de aplicar nada, la app comprueba que tu copia es exactamente la versión de cada parche: calcula el mismo hash de módulo que Xenia, descifrando y descomprimiendo el `.xex` ella misma, sin xextool. Hay dos formas:
+- **Aplicar en el juego**: escribe los parches en la memoria del juego en marcha por xbdm, sin tocar archivos. Vale para juegos de carpeta, GOD, Arcade y juegos con actualización, porque la versión se comprueba leyendo el código en memoria (unos 20 s). Puede repetirse sola cada vez que abres el juego.
+- **Crear copia con parches**: un `.xex` nuevo sin cifrar junto al original, como el que dejan xextool o Mod XEX. Solo en juegos de carpeta.
+
+Cómo funciona: [docs/PATCHES.md](docs/PATCHES.md).
+
 **Trucos (trainers).** Pestaña *Trucos* en la tienda y filtro *Con trucos* en Juegos, con los trainers del [Aurora JTAG/RGH Trainer Pack](https://github.com/StonedModder/Aurora-JTAG-RGH-Trainer-Pack-Repository) de StonedModder. Se descargan de su repositorio al instalarlos (no van en la app) y se copian a la carpeta de trainers de Aurora; en la consola se activan desde el menú de trainers de Aurora (Y sobre el juego). Úsalos solo sin conexión a Xbox Live.
 
 **Conexión automática.** Al abrirse, la app entra sola en tu consola guardada, aunque estés dentro de un juego. Se desactiva con una casilla.
@@ -118,6 +124,8 @@ xvfb-run npm run e2e       # la app Electron real de punta a punta, con capturas
 - [Blue360](https://github.com/sebastian09781/Blue360) de sebastian09781 (MIT), basado en [BT360](https://github.com/Tupapa2712/bt360) de Tupapa2712.
 - Nombres, iconos y portadas: [XboxUnity](https://xboxunity.net/).
 - Tienda: [Catppuccin for Aurora](https://github.com/catppuccin/aurora) (MIT), [aurora-skins](https://github.com/juanoliveira82/aurora-skins), [AuroraScripts](https://github.com/XboxUnity/AuroraScripts), [AuroraLocalCoopFilters](https://github.com/Mte90/AuroraLocalCoopFilters) (GPL-3.0) y [Orbit](https://github.com/noahjrc/Orbit) (GPL-3.0). Se descargan de sus repositorios y no se incluyen en la app.
+- Parches: [xenia-canary/game-patches](https://github.com/xenia-canary/game-patches) y sus autores. Se descargan de su repositorio, no se incluyen. El hash de módulo y el formato XEX siguen a [Xenia Canary](https://github.com/xenia-canary/xenia-canary) (BSD).
+- Descompresión LZX: adaptación de lzxd de [libmspack](https://github.com/kyz/libmspack) (Stuart Caie, LGPL 2.1; `src/core/lzx.js` conserva esa licencia). [hash-wasm](https://github.com/Daninet/hash-wasm) (MIT) y [smol-toml](https://github.com/squirrelchat/smol-toml) (BSD-3-Clause).
 - [XenonFPS](https://github.com/pookatv/XenonFPS) de Pooka (MIT): medición de FPS en la consola. Se descarga de su repositorio, no se incluye.
 - Trainers: [Aurora JTAG/RGH Trainer Pack](https://github.com/StonedModder/Aurora-JTAG-RGH-Trainer-Pack-Repository) de StonedModder y los autores de cada trainer. Se descargan de su repositorio, no se incluyen.
 - [basic-ftp](https://github.com/patrickjuchli/basic-ftp) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT), [Electron](https://www.electronjs.org/) (MIT) y la fuente [Selawik](https://github.com/microsoft/Selawik) (OFL 1.1).

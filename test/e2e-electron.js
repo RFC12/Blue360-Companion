@@ -15,6 +15,8 @@ const net = require('node:net');
 const { start, xexWithTitle, stfs } = require('./helpers/xboxserver');
 const { buildStfs, buildGpd } = require('./helpers/stfswrite');
 const { fakeXenon } = require('./helpers/fakexenon');
+const { makeImage, makeXex } = require('./helpers/fakexex');
+const xeximage = require('../src/core/xeximage');
 
 const out = path.resolve(process.argv[2] || 'build/e2e');
 const ART = path.join(__dirname, 'fixtures', 'demo-art');
@@ -26,6 +28,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   /* ---------- consola simulada ---------- */
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'x360-'));
   const put = (p, data) => { const f = path.join(root, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
+  const nebulaXex = makeXex(makeImage(), { encrypt: true, titleId: 0xd0000001 });
   const HEAD = fs.readFileSync(path.join(__dirname, 'fixtures', 'bt360_oficial_head.bin'));
   const plug = (base, size) => { const b = Buffer.alloc(20000); HEAD.copy(b); const sec = b.readUInt32BE(0x10); b.writeUInt32BE(size, sec + 4); b.writeUInt32BE(base, sec + 0x110); const n = b.readUInt32BE(0x14); for (let i = 0; i < n; i++) if (b.readUInt32BE(0x18 + i * 8) === 0x10201) b.writeUInt32BE(base, 0x1c + i * 8); return b; };
   put('Hdd1/launch.ini', '; launch.xex V3.0\r\n[Paths]\r\nDefault = Hdd:\\Aurora\\Aurora.xex\r\n[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\nplugin2 = Hdd:\\bt360.xex\r\nplugin3 = Hdd:\\otro.xex\r\n[Settings]\r\npingpatch = true\r\nliveblock = true\r\n');
@@ -49,7 +52,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   put('Hdd1/XPLAY 500/0000000000000000/D0000006/00007000/1111222233334444', stfs({ titleId: 0xd0000006, name: 'Sunset Circuit' }));
   put('Hdd1/XPLAY 500/0000000000000000/D0000006/00007000/1111222233334444.data/Data0000', Buffer.alloc(100));
   ['Nebula Drift', 'Iron Harbor', 'Pixel Rally 2', 'Echoes of Vale'].forEach((n, i) => {
-    put(`Hdd1/Games/${n}/default.xex`, xexWithTitle(0xd0000001 + i));
+    // Nebula Drift: un .xex cifrado de verdad (sintetico) para probar los parches de Xenia
+    put(`Hdd1/Games/${n}/default.xex`, i === 0 ? nebulaXex : xexWithTitle(0xd0000001 + i));
     put(`Hdd1/Games/${n}/media/data.pak`, Buffer.alloc(2048, i));
   });
   [['D0000005', 'Frostline'], ['D0000006', 'Sunset Circuit']].forEach(([tid, n]) => {
@@ -69,8 +73,16 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
     openrpcBuf = await new Promise((res) => { const get = (u) => require('https').get(u, { headers: { 'User-Agent': 'e2e' } }, (r) => { if (r.statusCode >= 300 && r.headers.location) return get(r.headers.location); const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => res(Buffer.concat(c))); }).on('error', () => res(null)); get('https://github.com/rovyn-win/OpenRPC/releases/download/v1.0.0/OpenRPC.xex'); });
   }
   // Servidor local: OpenRPC.xex y un repositorio de trainers con la estructura del real
+  // repositorio de parches de Xenia falso: un archivo para Nebula Drift con el hash de su .xex
+  const nebulaImg = xeximage.loadImage(nebulaXex);
+  const nebulaHash = await xeximage.moduleHash(nebulaImg.header, nebulaImg.image, nebulaXex);
+  const ptToml = `title_name = "Nebula Drift"\ntitle_id = "D0000001"\nhash = "${nebulaHash}" # default.xex\n\n[[patch]]\n    name = "Unlock FPS"\n    desc = "Quita el limite de 30 FPS."\n    author = "e2e"\n    is_enabled = false\n    [[patch.be32]]\n        address = 0x82010100\n        value = 0x38600001\n\n[[patch]]\n    name = "Disable Motion Blur"\n    author = "e2e"\n    is_enabled = false\n    [[patch.be8]]\n        address = 0x82010203\n        value = 0x00\n`;
+  const ptOther = 'title_name = "Iron Harbor"\ntitle_id = "D0000002"\nhash = "0123456789ABCDEF"\n\n[[patch]]\n    name = "Unlock FPS"\n    is_enabled = false\n    [[patch.be8]]\n        address = 0x82000000\n        value = 0x01\n';
+  const ptTree = { sha: 'e2e', tree: [{ type: 'blob', path: 'patches/D0000001 - Nebula Drift.patch.toml' }, { type: 'blob', path: 'patches/D0000002 - Iron Harbor.patch.toml' }] };
   const trTree = { sha: 'e2e', truncated: false, tree: [{ type: 'blob', path: 'Aurora/user/Trainers/D0000001/Trainer(E2E).xex', size: 4096 }] };
   const rpcSrv = require('http').createServer((q, r) => {
+    if (q.url === '/pt/tree.json') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(ptTree)); }
+    if (q.url.startsWith('/pt/raw/')) { r.writeHead(200); return r.end(/D0000001/.test(decodeURIComponent(q.url)) ? ptToml : ptOther); }
     if (q.url === '/tr/tree.json') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(trTree)); }
     if (q.url === '/tr/supported_games.md') { r.writeHead(200); return r.end('| D0000001 | Nebula Drift |\n'); }
     if (q.url.startsWith('/tr/raw/')) { r.writeHead(200); return r.end(Buffer.alloc(4096, 9)); }
@@ -78,7 +90,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   });
   await new Promise((r) => rpcSrv.listen(0, '127.0.0.1', r));
   const xbdmCmds = [];
-  const xen = fakeXenon({ spikeEvery: 45, spikeMs: 48 });
+  const xen = fakeXenon({ spikeEvery: 45, spikeMs: 48, jitter: 0.4 });
   // perfil de la consola con los logros de Kite Kingdom (TitleID D0000002 en este xbdm falso)
   const medal = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'icon.png'));
   const kiteAchs = [
@@ -98,6 +110,9 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
     const j = c.match(/ord=420 .*params="A\\0\\A\\2\\7\/\d+\\([0-9A-F]+)00\\/);
     if (j) running = Buffer.from(j[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/\d+\\([0-9A-F]+)00\\/);
+    // XamLoaderLaunchTitleEx (421): ruta + carpeta montada; funciona en Aurora y dentro de los juegos
+    const ex = c.match(/ord=421 .*params="A\\0\\A\\4\\7\/\d+\\([0-9A-F]+)00\\/);
+    if (ex) running = Buffer.from(ex[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     if (k) running = Buffer.from(k[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     const xr = xen.handle(c.trim());
     if (xr) return s.write(xr);
@@ -135,7 +150,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   for (const f of fs.readdirSync(ART)) fs.copyFileSync(path.join(ART, f), path.join(userData, 'arte', f));
   const app = await electron.launch({
     args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
-    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, COMPANION_PATCHES_URL: `http://127.0.0.1:${rpcSrv.address().port}/pt`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win = await app.firstWindow();
   await win.setViewportSize({ width: 1360, height: 860 }).catch(() => {});
@@ -202,7 +217,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.locator('.fm-row', { hasText: 'default.xex' }).locator('.run-btn').click();
   // sin juego abierto se abre con un toque, sin preguntar
   await win.waitForFunction(() => /Iniciando|Abriendo/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
-  check(xbdmCmds.some((c) => c.includes('magicboot title="Hdd1:\\Games\\Nebula Drift\\default.xex"')), 'xbdm no recibio magicboot: ' + xbdmCmds.join('|'));
+  check(xbdmCmds.some((c) => c.includes('magicboot title="Hdd1:\\Games\\Nebula Drift\\default.xex"') || (/ord=421/.test(c) && c.includes(Buffer.from('Nebula Drift').toString('hex').toUpperCase()))), 'xbdm no recibio la orden de abrir: ' + xbdmCmds.join('|'));
   await go('files', { path: '/' });
   check((await win.locator('.fm-row').count()) === 3, 'la raiz debe tener Game, Hdd1 y Usb0');
 
@@ -303,7 +318,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.waitForFunction(() => /Cambiando/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
   await win.waitForFunction(() => /Cambiado a|Switched/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 });
   check(/Kite Kingdom/.test(running), 'la consola no cambio de juego: ' + running);
-  check(xbdmCmds.some((c) => /ord=420/.test(c)), 'dentro de un juego debe usar JRPC2 XamLoaderLaunchTitle');
+  check(xbdmCmds.some((c) => /ord=421/.test(c)), 'dentro de un juego debe usar XamLoaderLaunchTitleEx (421)');
   await win.waitForFunction(() => /Kite Kingdom/.test(document.querySelector('#inGame').textContent) && !document.querySelector('#inGame').hidden, null, { timeout: 12000 })
     .catch(async () => check(false, 'la cabecera debe mostrar el juego en curso: ' + await win.locator('#inGame').textContent()));
   await shot('en-juego.png');
@@ -362,7 +377,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   // 360 Performance: FPS y frame time de XenonFPS leidos por xbdm (getmem), estadisticas y ventana flotante
   await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await win.evaluate(() => App.go('perf'));
-  await win.waitForFunction(() => { const b = document.querySelector('.pb-fps b'); return b && parseFloat(b.textContent) > 40; }, null, { timeout: 25000 });
+  await win.waitForFunction(() => { const b = document.querySelector('.pb-fps b'); return b && parseFloat(b.textContent) > 40; }, null, { timeout: 25000 })
+    .catch(async (e) => { console.log('pagina de rendimiento:', await win.evaluate(() => (document.querySelector('#view') || document.body).innerText.slice(0, 600))); throw e; });
   await win.waitForFunction(() => /cada fotograma/.test(document.querySelector('.perf-head').textContent), null, { timeout: 25000 });
   await sleep(2500);
   const pv = await win.evaluate(() => ({ fps: parseFloat(document.querySelector('.pb-fps b').textContent), low: parseFloat(document.querySelector('[data-k="low1"] b').textContent), st: parseInt(document.querySelector('[data-k="stutter"] b').textContent, 10) }));
@@ -397,6 +413,33 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const trFile = (() => { const found = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/Trainer\(E2E\)\.xex$/.test(f)) found.push(f); } }; walk(root); return found[0]; })();
   check(trFile && /User[\\/]Trainers[\\/]D0000001/i.test(trFile), 'el trainer debe quedar en User/Trainers/D0000001: ' + trFile);
   console.log('trucos: OK', path.relative(root, trFile));
+
+  // Parches de Xenia: Nebula Drift (.xex cifrado) -> comprobar la version -> copia con "Unlock FPS"
+  await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await win.evaluate(() => App.loadPatchIds());
+  await win.evaluate(() => App.go('games', { open: '/Hdd1/Games/Nebula Drift/default.xex' }));
+  await win.waitForSelector('dialog[open] .pt-box', { timeout: 20000 });
+  await win.locator('dialog[open] .pt-box .btn').first().click();
+  await win.waitForSelector('dialog[open] .pt-item', { timeout: 40000 });
+  check(/Compatible/.test(await win.locator('dialog[open] .pt-box').textContent()), 'Nebula Drift debe salir compatible');
+  await win.locator('dialog[open] .pt-item', { hasText: 'Unlock FPS' }).locator('input').check();
+  await shot('parches.png');
+  await win.locator('dialog[open] .pt-box .btn', { hasText: 'Crear copia' }).click();
+  await win.locator('#confirmYes').click();
+  await win.waitForSelector('dialog[open] .pt-done', { timeout: 40000 });
+  const ptCopy = path.join(root, 'Hdd1/Games/Nebula Drift/default parches.xex');
+  check(fs.existsSync(ptCopy), 'debe existir la copia con parches');
+  const ptImg = xeximage.loadImage(fs.readFileSync(ptCopy));
+  check(ptImg.header.format.encryption === 0 && ptImg.header.format.compression === 1, 'copia sin cifrar y en compresion basica');
+  check(ptImg.image.readUInt32BE(0x10100) === 0x38600001, 'la copia debe llevar el parche');
+  // Iron Harbor: los parches son de otra version -> aviso y nada que aplicar
+  await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await win.evaluate(() => App.go('games', { open: '/Hdd1/Games/Iron Harbor/default.xex' }));
+  await win.waitForSelector('dialog[open] .pt-box', { timeout: 20000 });
+  await win.locator('dialog[open] .pt-box .btn').first().click();
+  await win.waitForFunction(() => { const b = document.querySelector('dialog[open] .pt-box'); return b && /otra versión|No se pudo/.test(b.textContent); }, null, { timeout: 40000 });
+  check(!(await win.locator('dialog[open] .pt-item').count()), 'con otra version no se deben ofrecer parches');
+  console.log('parches: OK', path.relative(root, ptCopy));
 
   // Reinicio de la consola: la app no vuelve a la pantalla de conexion, espera y se recupera sola
   await win.evaluate(() => App.awaitReboot());
@@ -438,7 +481,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await app.close();
   const app2 = await electron.launch({
     args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
-    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, COMPANION_PATCHES_URL: `http://127.0.0.1:${rpcSrv.address().port}/pt`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win2 = await app2.firstWindow();
   win2.on('pageerror', (e) => errors.push(String(e)));

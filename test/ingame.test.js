@@ -12,15 +12,33 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
     s.on('data', (d) => {
       const c = d.toString().trim();
       state.cmds.push(c);
-      const inGame = !/aurora/i.test(state.running);
+      const panel = (r) => /aurora|dash\.xex/i.test(r);
+      const inGame = !panel(state.running);
       const m = c.match(/magicboot title="([^"]+)"/);
-      if (m && !inGame && !state.ignoreMagic) state.running = m[1];
+      // un juego que no arranca (ejecutable danado): la consola vuelve al panel de Xbox
+      const start = (pth) => {
+        const dest = state.broken && state.broken.test(pth) ? '\\Device\\Flash\\dash.xex' : pth;
+        // como en la consola real: un ayudante del sistema aparece un momento mientras carga el juego
+        if (state.lhelper) { state.running = '\\Device\\Flash\\lhelper.xex'; setTimeout(() => { state.running = dest; }, 1500); } else state.running = dest;
+      };
+      // magicboot solo funciona en Aurora: dentro de un juego y en el panel de Xbox se ignora (comprobado en consola real)
+      if (m && /aurora/i.test(state.running) && !state.ignoreMagic) start(m[1]);
+      const ex = c.match(/ord=421 .*params="A\\0\\A\\4\\7\/(\d+)\\([0-9A-F]+)\\7\/(\d+)\\([0-9A-F]+)\\1\\0\\1\\0\\"/);
+      if (ex && jrpc && !state.noEx) {
+        const pth = Buffer.from(ex[2], 'hex').toString('latin1').slice(0, -1);
+        const mnt = Buffer.from(ex[4], 'hex').toString('latin1').slice(0, -1);
+        assert.strictEqual(mnt, pth.replace(/\\[^\\]+$/, ''), 'la carpeta montada es la del .xex');
+        if (inGame && state.exToDash) state.running = '\\Device\\Flash\\dash.xex'; else start(pth);
+      }
       const j = c.match(/ord=420 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\1\\0\\"/);
       if (j && jrpc) {
         const txt = Buffer.from(j[2], 'hex').toString('latin1');
         assert.strictEqual(Number(j[1]), txt.length, 'la longitud debe contar el 0 final');
         assert.ok(txt.endsWith('\0'));
-        state.running = txt.slice(0, -1);
+        // como en la consola real (registro del 14-12): desde un juego, XamLoaderLaunchTitle cierra el juego y a veces
+        // el nuevo no arranca y se queda en el panel de Xbox (FFFE07D1)
+        if (inGame && state.jrpcToDash) state.running = '\\Device\\Flash\\dash.xex';
+        else start(txt.slice(0, -1));
       }
       const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\7\/(\d+)\\([0-9A-F]+)\\"/);
       if (k && jrpc) {
@@ -31,7 +49,7 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
       }
       if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\nname="${state.running}"\r\n.\r\n`);
       else if (/type=16 /.test(c)) {
-        const tid = !/aurora/i.test(state.running) ? (state.pkg ? '58410A6E' : /batman/i.test(state.running) ? '57520802' : '4156084E') : '0';
+        const tid = panel(state.running) ? 'FFFE07D1' : (state.pkg ? '58410A6E' : /batman/i.test(state.running) ? '57520802' : '4156084E');
         s.write(jrpc ? `200- ${tid}\r\n` : '400- unknown command\r\n');
       }
       else s.write('200- OK\r\n');
@@ -41,8 +59,8 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
 }
 const fresh = () => { delete require.cache[require.resolve('../src/core/xbdm')]; return require('../src/core/xbdm'); };
 
-test('desde Aurora abre con magicboot', async () => {
-  const { srv, state } = await fakeConsole();
+test('desde Aurora sin plugin RPC abre con magicboot', async () => {
+  const { srv, state } = await fakeConsole({ jrpc: false });
   const x = fresh();
   const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 3000 });
   assert.strictEqual(r.method, 'magicboot');
@@ -50,13 +68,23 @@ test('desde Aurora abre con magicboot', async () => {
   srv.close();
 });
 
-test('dentro de un juego cambia con JRPC2 XamLoaderLaunchTitle', async () => {
+test('dentro de un juego cambia con XamLoaderLaunchTitleEx (421) montando la carpeta del juego', async () => {
   const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
   const x = fresh();
   const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 4000 });
-  assert.strictEqual(r.method, 'jrpc');
+  assert.strictEqual(r.method, 'jrpc-ex');
   assert.strictEqual(state.running, '\\Device\\Harddisk0\\Partition1\\XPLAY 500\\Batman Arkham City\\Default.xex');
-  assert.ok(state.cmds.some((c) => c.includes('module="xam.xex" ord=420')));
+  assert.ok(state.cmds.some((c) => c.includes('module="xam.xex" ord=421')));
+  srv.close();
+});
+
+test('si 421 no esta disponible, dentro de un juego usa XamLoaderLaunchTitle (420)', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
+  state.noEx = true;
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 3000 });
+  assert.strictEqual(r.method, 'jrpc');
+  assert.deepStrictEqual(r.tries, ['jrpc-ex', 'jrpc']);
   srv.close();
 });
 
@@ -103,7 +131,7 @@ test('consulta el estado real antes de lanzar aunque la interfaz tenga uno guard
   const hint = { path: '/Hdd1/Aurora 0.7b.2/Aurora.xex', isDash: true, jrpc: true, titleId: null, at: Date.now() };
   try {
     const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 4000, hint });
-    assert.strictEqual(r.method, 'jrpc', 'dentro de un juego debe usar JRPC, no magicboot');
+    assert.strictEqual(r.method, 'jrpc-ex', 'dentro de un juego debe usar el plugin RPC, no magicboot');
     assert.ok(!state.cmds.some((c) => /^magicboot/.test(c)), 'no debe intentar magicboot primero');
   } finally { srv.close(); }
 });
@@ -124,18 +152,52 @@ test('juego GOD/Arcade con ruta rara: el TitleID decide que es un juego y cambia
   const x = fresh();
   try {
     const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 4000 });
-    assert.strictEqual(r.method, 'jrpc');
+    assert.strictEqual(r.method, 'jrpc-ex');
     assert.match(state.running, /PROTOTYPE/);
   } finally { srv.close(); }
 });
 
-test('si la consola ignora magicboot estando en Aurora, reintenta por JRPC y comprueba el cambio', async () => {
+test('en Aurora con plugin RPC abre con 421 aunque magicboot se ignore', async () => {
   const { srv, state } = await fakeConsole();
   state.ignoreMagic = true;
   const x = fresh();
   try {
     const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 4000 });
-    assert.strictEqual(r.method, 'jrpc');
-    assert.deepStrictEqual(r.tries, ['magicboot', 'jrpc']);
+    assert.strictEqual(r.method, 'jrpc-ex');
   } finally { srv.close(); }
+});
+
+test('dentro de un juego, si JRPC cierra el juego y la consola cae al panel de Xbox, abre el juego desde ahi', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\Gears of War 2\\default2.xex' });
+  state.exToDash = true; // como 420 en la consola real: cierra el juego y el nuevo no arranca
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 9000 });
+  // desde el panel de Xbox magicboot se ignora: sale con 421
+  assert.strictEqual(r.method, 'jrpc-ex');
+  assert.deepStrictEqual(r.tries, ['jrpc-ex', 'jrpc-ex']);
+  assert.match(state.running, /PROTOTYPE/);
+  srv.close();
+});
+
+test('si el juego nuevo no arranca, no deja la consola en el panel de Xbox: vuelve a Aurora y lo explica', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\Gears of War 2\\default2.xex' });
+  state.broken = /PROTOTYPE/;
+  const x = fresh();
+  await assert.rejects(
+    x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 7000, home: async () => '/Hdd1/Aurora 0.7b.2/Aurora.xex' }),
+    (e) => e.code === 'NO_START' && e.backHome === true,
+  );
+  assert.match(state.running, /Aurora\.xex$/);
+  assert.ok(!state.cmds.some((c) => /dash\.xex/.test(c)), 'nunca debe pedir el panel de Xbox');
+  srv.close();
+});
+
+test('el ayudante lhelper.xex que aparece al cargar no cuenta como haber llegado', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
+  state.lhelper = true;
+  const x = fresh();
+  const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Bulletstorm 360/default parches.xex', { waitMs: 6000 });
+  assert.strictEqual(r.method, 'jrpc-ex');
+  assert.match(r.now.consolePath || r.now.path, /parches\.xex$/);
+  srv.close();
 });

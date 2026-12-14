@@ -1007,3 +1007,25 @@ html.mini, html.mini body { background: var(--bg-1, #0b0f0b); overflow: hidden; 
 .mini-fps span { margin-left: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .mini-sub { font-size: 12px; color: var(--muted); }
 .mini-cv { flex: 1; width: 100%; min-height: 0; margin-top: 4px; }
+
+/* ---------- Parches de Xenia ---------- */
+.pt-box { margin: 4px 0 14px; padding: 12px 14px; border-radius: var(--r-md, 12px); border: 1px solid var(--line); background: var(--surface); }
+.perf-patches .pt-box { margin: 0; padding: 0; border: 0; background: none; }
+.pt-box .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.pt-wait { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+.pt-wait .bar { height: 6px; border-radius: 3px; background: var(--bg-2); overflow: hidden; }
+.pt-wait .bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.pt-ok { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.pt-ok .pill svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+.pt-list { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; margin: 4px 0; }
+.pt-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.pt-item:hover { background: var(--bg-2); }
+.pt-item input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.pt-item b { font-weight: 600; }
+.pt-item.hot b { color: var(--accent); }
+.pt-item p { margin: 2px 0; }
+.pt-box .note { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }
+.pt-box .note p { margin: 4px 0 0; }
+.pt-box label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.small { font-size: 12.5px; }
+.pt-by { display: block; }

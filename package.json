@@ -1,7 +1,7 @@
 {
   "name": "blue360-companion",
   "productName": "360 Companion",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "360 Companion: juegos, logros en tiempo real, Aurora, DashLaunch y Blue360 para tu Xbox 360 RGH/JTAG, desde Windows y Android.",
   "main": "src/main/main.js",
   "author": "RFC12",
@@ -17,6 +17,8 @@
     "basic-ftp": "^6.2.6",
     "electron-updater": "^6.8.11",
     "fflate": "^0.8.4",
+    "hash-wasm": "^4.13.0",
+    "smol-toml": "^1.9.1",
     "sql.js": "^1.17.0"
   },
   "devDependencies": {

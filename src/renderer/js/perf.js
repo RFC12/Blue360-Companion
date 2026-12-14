@@ -161,6 +161,7 @@
       tiles,
       h('div', { class: 'card perf-graph' }, h('div', { class: 'pg-head' }, h('b', {}, t('perf.graph')), h('span', { class: 'muted small' }, t('perf.graphSub'))), cv),
       h('div', { class: 'card' }, h('b', {}, t('perf.sensors')), temps, h('p', { class: 'muted small' }, t('perf.naWhy'))),
+      h('div', { class: 'card perf-patches' }, App.patchBox({ live: true })),
       h('div', { class: 'card perf-bench' }, h('div', { class: 'pg-head' }, h('b', {}, t('perf.bench')), h('span', { class: 'grow' }), benchSecs, benchBtn), h('p', { class: 'muted small' }, t('perf.benchHelp')), benchList),
       h('p', { class: 'muted small' }, t('perf.credit')));
   };
