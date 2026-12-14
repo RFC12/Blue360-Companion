@@ -13,6 +13,22 @@ const { register } = require('./handlers');
 if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'Blue360 Companion'));
 
 let win = null;
+let mini = null;
+
+/** Ventana flotante de FPS: pequena, siempre encima, se puede arrastrar. */
+function openMini() {
+  if (mini && !mini.isDestroyed()) { mini.close(); mini = null; return false; }
+  mini = new BrowserWindow({
+    width: 236, height: 132, minWidth: 180, minHeight: 90, alwaysOnTop: true, frame: false, resizable: true, skipTaskbar: false,
+    transparent: false, backgroundColor: '#0b0f0b', title: '360 Companion · FPS', fullscreenable: false,
+    icon: path.join(__dirname, '..', 'renderer', 'assets', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  mini.setAlwaysOnTop(true, 'screen-saver');
+  mini.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), { hash: 'mini' });
+  mini.on('closed', () => { mini = null; });
+  return true;
+}
 
 function createWindow() {
   // Solo se permite el microfono/entrada de audio (para escuchar la consola por la entrada de linea o una capturadora)
@@ -54,7 +70,11 @@ const platform = {
     if (!safeStorage.isEncryptionAvailable()) return null;
     try { return safeStorage.decryptString(Buffer.from(blob.enc, 'base64')); } catch (_) { return null; }
   },
-  send: (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); },
+  send: (channel, payload) => {
+    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+    if (mini && !mini.isDestroyed() && channel === 'perf') mini.webContents.send(channel, payload);
+  },
+  openMini,
   handle: (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args)),
   showOpenDialog: (opts) => dialog.showOpenDialog(win, opts),
   showSaveDialog: (opts) => dialog.showSaveDialog(win, opts),

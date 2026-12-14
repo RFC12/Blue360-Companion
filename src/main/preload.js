@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('companion', {
     onItem: (f) => on('library:item', f), onStatus: (f) => on('library:status', f),
   },
   art: { get: (tid) => call('art:get', tid) },
+  perf: { start: () => call('perf:start'), stop: () => call('perf:stop'), reset: () => call('perf:reset'), benchStart: (o) => call('perf:benchStart', o), benchStop: () => call('perf:benchStop'), benchList: () => call('perf:benchList'), benchCsv: (id) => call('perf:benchCsv', id), install: () => call('perf:installXenonFps'), mini: () => call('perf:mini'), on: (f) => on('perf', f), onBench: (f) => on('perf:bench', f) },
   trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t) },
   achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },

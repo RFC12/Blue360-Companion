@@ -473,4 +473,39 @@ function getFile(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 10
   });
 }
 
-module.exports = { dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/* ---------------- Memoria (solo lectura) ---------------- */
+
+/** Modulos cargados: [{ name, base, size }] */
+async function modules(host) {
+  const r = await command(host, 'modules', { timeout: 5000, quiet: true });
+  if (r.code !== 202) throw new Error(`xbdm no listo los modulos (${r.code} ${r.text})`);
+  return r.lines.map((l) => { const kv = parseKv(l); return kv.name ? { name: kv.name, base: parseInt(kv.base, 16) >>> 0, size: parseInt(kv.size, 16) >>> 0 } : null; }).filter(Boolean);
+}
+
+/**
+ * Lee memoria con "getmem" (texto: 128 bytes por linea en hex, "??" = no legible), en trozos de 4 KB.
+ * Devuelve { buf, readable } donde readable[i] = 0 si ese byte no se pudo leer (en buf queda 0).
+ * Las respuestas binarias de getmemex no hacen falta: getmem es mas lento pero no tiene ambiguedad.
+ */
+async function getmem(host, addr, length, { chunk = 0x1000 } = {}) {
+  if (length <= 0 || length > 0x100000) throw new Error('Lectura de memoria fuera de limites');
+  const buf = Buffer.alloc(length);
+  const readable = Buffer.alloc(length);
+  for (let off = 0; off < length; off += chunk) {
+    const n = Math.min(chunk, length - off);
+    const r = await command(host, `getmem addr=0x${((addr + off) >>> 0).toString(16).toUpperCase().padStart(8, '0')} length=0x${n.toString(16).toUpperCase()}`, { timeout: 5000, quiet: true });
+    if (r.code !== 202) { const e = new Error(`getmem fallo (${r.code} ${r.text})`); e.code = r.code; throw e; }
+    const hex = r.lines.join('').replace(/\s+/g, '');
+    for (let i = 0; i < n && i * 2 + 1 < hex.length; i++) {
+      const pair = hex.substr(i * 2, 2);
+      if (pair === '??') continue;
+      const v = parseInt(pair, 16);
+      if (Number.isNaN(v)) continue;
+      buf[off + i] = v;
+      readable[off + i] = 1;
+    }
+  }
+  return { buf, readable };
+}
+
+module.exports = { modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

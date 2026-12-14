@@ -630,6 +630,165 @@ handle('trainers:remove', async (titleId) => {
   return true;
 });
 
+/* ---------------- 360 Performance (FPS con XenonFPS, por xbdm) ---------------- */
+const perf = require('../core/perf');
+const { Session, summarize } = require('../core/perfstats');
+const XENONFPS = {
+  version: '3.00',
+  url: (process.env.COMPANION_E2E === '1' && process.env.COMPANION_XENONFPS_URL) || 'https://github.com/pookatv/XenonFPS/releases/download/v3.00/XenonFPS.xex',
+  sha256: '58a836b659e7bf3893ba639c749f9b2d35b8ae40c679c8b49e2eea76cb2e4b64',
+  home: 'https://github.com/pookatv/XenonFPS',
+};
+const perfState = { subs: 0, timer: null, busy: false, reader: null, session: new Session(), bench: null, temps: null, tempsAt: 0,
+  titleId: null, titleAt: 0, attachAt: 0, lastFrames: null, lastAt: 0, countFps: null, status: 'off', diag: null, error: null };
+const benchDir = () => path.join(dataDir(), 'benchmarks');
+
+async function perfTick() {
+  const s = perfState;
+  if (s.busy) return;
+  s.busy = true;
+  try {
+    const host = ftp.target ? ftp.target.host : null;
+    if (!host) { s.status = 'offline'; return emitPerf(); }
+    if (!s.reader || s.reader.host !== host) { s.reader = new perf.XenonFpsReader(host); s.lastFrames = null; }
+    const r = s.reader;
+    if (!r.diagAddr) {
+      if (Date.now() - s.attachAt < 5000) return emitPerf();
+      s.attachAt = Date.now();
+      let st;
+      try { st = await r.attach(); } catch (e) { s.status = e.code === 'NO_XBDM' ? 'noxbdm' : 'error'; s.error = e.message; return emitPerf(); }
+      if (!st.installed) { s.status = 'missing'; return emitPerf(); }
+      if (!st.diag) { s.status = 'starting'; return emitPerf(); }
+    }
+    let d;
+    try { d = await r.readDiag(); } catch (e) { r.diagAddr = null; s.status = 'error'; s.error = e.message; return emitPerf(); }
+    s.diag = d;
+    s.status = d.patch === 0xbad ? 'kernel' : d.patch === 3 ? 'active' : 'starting';
+    // juego en curso (cada 2 s): al cambiar de juego empieza una sesion nueva
+    if (Date.now() - s.titleAt > 2000) {
+      s.titleAt = Date.now();
+      const tid = await xbdm.titleNow(host);
+      if (tid && tid !== s.titleId) { s.titleId = tid; s.session.reset(); }
+    }
+    // FPS por recuento de VdSwap (siempre disponible)
+    const now = Date.now();
+    if (s.lastFrames !== null && now > s.lastAt) {
+      const df = (d.frames - s.lastFrames) >>> 0;
+      const fps = (df * 1000) / (now - s.lastAt);
+      s.countFps = fps;
+    }
+    s.lastFrames = d.frames; s.lastAt = now;
+    // anillo de frame times (con el overlay visible)
+    if (s.status === 'active') {
+      try { await r.locateRing(d); } catch (_) { /* se reintenta */ }
+      const fresh = await r.readNewFrames().catch(() => null);
+      if (fresh && fresh.length) { s.session.add(fresh); if (s.bench) s.bench.session.add(fresh); }
+    }
+    if (s.countFps !== null) s.session.mark(s.countFps, s.countFps ? 1000 / s.countFps : null);
+    if (s.bench && s.bench.seconds && (now - s.bench.started) / 1000 >= s.bench.seconds) await finishBench();
+    // temperaturas por JRPC2/OpenRPC (cada 5 s)
+    if (now - s.tempsAt > 5000) { s.tempsAt = now; try { const j = await xbdm.jrpc(host); s.temps = j.available ? j.temps : null; } catch (_) { s.temps = null; } }
+    return emitPerf();
+  } finally { s.busy = false; }
+}
+
+function perfPayload() {
+  const s = perfState;
+  const recent = s.session.recent(240);
+  const last10 = (() => { let acc = 0; const out = []; for (let i = recent.length - 1; i >= 0 && acc < 10000; i--) { out.unshift(recent[i]); acc += recent[i]; } return out; })();
+  const lastHalf = (() => { let acc = 0; let n = 0; for (let i = recent.length - 1; i >= 0 && acc < 500; i--) { acc += recent[i]; n++; } return n ? (n * 1000) / acc : null; })();
+  const ringOk = !!(s.reader && s.reader.ringAddr);
+  const d = s.diag;
+  return {
+    v: 1, status: s.status, error: s.status === 'error' ? s.error : null, titleId: s.titleId,
+    precision: ringOk && d && d.enabled ? 'frame' : 'count',
+    fps: ringOk && d && d.enabled && lastHalf ? lastHalf : s.countFps,
+    pluginFps: d ? d.fps : null,
+    overlay: d ? { enabled: !!d.enabled, mode: d.mode, modeName: perf.MODES[d.mode] || '?', corner: d.corner } : null,
+    live: summarize(last10), session: s.session.summary(), recent, history: s.session.history.slice(-240),
+    temps: s.temps, cpu: null, gpu: null, ram: null,
+    bench: s.bench ? { running: true, elapsed: (Date.now() - s.bench.started) / 1000, seconds: s.bench.seconds, label: s.bench.label } : null,
+    source: { name: 'XenonFPS', home: XENONFPS.home, version: XENONFPS.version },
+  };
+}
+function emitPerf() { send('perf', perfPayload()); }
+
+function perfRun() {
+  if (perfState.timer) return;
+  perfState.timer = setInterval(() => { perfTick().catch(() => {}); }, 500);
+  perfTick().catch(() => {});
+}
+function perfMaybeStop() {
+  if (perfState.subs > 0 || perfState.bench) return;
+  clearInterval(perfState.timer); perfState.timer = null;
+}
+async function finishBench() {
+  const b = perfState.bench;
+  if (!b) return null;
+  perfState.bench = null;
+  const sum = b.session.summary();
+  const lib = loadLib().items || [];
+  const g = lib.find((x) => (x.titleId || '').toUpperCase() === perfState.titleId);
+  const result = { id: new Date(b.started).toISOString().replace(/[:.]/g, '-'), label: b.label || null, titleId: perfState.titleId, title: g ? (g.officialName || g.name) : null,
+    started: new Date(b.started).toISOString(), seconds: (Date.now() - b.started) / 1000, precision: sum.frames ? 'frame' : 'count', summary: sum,
+    fpsHistory: b.session.history.map((p) => [Math.round(p.t), Math.round(p.fps * 10) / 10]) };
+  await fs.mkdir(benchDir(), { recursive: true });
+  await fs.writeFile(path.join(benchDir(), `${result.id}.json`), JSON.stringify(result));
+  await fs.writeFile(path.join(benchDir(), `${result.id}.csv`), b.session.csv());
+  send('perf:bench', result);
+  perfMaybeStop();
+  return result;
+}
+
+handle('perf:start', () => { perfState.subs++; perfRun(); return perfPayload(); });
+handle('perf:stop', () => { perfState.subs = Math.max(0, perfState.subs - 1); perfMaybeStop(); return true; });
+handle('perf:reset', () => { perfState.session.reset(); return true; });
+handle('perf:benchStart', ({ seconds = 60, label = null } = {}) => {
+  perfState.bench = { started: Date.now(), seconds: Math.max(0, Math.min(3600, Number(seconds) || 0)), label, session: new Session() };
+  perfRun();
+  return true;
+});
+handle('perf:benchStop', () => finishBench());
+handle('perf:benchList', async () => {
+  const files = await fs.readdir(benchDir()).catch(() => []);
+  const out = [];
+  for (const f of files.filter((x) => x.endsWith('.json')).sort().reverse().slice(0, 50)) {
+    try { const r = JSON.parse(await fs.readFile(path.join(benchDir(), f), 'utf8')); delete r.fpsHistory; out.push(r); } catch (_) { /* nada */ }
+  }
+  return out;
+});
+handle('perf:benchCsv', async (id) => {
+  if (!/^[\w-]+$/.test(String(id))) throw new Error('id no valido');
+  const csv = path.join(benchDir(), `${id}.csv`);
+  const r = await P.showSaveDialog({ defaultPath: `360-benchmark-${id}.csv`, filters: [{ name: 'CSV', extensions: ['csv'] }] });
+  if (r.canceled || !r.filePath) return null;
+  await fs.copyFile(csv, r.filePath);
+  return r.filePath;
+});
+/** Instala XenonFPS (version revisada, comprobada por SHA-256) en Hdd1 y en el primer hueco libre de DashLaunch. */
+handle('perf:installXenonFps', async () => {
+  const buf = await net.getBuffer(XENONFPS.url, { timeout: 60000, maxBytes: 1024 * 1024 });
+  const sum = require('node:crypto').createHash('sha256').update(buf).digest('hex');
+  if (sum !== XENONFPS.sha256) throw new Error(`XenonFPS.xex no coincide con la version revisada (${XENONFPS.version}); no se instala.`);
+  const info = parseXex(buf.subarray(0, Math.min(buf.length, HEAD_BYTES)));
+  if (!info.isDll) throw new Error('El archivo descargado no es un plugin .xex valido');
+  const dest = '/Hdd1/XenonFPS.xex';
+  const old = await ftp.stat(dest);
+  if (old && !old.isDir) { newBackupSession('xenonfps'); await backupFile('Hdd1_XenonFPS.xex', await ftp.download(dest), dest); }
+  await ftp.upload(dest, buf);
+  const ini = await activeIni();
+  if (!ini) throw new Error('No se encontro launch.ini');
+  const r = dashlaunch.read(ini.text);
+  if (r.plugins.some((p) => /(^|\\)xenonfps\.xex$/i.test(p.value || ''))) return { already: true, version: XENONFPS.version };
+  const used = new Set(r.plugins.filter((p) => p.value).map((p) => p.key.toLowerCase()));
+  const n = [1, 2, 3, 4, 5].find((x) => !used.has(`plugin${x}`));
+  if (!n) throw new Error('Los 5 huecos de plugins estan ocupados; libera uno en Consola > DashLaunch');
+  await writeIni(ini, dashlaunch.apply(ini.text, [{ section: 'Plugins', key: `plugin${n}`, value: 'Hdd:\\XenonFPS.xex' }]), 'xenonfps');
+  ftp.log(`XenonFPS ${XENONFPS.version} instalado en /Hdd1/XenonFPS.xex (plugin${n})`);
+  return { slot: `plugin${n}`, version: XENONFPS.version };
+});
+handle('perf:mini', () => (P.openMini ? P.openMini() : false));
+
 /** Estado del asistente de xbdm. */
 handle('xbdm:setName', (name) => xbdm.setName(ftp.target.host, name));
 handle('console:jrpc', () => xbdm.jrpc(ftp.target.host));

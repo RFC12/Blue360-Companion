@@ -26,6 +26,10 @@
 
 **Logros en tiempo real.** Mientras juegas, la app lee tu perfil de la consola (solo lectura) y, cuando consigues un logro, muestra un aviso con su icono y sus puntos. La tarjeta *Jugando ahora* enseña tu progreso y la lista completa del juego.
 
+**360 Performance.** Página *rendimiento* con los FPS del juego en tiempo real, frame time, 1% y 0.1% low, percentiles y tirones; gráfica de cada fotograma, benchmark con CSV y ventana flotante siempre visible en PC. Los datos los mide [XenonFPS](https://github.com/pookatv/XenonFPS) (MIT) dentro de la consola —la app lo descarga, comprueba su SHA-256 y lo añade a DashLaunch— y se leen por xbdm. El contador en la tele tiene 4 modos (RS + cruceta). Cómo se mide: [docs/PERFORMANCE_PROTOCOL.md](docs/PERFORMANCE_PROTOCOL.md).
+
+**Trucos (trainers).** Pestaña *Trucos* en la tienda y filtro *Con trucos* en Juegos, con los trainers del [Aurora JTAG/RGH Trainer Pack](https://github.com/StonedModder/Aurora-JTAG-RGH-Trainer-Pack-Repository) de StonedModder. Se descargan de su repositorio al instalarlos (no van en la app) y se copian a la carpeta de trainers de Aurora; en la consola se activan desde el menú de trainers de Aurora (Y sobre el juego). Úsalos solo sin conexión a Xbox Live.
+
 **Conexión automática.** Al abrirse, la app entra sola en tu consola guardada, aunque estés dentro de un juego. Se desactiva con una casilla.
 
 **Archivos.** Explorador FTP completo: unidades, migas y ruta escribible (acepta `Hdd1:\Games`), atrás y adelante, selección múltiple, arrastrar desde Windows (también sobre una carpeta), subir y bajar carpetas enteras con progreso y velocidad, menú contextual, editor de `.ini` y `.txt`, e información de cada XEX.
@@ -114,5 +118,7 @@ xvfb-run npm run e2e       # la app Electron real de punta a punta, con capturas
 - [Blue360](https://github.com/sebastian09781/Blue360) de sebastian09781 (MIT), basado en [BT360](https://github.com/Tupapa2712/bt360) de Tupapa2712.
 - Nombres, iconos y portadas: [XboxUnity](https://xboxunity.net/).
 - Tienda: [Catppuccin for Aurora](https://github.com/catppuccin/aurora) (MIT), [aurora-skins](https://github.com/juanoliveira82/aurora-skins), [AuroraScripts](https://github.com/XboxUnity/AuroraScripts), [AuroraLocalCoopFilters](https://github.com/Mte90/AuroraLocalCoopFilters) (GPL-3.0) y [Orbit](https://github.com/noahjrc/Orbit) (GPL-3.0). Se descargan de sus repositorios y no se incluyen en la app.
+- [XenonFPS](https://github.com/pookatv/XenonFPS) de Pooka (MIT): medición de FPS en la consola. Se descarga de su repositorio, no se incluye.
+- Trainers: [Aurora JTAG/RGH Trainer Pack](https://github.com/StonedModder/Aurora-JTAG-RGH-Trainer-Pack-Repository) de StonedModder y los autores de cada trainer. Se descargan de su repositorio, no se incluyen.
 - [basic-ftp](https://github.com/patrickjuchli/basic-ftp) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT), [Electron](https://www.electronjs.org/) (MIT) y la fuente [Selawik](https://github.com/microsoft/Selawik) (OFL 1.1).
 - Proyecto independiente, sin relación con Microsoft. Xbox y Xbox 360 son marcas de Microsoft.

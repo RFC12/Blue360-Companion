@@ -1,3 +1,47 @@
+## 360 Companion 2.1.0
+
+### 360 Performance (nuevo)
+- Nueva página **rendimiento** con los FPS del juego en tiempo real:
+  - frame time;
+  - 1% y 0.1% low;
+  - media, mínimo y máximo;
+  - P99;
+  - tirones.
+- Gráfica de cada fotograma con guías en 60 y 30 FPS. Los tirones se marcan en rojo.
+- **Benchmark** de 30 s a 5 min, o manual. Guarda el resultado y exporta un CSV con cada fotograma.
+- **Ventana flotante** en PC: un contador pequeño que queda encima de todo, por ejemplo sobre la capturadora.
+- Temperaturas de CPU, GPU, eDRAM y placa, con JRPC2 u OpenRPC.
+- Los datos los mide **XenonFPS** (Pooka, MIT) dentro de la consola:
+  - la app lo descarga de su GitHub, comprueba que es la versión revisada y lo añade a DashLaunch;
+  - el contador de la tele tiene 4 modos: FPS, FPS con frame time, estadísticas y sensores;
+  - se controla con RS más la cruceta.
+- Con el contador de la tele oculto, la app mide los FPS reales. Para el frame time de cada fotograma, hay que mostrar el contador.
+- XenonFPS solo funciona con el kernel 17559.
+
+### Trucos (trainers)
+- Pestaña **Trucos** en la tienda y filtro **Con trucos** en Juegos.
+- En los detalles de cada juego se ven sus trainers. Vienen del Aurora JTAG/RGH Trainer Pack de StonedModder.
+- La app los instala en la carpeta de trainers de Aurora. En la consola se activan desde Aurora: Y sobre el juego y luego Trainers.
+- Úsalos solo sin conexión a Xbox Live.
+
+### Cambio de juego más fiable
+- Antes de cambiar, la app pregunta a la consola qué hay abierto, en lugar de fiarse de lo último que vio.
+- Si un método no cambia el juego, prueba el siguiente: JRPC, magicboot y un reintento.
+- Si todo falla, la app lo dice y no deja solo el aviso de que el juego se está abriendo.
+- Los juegos GOD y Arcade con ruta poco habitual ya no se confunden con Aurora.
+
+### Archivos
+- Al arrastrar archivos sobre una carpeta de la lista, se suben dentro de esa carpeta. Un aviso indica dónde.
+- Si el sistema no entrega la ruta de los archivos arrastrados, la app lo avisa en lugar de no hacer nada.
+
+### Reinicios y pérdida de conexión
+- Tras reiniciar la consola desde la app, esta espera a que vuelva y se reconecta sola, también en Android.
+- Si la consola deja de responder, la app lo indica y se actualiza al volver.
+- En Android, se actualiza al volver a primer plano.
+
+### OpenRPC
+- Puedes elegir entre OpenRPC y JRPC2 desde Consola › Información.
+
 ## 360 Companion 2.0.0
 
 Blue360 Companion ahora se llama **360 Companion**, con un logo 360 nuevo. Tus consolas guardadas, la biblioteca, las carátulas y los respaldos se mantienen.

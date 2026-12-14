@@ -11,9 +11,10 @@
   App.state.confirmSwitch = s.confirmSwitch !== false;
   App.state.autoConnect = s.autoConnect !== false;
   App.state.achievements = s.achievements !== false;
-  App.applyScale();
+  if (location.hash !== '#mini') App.applyScale();
   App.saved = s.consoles || [];
   App.applyTheme();
+  if (location.hash === '#mini') return; // ventana flotante de FPS: solo el tema; no conecta ni arranca nada
   App.applyStatic();
   App.initConnect();
 

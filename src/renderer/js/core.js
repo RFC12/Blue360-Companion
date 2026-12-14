@@ -248,7 +248,7 @@
   App.lastTransfer = () => lastP;
 
   /* ---------- Navegacion entre pivotes ---------- */
-  const ORDER = ['home', 'games', 'files', 'install', 'consola', 'blue360', 'store', 'settings'];
+  const ORDER = ['home', 'games', 'perf', 'files', 'install', 'consola', 'blue360', 'store', 'settings'];
   function placeGlow() {
     const a = $('.piv.active');
     const g = $('#pivGlow');

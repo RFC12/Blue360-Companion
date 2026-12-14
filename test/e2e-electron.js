@@ -14,6 +14,7 @@ const path = require('node:path');
 const net = require('node:net');
 const { start, xexWithTitle, stfs } = require('./helpers/xboxserver');
 const { buildStfs, buildGpd } = require('./helpers/stfswrite');
+const { fakeXenon } = require('./helpers/fakexenon');
 
 const out = path.resolve(process.argv[2] || 'build/e2e');
 const ART = path.join(__dirname, 'fixtures', 'demo-art');
@@ -77,6 +78,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   });
   await new Promise((r) => rpcSrv.listen(0, '127.0.0.1', r));
   const xbdmCmds = [];
+  const xen = fakeXenon({ spikeEvery: 45, spikeMs: 48 });
   // perfil de la consola con los logros de Kite Kingdom (TitleID D0000002 en este xbdm falso)
   const medal = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'icon.png'));
   const kiteAchs = [
@@ -97,6 +99,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
     if (j) running = Buffer.from(j[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
     const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/\d+\\([0-9A-F]+)00\\/);
     if (k) running = Buffer.from(k[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
+    const xr = xen.handle(c.trim());
+    if (xr) return s.write(xr);
     const dl = c.match(/^dirlist name="(.*)"/);
     if (dl) {
       const dir = dl[1].replace(/\\$/, '');
@@ -354,6 +358,33 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.locator('.game').first().click();
   await win.waitForSelector('#sheet[open] .detail');
   await shot('ficha.png');
+
+  // 360 Performance: FPS y frame time de XenonFPS leidos por xbdm (getmem), estadisticas y ventana flotante
+  await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await win.evaluate(() => App.go('perf'));
+  await win.waitForFunction(() => { const b = document.querySelector('.pb-fps b'); return b && parseFloat(b.textContent) > 40; }, null, { timeout: 25000 });
+  await win.waitForFunction(() => /cada fotograma/.test(document.querySelector('.perf-head').textContent), null, { timeout: 25000 });
+  await sleep(2500);
+  const pv = await win.evaluate(() => ({ fps: parseFloat(document.querySelector('.pb-fps b').textContent), low: parseFloat(document.querySelector('[data-k="low1"] b').textContent), st: parseInt(document.querySelector('[data-k="stutter"] b').textContent, 10) }));
+  check(pv.fps > 45 && pv.fps < 65, 'FPS en vivo ~58: ' + JSON.stringify(pv));
+  check(pv.low > 15 && pv.low < 30, '1% low debe reflejar los tirones de 48 ms: ' + JSON.stringify(pv));
+  check(pv.st >= 1, 'debe contar tirones: ' + JSON.stringify(pv));
+  await shot('rendimiento.png');
+  // benchmark corto
+  await win.evaluate(() => { document.querySelector('.perf-bench select').value = '0'; });
+  await win.locator('.perf-bench .btn.primary').click();
+  await sleep(2500);
+  await win.locator('.perf-bench .btn.primary').click();
+  await win.waitForSelector('.bench-row', { timeout: 15000 });
+  // ventana flotante
+  await win.evaluate(() => window.companion.perf.mini());
+  await sleep(2500);
+  const miniWin = app.windows().find((w) => /#mini$/.test(w.url()));
+  check(miniWin, 'debe abrirse la ventana flotante');
+  await miniWin.waitForFunction(() => parseFloat(document.querySelector('.mini-fps b').textContent) > 40, null, { timeout: 15000 });
+  await miniWin.screenshot({ path: path.join(out, 'mini-fps.png') });
+  await win.evaluate(() => window.companion.perf.mini());
+  console.log('rendimiento: OK', JSON.stringify(pv));
 
   // Trucos: la tienda lista los trainers de tus juegos y los instala en <Aurora>/User/Trainers/<TitleID>
   await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
