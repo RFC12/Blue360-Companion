@@ -692,4 +692,39 @@ async function readRange(host, start, end, { workers = 1, block = 0x40000, onPro
   return out;
 }
 
-module.exports = { getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+/** Envia un archivo a la consola ("sendfile"): 204 y los datos en binario. Si niega la ruta Hdd1:, con la de dispositivo. */
+function sendFileRaw(host, consolePath, data, { timeout = 300000, port = PORT } = {}) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host, port });
+    let buf = Buffer.alloc(0);
+    let stage = 'greet';
+    const timer = setTimeout(() => fail(new Error('xbdm dejo de responder al enviar el archivo')), timeout);
+    function fail(e) { clearTimeout(timer); sock.destroy(); reject(e); }
+    sock.on('error', (e) => fail(Object.assign(new Error('La consola no tiene xbdm activo (puerto 730).'), { code: 'NO_XBDM', cause: e })));
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {
+        const i = buf.indexOf('\r\n');
+        if (i < 0) return;
+        const l = buf.toString('latin1', 0, i);
+        buf = buf.subarray(i + 2);
+        if (stage === 'greet') { sock.write(`sendfile name="${consolePath}" length=0x${data.length.toString(16)}\r\n`); stage = 'ask'; continue; }
+        if (stage === 'ask') {
+          if (!/^204-/.test(l)) { const e = new Error(`xbdm no acepto ${consolePath}: ${l}`); e.code = parseInt(l, 10); return fail(e); }
+          sock.write(data); stage = 'done'; continue;
+        }
+        clearTimeout(timer); sock.end();
+        if (/^200-/.test(l)) return resolve(true);
+        const e = new Error(`xbdm no guardo ${consolePath}: ${l}`); e.code = parseInt(l, 10); return fail(e);
+      }
+    });
+  });
+}
+async function sendFile(host, consolePath, data, opts = {}) {
+  try { return await sendFileRaw(host, consolePath, data, opts); } catch (e) {
+    if (e.code === 414 && deviceAlias(consolePath)) return sendFileRaw(host, deviceAlias(consolePath), data, opts);
+    throw e;
+  }
+}
+
+module.exports = { sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

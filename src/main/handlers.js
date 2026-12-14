@@ -920,6 +920,221 @@ handle('app:fullscreen', () => P.fullscreen());
 handle('app:log', (line) => { ftp.log(`ui: ${String(line).slice(0, 300)}`); return true; });
 handle('app:info', () => ({ version: P.version, platform: P.name, electron: process.versions.electron || null }));
 
+/* ---------------- Parches de Xenia (FPS, efectos...) para el juego elegido ---------------- */
+const patchesLib = require('../core/patches');
+const xi = require('../core/xeximage');
+let patchIndex = null;
+const patchIndexFile = () => path.join(dataDir(), 'parches-indice.json');
+const patchTextCache = new Map(); // ruta del repositorio -> texto
+const xexCache = new Map(); // ruta FTP del .xex -> { buf, header, image, hash, at }
+let liveVerify = null; // { titleId, base, hash, at, originals: Map(addr -> Buffer) }
+let liveApplied = []; // [{ address, bytes (originales) }] escrito en vivo en el juego actual
+
+async function getPatchIndex(force = false) {
+  if (!patchIndex) { try { patchIndex = JSON.parse(await fs.readFile(patchIndexFile(), 'utf8')); } catch (_) { /* sin cache */ } }
+  if (force || !patchIndex || Date.now() - patchIndex.at > 24 * 3600 * 1000) {
+    try {
+      patchIndex = await patchesLib.fetchIndex();
+      await fs.writeFile(patchIndexFile(), JSON.stringify(patchIndex));
+      patchTextCache.clear();
+    } catch (e) { if (!patchIndex) throw new Error(`No se pudo leer la lista de parches de Xenia: ${e.message}`); }
+  }
+  return patchIndex;
+}
+async function patchFilesFor(titleId) {
+  const idx = await getPatchIndex(false);
+  const list = idx.games[String(titleId || '').toUpperCase()] || [];
+  const out = [];
+  for (const f of list) {
+    try {
+      if (!patchTextCache.has(f.path)) patchTextCache.set(f.path, await patchesLib.fetchFile(f.path));
+      out.push({ ...f, ...patchesLib.parsePatchFile(patchTextCache.get(f.path)) });
+    } catch (e) { ftp.log(`parches: no se pudo leer ${f.path}: ${e.message}`); }
+  }
+  return out;
+}
+/** Descarga el .xex (por FTP; dentro de un juego por xbdm), lo descifra y descomprime y calcula el hash de Xenia. */
+async function xexImage(ftpPath) {
+  const c = xexCache.get(ftpPath);
+  if (c && Date.now() - c.at < 30 * 60 * 1000) return c;
+  let buf;
+  try { buf = await ftp.download(ftpPath); } catch (e) {
+    if (e.code !== 'FTP_OFFLINE' || !ftp.target) throw e;
+    buf = await xbdm.getFile(ftp.target.host, xbdm.toConsolePath(ftpPath), { timeout: 300000, maxBytes: 256 * 1024 * 1024 });
+  }
+  const { header, image } = xi.loadImage(buf);
+  const hash = await xi.moduleHash(header, image, buf);
+  const r = { buf, header, image, hash, at: Date.now() };
+  xexCache.set(ftpPath, r);
+  if (xexCache.size > 3) xexCache.delete(xexCache.keys().next().value);
+  return r;
+}
+/** Actualizacion (TU) instalada para el juego: la consola la aplica al arrancar y cambia el codigo. */
+async function tuInstalled(titleId) {
+  if (!ftp.target) return false;
+  const l = await xbdm.dirlist(ftp.target.host, `Hdd1:\\Content\\0000000000000000\\${titleId}\\000B0000`).catch(() => []);
+  return l.some((f) => !f.isDir);
+}
+/**
+ * Hash de Xenia del juego que esta en marcha, leyendo su codigo de la memoria (vale para carpeta, GOD, Arcade y con
+ * actualizaciones). Lo escrito en vivo por la app se descuenta para obtener el del juego original.
+ */
+async function verifyRunning(onProgress) {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  const host = ftp.target.host;
+  const titleId = await xbdm.titleNow(host);
+  if (!titleId || /^(00000000|FFFE07D1)$/.test(titleId)) { const e = new Error('No hay ningun juego abierto en la consola'); e.code = 'NO_GAME'; throw e; }
+  const mods = await xbdm.modules(host);
+  const run = await xbdm.running(host).catch(() => null);
+  const exe = run && run.consolePath ? run.consolePath.split('\\').pop().toLowerCase() : 'default.xex';
+  const inTitle = (m) => m.base >= 0x82000000 && m.base < 0x90000000;
+  const mod = mods.find((m) => inTitle(m) && m.name.toLowerCase() === exe) || mods.find((m) => m.base === 0x82000000) || mods.find((m) => inTitle(m) && /\.xex$/i.test(m.name));
+  if (!mod) throw new Error('No se encontro el ejecutable del juego en memoria');
+  if (liveVerify && liveVerify.titleId === titleId && liveVerify.base === mod.base && liveVerify.size === mod.size) {
+    // si el juego se reinicio, lo escrito en vivo ya no esta: se vuelve a comprobar todo
+    const w = liveApplied[0];
+    const still = !w || (await xbdm.getmem(host, w.address, w.bytes.length).then((r) => !r.buf.equals(w.bytes)).catch(() => false));
+    if (still) return liveVerify;
+  }
+  liveVerify = null;
+  liveApplied = [];
+  const pe = (await xbdm.getmem(host, mod.base, 0x1000)).buf;
+  const range = xi.codeRangeFromPe(pe, mod.base);
+  if (!range) throw new Error('No se pudo leer la cabecera del ejecutable en memoria');
+  const mem = await xbdm.readRange(host, range.start, range.end, { onProgress });
+  for (const w of liveApplied) if (w.address >= range.start && w.address + w.bytes.length <= range.end) w.bytes.copy(mem, w.address - range.start);
+  const { hash, thunks } = await xi.memoryHashNoFile(mem);
+  liveVerify = { titleId, base: mod.base, size: mod.size, range, hash, thunks, at: Date.now(), mem };
+  ftp.log(`parches: ${titleId} en memoria, hash de Xenia ${hash} (${thunks} importaciones, ${((range.end - range.start) / 1048576).toFixed(1)} MB de codigo)`);
+  return liveVerify;
+}
+const describeFiles = (files, hashes) => files.map((f) => ({
+  path: f.path, name: f.name, hashes: f.hashes, matches: f.hashes.some((h) => hashes.includes(h)),
+  patches: f.patches.map((p) => ({ id: p.id, name: p.name, desc: p.desc, author: p.author, enabled: p.enabled, writes: p.writes.length })),
+}));
+function patchPrefs() { return loadSettings().patches || {}; }
+function savePatchPrefs(titleId, v) { const s = loadSettings(); s.patches = { ...(s.patches || {}), [titleId]: v }; saveSettings(s); }
+
+/**
+ * Parches disponibles para un juego. Con { path } (un .xex de carpeta) se comprueba el archivo; con { live: true } el
+ * juego en marcha. Solo se marcan como aplicables los archivos cuyo hash coincide con tu copia.
+ */
+handle('patches:forGame', async ({ path: xexPath = null, titleId = null, live = false } = {}) => {
+  let tid = titleId ? String(titleId).toUpperCase() : null;
+  let fileHash = null;
+  let kind = xexPath ? (xbdm.isPackage(xexPath) ? 'package' : 'xex') : 'running';
+  let error = null;
+  if (xexPath && kind === 'xex') {
+    try { const x = await xexImage(xexPath); fileHash = x.hash; tid = tid || x.header.titleId; } catch (e) { error = e.message; }
+  }
+  let running = null;
+  if (ftp.target) {
+    const now = await xbdm.titleNow(ftp.target.host).catch(() => null);
+    if (now && (!tid || now === tid)) running = now;
+  }
+  if (live && running) tid = tid || running;
+  if (!tid) throw new Error('No se sabe el TitleID del juego');
+  const files = await patchFilesFor(tid);
+  const lv = liveVerify && liveVerify.titleId === tid && running ? liveVerify : null;
+  const hashes = [fileHash, lv && lv.hash].filter(Boolean);
+  return {
+    titleId: tid, kind, fileHash, liveHash: lv ? lv.hash : null, running: !!running, error,
+    tu: await tuInstalled(tid), source: patchesLib.HOME, files: describeFiles(files, hashes),
+    applied: running && liveApplied.length ? liveApplied.length : 0, prefs: patchPrefs()[tid] || null,
+  };
+});
+
+handle('patches:ids', async () => Object.keys((await getPatchIndex(false)).games));
+
+/** Comprueba el juego en marcha leyendo su codigo de la memoria (unos 20 s). */
+handle('patches:verifyLive', async () => {
+  const v = await verifyRunning((done, total) => send('patchProgress', { done, total }));
+  const files = await patchFilesFor(v.titleId);
+  return { titleId: v.titleId, liveHash: v.hash, files: describeFiles(files, [v.hash]) };
+});
+
+/** Escribe los parches elegidos en el juego en marcha. Antes comprueba que su codigo es la version del parche. */
+async function applyLive(filePath, ids) {
+  const v = await verifyRunning((done, total) => send('patchProgress', { done, total }));
+  const file = (await patchFilesFor(v.titleId)).find((f) => f.path === filePath);
+  if (!file) throw new Error('No se encontro ese archivo de parches');
+  if (!file.hashes.includes(v.hash)) { const e = new Error(`El juego en marcha es otra version (hash ${v.hash}); este archivo es para ${file.hashes.join(', ')}. No se aplica para no romper el juego.`); e.code = 'PATCH_HASH'; throw e; }
+  const writes = patchesLib.writesFor(file, ids);
+  if (!writes.length) throw new Error('Elige al menos un parche');
+  const host = ftp.target.host;
+  let ok = 0;
+  for (const w of writes) {
+    if (!liveApplied.some((a) => a.address === w.address)) {
+      // el original sale de la memoria leida al comprobar (sin lo ya escrito), o de la consola si cae fuera del codigo
+      const inCode = w.address >= v.range.start && w.address + w.bytes.length <= v.range.end;
+      const orig = inCode ? Buffer.from(v.mem.subarray(w.address - v.range.start, w.address - v.range.start + w.bytes.length)) : (await xbdm.getmem(host, w.address, w.bytes.length)).buf;
+      liveApplied.push({ address: w.address, bytes: orig });
+    }
+    if (await xbdm.setmem(host, w.address, w.bytes)) ok++;
+  }
+  ftp.log(`parches: ${ok}/${writes.length} escrituras en vivo en ${v.titleId} (${file.name}: ${file.patches.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ')})`);
+  if (ok < writes.length) throw new Error(`Solo se pudieron escribir ${ok} de ${writes.length} cambios`);
+  return { titleId: v.titleId, writes: ok };
+}
+handle('patches:applyLive', async ({ file, ids, remember = false, auto = false } = {}) => {
+  const r = await applyLive(file, (ids || []).map(Number));
+  if (remember || auto) savePatchPrefs(r.titleId, { file, ids: (ids || []).map(Number), auto: !!auto, hash: liveVerify.hash });
+  return r;
+});
+/** Deshace lo escrito en vivo (vuelve a los bytes originales). */
+handle('patches:undoLive', async () => {
+  if (!ftp.target || !liveApplied.length) return { restored: 0 };
+  let n = 0;
+  for (const w of liveApplied) if (await xbdm.setmem(ftp.target.host, w.address, w.bytes)) n++;
+  ftp.log(`parches: deshechas ${n} escrituras en vivo`);
+  liveApplied = [];
+  return { restored: n };
+});
+handle('patches:savePrefs', ({ titleId, file, ids, auto }) => {
+  const tid = String(titleId || '').toUpperCase();
+  if (!/^[0-9A-F]{8}$/.test(tid)) throw new Error('TitleID no valido');
+  if (!file) { const s = loadSettings(); if (s.patches) delete s.patches[tid]; saveSettings(s); return null; }
+  savePatchPrefs(tid, { file, ids: (ids || []).map(Number), auto: !!auto });
+  return true;
+});
+/** Al abrirse un juego con "aplicar siempre", la interfaz llama aqui: se comprueba la version y se aplican. */
+handle('patches:auto', async (titleId) => {
+  const tid = String(titleId || '').toUpperCase();
+  const pref = patchPrefs()[tid];
+  if (!pref || !pref.auto) return null;
+  liveVerify = null; liveApplied = [];
+  // se espera a que el juego termine de cargar el ejecutable
+  await new Promise((r) => setTimeout(r, 8000));
+  return applyLive(pref.file, pref.ids);
+});
+
+/**
+ * Copia del .xex con los parches ya escritos, sin cifrar ni comprimir (como xextool), en la misma carpeta: el
+ * original no se toca y la copia se abre desde la app o desde el explorador de Aurora.
+ */
+handle('patches:copy', async ({ path: xexPath, file: filePath, ids, name } = {}) => {
+  if (!xexPath || xbdm.isPackage(xexPath)) throw new Error('La copia con parches solo se puede hacer con juegos de carpeta (.xex). Para GOD y Arcade usa "Aplicar en el juego".');
+  const x = await xexImage(xexPath);
+  const file = (await patchFilesFor(x.header.titleId)).find((f) => f.path === filePath);
+  if (!file) throw new Error('No se encontro ese archivo de parches');
+  if (!file.hashes.includes(x.hash)) { const e = new Error(`Este .xex es otra version (hash ${x.hash}); el archivo de parches es para ${file.hashes.join(', ')}.`); e.code = 'PATCH_HASH'; throw e; }
+  const writes = patchesLib.writesFor(file, (ids || []).map(Number));
+  if (!writes.length) throw new Error('Elige al menos un parche');
+  const image = Buffer.from(x.image);
+  xi.applyToImage(image, x.header.base, writes);
+  const out = xi.buildPlainXex(x.buf, x.header, image);
+  const dir = xexPath.replace(/\/[^/]+$/, '');
+  const fname = patchesLib.copyName(name || xexPath.split('/').pop());
+  const dest = `${dir}/${fname}`;
+  try { await ftp.upload(dest, out); } catch (e) {
+    // dentro de un juego el FTP de Aurora esta cerrado: se envia por xbdm
+    if (e.code !== 'FTP_OFFLINE' || !ftp.target) throw e;
+    await xbdm.sendFile(ftp.target.host, xbdm.toConsolePath(dest), out);
+  }
+  ftp.log(`parches: copia ${dest} (${out.length} bytes) con ${file.patches.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ')}`);
+  return { path: dest, name: fname, bytes: out.length };
+});
+
 return { ftp, loadSettings, saveSettings, handle, send };
 }
 

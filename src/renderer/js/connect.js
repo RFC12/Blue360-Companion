@@ -179,6 +179,13 @@
     const pill = $('#inGame');
     const r = s.running;
     const game = r && r.path && !r.isDash;
+    // juego recien abierto: parches de Xenia guardados con "aplicar siempre"
+    const runKey = game ? `${r.titleId || ''}|${r.path}` : '';
+    if (runKey !== App.state.runKey) {
+      const first = App.state.runKey === undefined;
+      App.state.runKey = runKey;
+      if (game && r.titleId && !first && App.patchAuto) App.patchAuto(r.titleId);
+    }
     pill.hidden = !game && s.ftp;
     if (!pill.hidden) {
       const lib = App.libraryIndex ? App.libraryIndex() : [];
