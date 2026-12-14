@@ -5,12 +5,12 @@
  * `ftMs` ms con un tiron de `spikeMs` cada `spikeEvery` fotogramas.
  */
 const TB = 49875000;
-function fakeXenon({ base = 0x91d80000, diagOff = 0x9000, ringOff = 0xa000, ftMs = 1000 / 60, spikeEvery = 60, spikeMs = 50, overlay = true, patch = 3 } = {}) {
+function fakeXenon({ base = 0x91d80000, diagOff = 0x9000, ringOff = 0xa000, ftMs = 1000 / 60, spikeEvery = 60, spikeMs = 50, overlay = true, patch = 3, idxGap = 0, idx0 = 0 } = {}) {
   const size = 0x11000;
   const img = Buffer.alloc(size);
   // algo de "codigo" con el magic suelto para que no baste con buscar el primer magic
   img.writeUInt32BE(0xd1a60100, 0x400); img.writeUInt32BE(0x7, 0x404);
-  const st = { frames: 0, idx: 0, t0: Date.now(), overlay, mode: 0 };
+  const st = { frames: 0, idx: idx0, t0: Date.now(), overlay, mode: 0 };
   const diag = (i, v) => img.writeUInt32BE(v >>> 0, diagOff + i * 4);
   diag(0, 0xd1a60100); diag(1, 2); diag(2, patch);
   const ftOf = (n) => (spikeEvery && n % spikeEvery === spikeEvery - 1 ? spikeMs : ftMs);
@@ -24,7 +24,7 @@ function fakeXenon({ base = 0x91d80000, diagOff = 0x9000, ringOff = 0xa000, ftMs
       if (st.overlay) { img.writeUInt32BE(Math.round((ft / 1000) * TB), ringOff + (st.idx & 511) * 4); st.idx++; }
     }
     diag(5, st.frames); diag(6, Math.round(1000 / ftMs)); diag(11, st.overlay ? 1 : 0); diag(17, st.mode);
-    img.writeUInt32BE(st.idx >>> 0, ringOff + 512 * 4);
+    img.writeUInt32BE(st.idx >>> 0, ringOff + 512 * 4 + idxGap);
   }
   /** Respuesta xbdm para "modules" y "getmem"; null si no es suya. */
   function handle(cmd) {

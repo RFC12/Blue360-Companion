@@ -63,27 +63,37 @@ const ringShaped = (img, o) => {
  * Candidatos: g_ftIdx justo detras del anillo (orden de declaracion) o justo delante.
  */
 function findRing(a, b, framesDelta) {
-  const out = [];
   if (framesDelta < 3) return null;
-  for (let k = 0; k + 4 <= b.length; k += 4) {
+  // dwords que cambiaron entre las dos lecturas
+  const changed = new Set();
+  for (let o = 0; o + 4 <= b.length; o += 4) if (a.readUInt32BE(o) !== b.readUInt32BE(o)) changed.add(o);
+  const plausible = (o) => { const v = b.readUInt32BE(o); return v >= MIN_TICKS && v < MAX_TICKS; };
+  let best = null;
+  // Candidato a indice: un contador que avanzo mas o menos lo mismo que los fotogramas. No se supone donde esta el
+  // anillo respecto al indice (en la consola real hay 0x700 bytes entre ambos): se deduce de lo que cambio.
+  for (const k of changed) {
     const i0 = a.readUInt32BE(k);
     const i1 = b.readUInt32BE(k);
     const d = (i1 - i0) >>> 0;
-    if (d === 0 || d > framesDelta * 1.25 + 4 || d < framesDelta * 0.6) continue;
-    for (const ringOff of [k - RING * 4, k + 4]) {
-      if (ringOff < 0 || ringOff + RING * 4 > b.length) continue;
-      if (!ringShaped(b, ringOff)) continue;
-      // las posiciones recien escritas deben tener un valor y haber cambiado o ser nuevas
-      let fresh = 0;
-      for (let j = 1; j <= Math.min(d, 16); j++) {
-        const pos = ((i1 - j) & (RING - 1)) * 4 + ringOff;
-        if (b.readUInt32BE(pos) !== 0) fresh++;
+    if (d < 3 || d > RING || d > framesDelta * 1.5 + 8 || d < framesDelta * 0.4) continue;
+    const first = (i0 & (RING - 1)) * 4;
+    const tried = new Set();
+    for (const c of changed) {
+      const ringOff = c - first;
+      if (ringOff < 0 || ringOff + RING * 4 > b.length || tried.has(ringOff)) continue;
+      if (k >= ringOff && k < ringOff + RING * 4) continue; // el indice no puede estar dentro del anillo
+      tried.add(ringOff);
+      let hits = 0;
+      for (let j = 0; j < d; j++) {
+        const o = ringOff + (((i0 + j) & (RING - 1)) * 4);
+        if (changed.has(o) && plausible(o)) hits++;
       }
-      if (fresh >= Math.min(d, 16) * 0.75) out.push({ ringOff, idxOff: k, delta: d, score: Math.abs(d - framesDelta) });
+      if (hits < d * 0.7) continue;
+      const score = hits / d - Math.abs(d - framesDelta) / (framesDelta + 1) / 10;
+      if (!best || score > best.score) best = { ringOff, idxOff: k, delta: d, score };
     }
   }
-  out.sort((x, y) => x.score - y.score);
-  return out[0] || null;
+  return best;
 }
 
 class XenonFpsReader {

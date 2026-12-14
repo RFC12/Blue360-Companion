@@ -58,6 +58,24 @@ test('XenonFPS: encuentra g_diag (sin confundirse con un magic suelto) y el anil
   assert.ok(fr.some((v) => v === 50 || Math.abs(v - 50) < 0.01), 'debe ver los tirones');
 });
 
+test('XenonFPS: anillo e indice separados como en la consola real (0x700 bytes, indice ya avanzado)', async (t) => {
+  // disposicion medida en la consola del usuario: anillo en +0xf710, indice en +0x10610, indice ~158000
+  const xen = fakeXenon({ ringOff: 0xf710, idxGap: 0x700, idx0: 158007, ftMs: 1000 / 30, spikeEvery: 0 });
+  const srv = await fakeConsole(xen);
+  t.after(() => srv.close());
+  const perf = fresh();
+  const r = new perf.XenonFpsReader('127.0.0.1');
+  await r.attach();
+  await new Promise((res) => setTimeout(res, 400));
+  assert.ok(await r.locateRing(await r.readDiag()), 'debe localizar el anillo aunque el indice no este al lado');
+  assert.strictEqual(r.ringAddr, 0x91d80000 + 0xf710);
+  assert.strictEqual(r.idxAddr, 0x91d80000 + 0x10610);
+  await new Promise((res) => setTimeout(res, 1100));
+  const fr = await r.readNewFrames();
+  assert.ok(fr.length >= 25 && fr.length <= 45, `~33 fotogramas en 1,1 s a 30 FPS, hay ${fr.length}`);
+  assert.ok(fr.every((v) => Math.abs(v - 1000 / 30) < 0.01));
+});
+
 test('XenonFPS: con el overlay oculto no hay anillo, pero D_FRAMES da los FPS; kernel no compatible = 0xBAD', async (t) => {
   const xen = fakeXenon({ overlay: false, patch: 0xbad });
   const srv = await fakeConsole(xen);
