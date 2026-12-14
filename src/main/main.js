@@ -87,6 +87,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   ftp.onProgress = (info) => { if (win) win.webContents.send('progress', { bytes: info.bytes, name: info.name, type: info.type }); };
   ftp.logFile = path.join(dataDir(), 'registro-ftp.log');
+  xbdm.setLogger((l) => ftp.log(l));
 }
 
 function send(channel, payload) { if (win) win.webContents.send(channel, payload); }

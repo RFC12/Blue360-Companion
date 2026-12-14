@@ -152,7 +152,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.waitForSelector('#confirm[open]');
   await win.click('#confirmYes');
   await win.waitForFunction(() => /Iniciando/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
-  check(xbdmCmds.some((c) => c.includes('magicboot title="Hdd:\\Games\\Nebula Drift\\default.xex"')), 'xbdm no recibio magicboot: ' + xbdmCmds.join('|'));
+  check(xbdmCmds.some((c) => c.includes('magicboot title="Hdd1:\\Games\\Nebula Drift\\default.xex"')), 'xbdm no recibio magicboot: ' + xbdmCmds.join('|'));
   await go('files', { path: '/' });
   check((await win.locator('.fm-row').count()) === 3, 'la raiz debe tener Game, Hdd1 y Usb0');
 
@@ -176,6 +176,11 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const opt = (k) => win.locator('.opt').filter({ has: win.locator('span.mono', { hasText: new RegExp(`^${k}$`) }) }).locator('.switch');
   await opt('pingpatch').click();
   await opt('contpatch').click();
+  // plugin4: elegir el .xex dentro de la consola con el selector
+  await win.locator('.plugins-card .opt', { hasText: 'plugin4' }).locator('.path-field .btn').click();
+  await win.waitForSelector('#sheet[open] .picker-list .fm-row', { timeout: 8000 });
+  await win.locator('#sheet .picker-list .fm-row', { hasText: 'bt360.xex' }).first().dblclick();
+  await sleep(300);
   await shot('dashlaunch.png');
   await win.locator('.page-head .btn.primary').click();
   await win.waitForSelector('#confirm[open]');
@@ -184,6 +189,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.click('#confirmNo');
   await sleep(600);
   const ini = fs.readFileSync(path.join(root, 'Hdd1/launch.ini'), 'latin1');
+  check(/plugin4 = Hdd:\\bt360\.xex/.test(ini), 'plugin4 no se guardo: ' + ini);
   check(/pingpatch = false/.test(ini) && /contpatch = true/.test(ini) && /liveblock = true/.test(ini) && ini.startsWith('; launch.xex V3.0'), 'launch.ini mal editado: ' + ini);
   check(fs.existsSync(path.join(root, 'Hdd1/launch.ini.bak')), 'falta launch.ini.bak');
   await go('consola', 'skin');

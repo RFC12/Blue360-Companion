@@ -54,15 +54,19 @@ async function probe(host) {
   }
 }
 
-/** /Hdd1/Games/X/default.xex -> Hdd:\Games\X\default.xex (nombres de unidad que usan DashLaunch y xbdm). */
+/**
+ * /Hdd1/Games/X/default.xex -> Hdd1:\Games\X\default.xex
+ * xbdm usa los mismos nombres de unidad que el FTP (Hdd1, Usb0...), no los de DashLaunch (Hdd:). Asi lo hace XeCLI.
+ */
 function toConsolePath(ftpPath) {
   const parts = ftpPath.split('/').filter(Boolean);
   if (!parts.length) throw new Error('Ruta vacia');
   const drive = parts.shift();
-  const map = { hdd1: 'Hdd', hdd: 'Hdd', game: 'Game', flash: 'Flash' };
-  const d = map[drive.toLowerCase()] || drive; // Usb0, Usb1, HddX... se quedan igual
-  return `${d}:\\${parts.join('\\')}`;
+  return `${drive}:\\${parts.join('\\')}`;
 }
+
+let logger = () => {};
+function setLogger(fn) { logger = typeof fn === 'function' ? fn : () => {}; }
 
 /** Ruta de dispositivo para paquetes (GOD/Arcade): \Device\Harddisk0\Partition1\... */
 function toDevicePath(ftpPath) {
@@ -82,8 +86,10 @@ async function command(host, cmd, { timeout = 6000 } = {}) {
     throw e;
   }
   try {
+    logger(`xbdm> ${cmd}`);
     c.sock.write(`${cmd}\r\n`);
     const first = await c.readLine(timeout);
+    logger(`xbdm< ${first}`);
     const code = parseInt(first.slice(0, 3), 10);
     const lines = [];
     if (code === 202) {
@@ -142,7 +148,7 @@ async function reboot(host, { cold = true } = {}) {
 async function launch(host, ftpPath) {
   if (!/\.xex$/i.test(ftpPath)) return launchPackage(host, ftpPath);
   const title = toConsolePath(ftpPath);
-  const dir = title.replace(/[^\\]+$/, '');
+  const dir = title.replace(/\\[^\\]+$/, ''); // carpeta sin barra final, como XeCLI
   let c;
   try {
     c = await open(host);
@@ -152,8 +158,11 @@ async function launch(host, ftpPath) {
     throw e;
   }
   try {
-    c.sock.write(`magicboot title="${title}" directory="${dir}"\r\n`);
+    const cmd = `magicboot title="${title}" directory="${dir}"`;
+    logger(`xbdm> ${cmd}`);
+    c.sock.write(`${cmd}\r\n`);
     const reply = await c.readLine(8000).catch(() => '200- (la consola se reinicio para lanzar el titulo)');
+    logger(`xbdm< ${reply}`);
     if (!/^2\d\d-/.test(reply)) throw new Error(`La consola rechazo el lanzamiento: ${reply}`);
     return { title, reply };
   } finally {
@@ -163,8 +172,9 @@ async function launch(host, ftpPath) {
 
 /** Paquetes GOD/Arcade: magicboot con la ruta de dispositivo del contenedor (experimental). */
 async function launchPackage(host, ftpPath) {
-  const title = toDevicePath(ftpPath);
-  const r = await command(host, `magicboot title="${title}"`, { timeout: 8000 }).catch((e) => {
+  const title = toConsolePath(ftpPath);
+  const dir = title.replace(/\\[^\\]+$/, '');
+  const r = await command(host, `magicboot title="${title}" directory="${dir}"`, { timeout: 8000 }).catch((e) => {
     if (e.code === 'NO_XBDM') throw e;
     return { code: 200, text: 'la consola se reinicio para lanzar el titulo' };
   });
@@ -181,4 +191,4 @@ async function setName(host, name) {
   return clean;
 }
 
-module.exports = { setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = { setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

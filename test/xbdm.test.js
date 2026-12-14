@@ -16,8 +16,8 @@ test('lanza un .xex con magicboot y rutas de DashLaunch', async () => {
   const xbdm = require('../src/core/xbdm');
   assert.strictEqual(await xbdm.probe('127.0.0.1'), true);
   const r = await xbdm.launch('127.0.0.1', '/Hdd1/Games/Mi Juego/default.xex');
-  assert.strictEqual(r.title, 'Hdd:\\Games\\Mi Juego\\default.xex');
-  assert.ok(got.some((c) => c === 'magicboot title="Hdd:\\Games\\Mi Juego\\default.xex" directory="Hdd:\\Games\\Mi Juego\\"\r\n'), got.join('|'));
+  assert.strictEqual(r.title, 'Hdd1:\\Games\\Mi Juego\\default.xex');
+  assert.ok(got.some((c) => c === 'magicboot title="Hdd1:\\Games\\Mi Juego\\default.xex" directory="Hdd1:\\Games\\Mi Juego"\r\n'), got.join('|'));
   srv.close();
   delete process.env.BLUE360_XBDM_PORT;
 });

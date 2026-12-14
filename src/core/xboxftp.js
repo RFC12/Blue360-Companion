@@ -48,12 +48,26 @@ class XboxFtp {
 
   /** Ejecuta fn en orden con el resto de operaciones. */
   run(fn) {
+    const dropped = (e) => /ECONNRESET|EPIPE|ETIMEDOUT|ECONNABORTED|Client is closed|socket|421|Not connected|timeout/i.test(String(e && e.message));
     const job = this.queue.then(async () => {
       if (!this.connected) {
         if (this.target && this._password) await this._open(); // reconexion silenciosa si la consola corto
         else throw new Error('No hay conexion con la consola');
       }
-      return fn(this.client);
+      try {
+        return await fn(this.client);
+      } catch (err) {
+        // La consola corto la conexion (reinicio, juego lanzado, inactividad): se reconecta y se repite una vez
+        if (this._cancel || !dropped(err) || !this.target || !this._password) throw err;
+        this.log(`... conexion perdida (${err.message}); reconectando`);
+        try { this.client.close(); } catch (_) { /* nada */ }
+        let lastErr = err;
+        for (let i = 0; i < 3; i++) {
+          try { await this._open(); lastErr = null; break; } catch (e) { lastErr = e; await new Promise((r) => setTimeout(r, 1500)); }
+        }
+        if (lastErr) throw new Error('Se perdio la conexion con la consola y no responde. Comprueba que este encendida y con Aurora abierto.');
+        return fn(this.client);
+      }
     });
     this.queue = job.catch(() => {});
     return job;

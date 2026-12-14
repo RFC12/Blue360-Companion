@@ -29,6 +29,57 @@
     App.go('files');
   }
   App.openPath = (p) => nav(p);
+
+  /** Selector de archivos de la consola (cualquier unidad). Devuelve la ruta FTP elegida o null. */
+  App.pickConsoleFile = ({ title, filter = /\.xex$/i, start = '/Hdd1' } = {}) => new Promise((resolve) => {
+    let dir = start;
+    let chosen = null;
+    App.sheet((close) => {
+      const crumbs = h('div', { class: 'pathbar' });
+      const listBox = h('div', { class: 'fm-list picker-list' });
+      const okBtn = h('button', { class: 'btn primary', disabled: true }, icon('check'), t('picker.use'));
+      const sel = h('div', { class: 'mono muted', style: 'min-height:18px;margin-top:8px' });
+      async function load(p) {
+        dir = p; chosen = null; okBtn.disabled = true; sel.textContent = '';
+        crumbs.textContent = '';
+        const parts = p.split('/').filter(Boolean);
+        crumbs.append(h('button', { onclick: () => load('/') }, t('picker.drives')));
+        parts.forEach((x, i) => crumbs.append(h('span', { class: 'sep' }, '›'), h('button', { onclick: () => load('/' + parts.slice(0, i + 1).join('/')) }, x)));
+        listBox.replaceChildren(App.loading());
+        let items = [];
+        try { items = await call(api.ftp.list(p)); } catch (err) { listBox.replaceChildren(App.errorBox(err)); return; }
+        const rows = items.filter((i) => i.isDir || filter.test(i.name)).map((it) => {
+          const row = h('div', { class: `fm-row ${it.isDir ? 'dir' : 'xex'}` }, h('div', { class: 'fm-name' }, icon(it.isDir ? 'folder' : 'xex'), h('span', {}, it.name)), h('div', { class: 'fm-size' }, it.isDir ? '' : App.size(it.size)), h('div'));
+          row.addEventListener('click', () => {
+            if (it.isDir) { load(it.path); return; }
+            listBox.querySelectorAll('.fm-row').forEach((r) => r.classList.toggle('sel', r === row));
+            chosen = it.path; okBtn.disabled = false; sel.textContent = it.path;
+          });
+          row.addEventListener('dblclick', () => { if (!it.isDir) { close(); resolve(it.path); } });
+          return row;
+        });
+        listBox.replaceChildren(...(rows.length ? rows : [h('div', { class: 'empty' }, h('p', {}, t('picker.empty')))]));
+      }
+      okBtn.addEventListener('click', () => { close(); resolve(chosen); });
+      document.getElementById('sheet').addEventListener('close', () => resolve(null), { once: true });
+      load(dir);
+      return h('div', {}, h('h3', {}, title || t('picker.title')), h('p', { class: 'muted' }, t('picker.sub')), crumbs, listBox, sel,
+        h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: () => { close(); resolve(null); } }, t('common.cancel')), okBtn));
+    });
+  });
+  /** Ruta FTP -> ruta de DashLaunch: /Hdd1/x.xex -> Hdd:\x.xex, /Usb0/x -> Usb:\x */
+  App.toDashPath = (p) => {
+    const parts = p.split('/').filter(Boolean);
+    const d = parts.shift();
+    const map = { hdd1: 'Hdd', usb0: 'Usb' };
+    return `${map[d.toLowerCase()] || d}:\\${parts.join('\\')}`;
+  };
+  App.fromDashPath = (v) => {
+    const m = /^([A-Za-z0-9]+):\\(.*)$/.exec(v || '');
+    if (!m) return '/Hdd1';
+    const d = /^hdd$/i.test(m[1]) ? 'Hdd1' : /^usb$/i.test(m[1]) ? 'Usb0' : m[1];
+    return `/${d}/${m[2].replace(/\\/g, '/')}`.replace(/\/[^/]*$/, '') || '/Hdd1';
+  };
   App.editText = (p) => editText({ path: p, name: p.split('/').pop() });
 
   async function editText(it) {

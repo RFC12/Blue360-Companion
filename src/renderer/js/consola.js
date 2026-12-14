@@ -135,6 +135,21 @@
   }
 
   /* ---------- DashLaunch ---------- */
+  /** Campo de ruta con boton para elegir el .xex dentro de la consola (Hdd1, USB...). */
+  function pathField(section, key, value, pending, mark, placeholder) {
+    const inp = h('input', { value: value || '', spellcheck: 'false', placeholder: placeholder || 'Hdd:\\Carpeta\\default.xex' });
+    const set = () => { const v = inp.value.trim(); if (v === (value || '')) pending.delete(`${section}.${key}`); else pending.set(`${section}.${key}`, { section, key, value: v }); mark(); };
+    inp.addEventListener('input', set);
+    const pick = h('button', { class: 'btn', type: 'button', title: t('picker.title') }, icon('folder'), t('picker.pick'));
+    pick.addEventListener('click', async () => {
+      const p = await App.pickConsoleFile({ title: `${key}: ${t('picker.title')}`, start: value ? App.fromDashPath(value) : '/Hdd1' });
+      if (p) { inp.value = App.toDashPath(p); set(); }
+    });
+    const clear = h('button', { class: 'icon-btn small', type: 'button', title: t('picker.clear'), 'aria-label': t('picker.clear') }, icon('close'));
+    clear.addEventListener('click', () => { inp.value = ''; set(); });
+    return h('div', { class: 'path-field' }, inp, pick, clear);
+  }
+
   async function dashView() {
     const r = await call(api.consola.dlRead());
     const pending = new Map();
@@ -143,16 +158,26 @@
     const mark = () => { saveBtn.disabled = !pending.size; count.textContent = pending.size ? t('cons.pending', { n: pending.size }) : ''; };
     const groups = {};
     for (const o of r.options) (groups[o.group] = groups[o.group] || []).push(o);
+    const pluginBlock = h('section', { class: 'card cons-card plugins-card' }, h('h3', {}, t('cons.pluginsTitle')),
+      h('p', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px' }, t('cons.pluginsSub')),
+      [1, 2, 3, 4, 5].map((n) => {
+        const cur = (r.plugins.find((p) => p.key.toLowerCase() === `plugin${n}`) || {}).value || '';
+        return h('div', { class: 'opt' }, h('div', {}, h('b', {}, `plugin${n}`), h('div', { class: 'muted opt-desc' }, cur ? t('cons.pluginSet') : t('cons.empty'))),
+          pathField('Plugins', `plugin${n}`, cur, pending, mark, 'Hdd:\\plugin.xex'));
+      }),
+      h('div', { class: 'toolbar', style: 'margin-top:8px' }, h('button', { class: 'btn ghost', onclick: () => App.go('blue360', 'plugins') }, icon('chip'), t('cons.memmap'))));
     const blocks = Object.entries(groups).map(([g, opts]) => h('section', { class: 'card cons-card' }, h('h3', {}, r.groups[g] || g),
       opts.map((o) => {
         let ctl;
         if (o.type === 'bool') {
           const cb = h('input', { type: 'checkbox', checked: !!o.value, 'aria-label': o.key });
-          cb.addEventListener('change', () => { if (cb.checked === !!o.value) pending.delete(o.key); else pending.set(o.key, { section: o.section, key: o.key, value: cb.checked }); mark(); });
+          cb.addEventListener('change', () => { if (cb.checked === !!o.value) pending.delete(`${o.section}.${o.key}`); else pending.set(`${o.section}.${o.key}`, { section: o.section, key: o.key, value: cb.checked }); mark(); });
           ctl = h('label', { class: 'switch' }, cb, h('span'));
+        } else if (o.type === 'path') {
+          ctl = pathField(o.section, o.key, o.value, pending, mark);
         } else {
-          const inp = h('input', { value: o.value || '', spellcheck: 'false', placeholder: o.type === 'path' ? 'Hdd:\\Carpeta\\default.xex' : '', style: 'width:300px' });
-          inp.addEventListener('input', () => { if (inp.value === (o.value || '')) pending.delete(o.key); else pending.set(o.key, { section: o.section, key: o.key, value: inp.value.trim() }); mark(); });
+          const inp = h('input', { value: o.value || '', spellcheck: 'false', style: 'width:300px' });
+          inp.addEventListener('input', () => { if (inp.value === (o.value || '')) pending.delete(`${o.section}.${o.key}`); else pending.set(`${o.section}.${o.key}`, { section: o.section, key: o.key, value: inp.value.trim() }); mark(); });
           ctl = inp;
         }
         return h('div', { class: 'opt' }, h('div', {}, h('div', {}, h('b', {}, o.title), ' ', h('span', { class: 'mono muted' }, o.key), o.present ? null : h('span', { class: 'pill' }, t('cons.notSet'))), h('div', { class: 'muted opt-desc' }, o.desc)), ctl);
@@ -171,7 +196,7 @@
     return h('div', {},
       h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, 'DashLaunch'), h('p', {}, t('cons.dlSub', { ini: r.iniPath }))), h('span', { class: 'grow' }), h('div', { class: 'toolbar' }, count, saveBtn)),
       h('div', { class: 'callout info' }, icon('info'), h('div', {}, h('b', {}, t('cons.dlSafeTitle')), h('p', {}, t('cons.dlSafe')))),
-      h('div', { class: 'cons-opts' }, blocks),
+      h('div', { class: 'cons-opts' }, pluginBlock, blocks),
       r.other.length ? h('section', { class: 'card cons-card' }, h('h3', {}, t('cons.other')), r.other.map((e) => row(`[${e.section}] ${e.key}`, e.value, true))) : null);
   }
 
