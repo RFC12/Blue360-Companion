@@ -570,6 +570,66 @@ handle('aurora:applySkin', async (skinFile) => {
   await ftp.upload(`${sdir}/icon.png`, await fs.readFile(path.join(P.assetsDir, 'script-icon.png')));
   return { scriptDir: sdir, label };
 });
+/* ---------------- Trucos (trainers de Aurora) ---------------- */
+const trainers = require('../core/trainers');
+const trainerCache = () => path.join(dataDir(), 'trainers.json');
+let trainerIndex = null;
+async function getTrainerIndex(force = false) {
+  if (!trainerIndex) { try { trainerIndex = JSON.parse(await fs.readFile(trainerCache(), 'utf8')); } catch (_) { /* sin cache */ } }
+  const stale = !trainerIndex || Date.now() - trainerIndex.at > 24 * 3600 * 1000;
+  if (force || stale) {
+    try {
+      trainerIndex = await trainers.fetchIndex();
+      await fs.writeFile(trainerCache(), JSON.stringify(trainerIndex));
+    } catch (e) { if (!trainerIndex) throw new Error(`No se pudo leer la lista de trucos: ${e.message}`); }
+  }
+  return trainerIndex;
+}
+/** Juegos de la biblioteca con trainer disponible, y lo que ya hay instalado en la consola. */
+handle('trainers:list', async ({ refresh = false } = {}) => {
+  const idx = await getTrainerIndex(refresh);
+  const lib = loadLib().items || [];
+  const mine = new Map();
+  for (const g of lib) if (g.titleId && idx.games[g.titleId.toUpperCase()] && !mine.has(g.titleId.toUpperCase())) mine.set(g.titleId.toUpperCase(), g);
+  let installed = new Set();
+  let dir = null;
+  try {
+    dir = await auroraDir();
+    if (dir) installed = new Set((await ftp.list(`${dir}/User/Trainers`).catch(() => [])).filter((i) => i.isDir).map((i) => i.name.toUpperCase()));
+  } catch (e) { if (e.code !== 'FTP_OFFLINE') throw e; }
+  const row = (tid, g) => ({ titleId: tid, title: (g && (g.officialName || g.name)) || idx.games[tid].title || tid, inLibrary: !!g, installed: installed.has(tid),
+    files: idx.games[tid].files.map((f) => ({ ...f, ...trainers.describe(f) })) });
+  return {
+    at: idx.at, source: trainers.HOME, auroraDir: dir, ftp: !!dir,
+    total: Object.keys(idx.games).length,
+    mine: [...mine.entries()].map(([tid, g]) => row(tid, g)).sort((a, b) => a.title.localeCompare(b.title)),
+    all: Object.keys(idx.games).map((tid) => row(tid, mine.get(tid))).sort((a, b) => a.title.localeCompare(b.title)),
+  };
+});
+handle('trainers:forGame', async (titleId) => {
+  const idx = await getTrainerIndex(false).catch(() => null);
+  const g = idx && titleId ? idx.games[String(titleId).toUpperCase()] : null;
+  return g ? { titleId: String(titleId).toUpperCase(), files: g.files.map((f) => ({ ...f, ...trainers.describe(f) })) } : null;
+});
+handle('trainers:install', async (titleId) => {
+  const tid = String(titleId || '').toUpperCase();
+  const idx = await getTrainerIndex(false);
+  const g = idx.games[tid];
+  if (!g) throw new Error('No hay trucos para este juego');
+  const dir = await auroraDir();
+  if (!dir) throw new Error('No se encontro la carpeta de Aurora');
+  const r = await trainers.install(ftp, dir, tid, g.files, (f, n) => send('progress', { name: f.name, bytes: n, type: 'trainer' }));
+  ftp.log(`trucos: ${tid} instalados en ${r.dir} (${r.files} archivos, de ${trainers.HOME})`);
+  return r;
+});
+handle('trainers:remove', async (titleId) => {
+  const tid = String(titleId || '').toUpperCase();
+  if (!/^[0-9A-F]{8}$/.test(tid)) throw new Error('TitleID no valido');
+  const dir = await auroraDir();
+  await ftp.removeDir(`${dir}/User/Trainers/${tid}`);
+  return true;
+});
+
 /** Estado del asistente de xbdm. */
 handle('xbdm:setName', (name) => xbdm.setName(ftp.target.host, name));
 handle('console:jrpc', () => xbdm.jrpc(ftp.target.host));

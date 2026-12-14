@@ -67,7 +67,14 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   try { openrpcBuf = fs.readFileSync('/tmp/dl-openrpc/OpenRPC.xex'); } catch (_) {
     openrpcBuf = await new Promise((res) => { const get = (u) => require('https').get(u, { headers: { 'User-Agent': 'e2e' } }, (r) => { if (r.statusCode >= 300 && r.headers.location) return get(r.headers.location); const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => res(Buffer.concat(c))); }).on('error', () => res(null)); get('https://github.com/rovyn-win/OpenRPC/releases/download/v1.0.0/OpenRPC.xex'); });
   }
-  const rpcSrv = require('http').createServer((q, r) => { r.writeHead(openrpcBuf ? 200 : 404); r.end(openrpcBuf || ''); });
+  // Servidor local: OpenRPC.xex y un repositorio de trainers con la estructura del real
+  const trTree = { sha: 'e2e', truncated: false, tree: [{ type: 'blob', path: 'Aurora/user/Trainers/D0000001/Trainer(E2E).xex', size: 4096 }] };
+  const rpcSrv = require('http').createServer((q, r) => {
+    if (q.url === '/tr/tree.json') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(trTree)); }
+    if (q.url === '/tr/supported_games.md') { r.writeHead(200); return r.end('| D0000001 | Nebula Drift |\n'); }
+    if (q.url.startsWith('/tr/raw/')) { r.writeHead(200); return r.end(Buffer.alloc(4096, 9)); }
+    r.writeHead(openrpcBuf ? 200 : 404); r.end(openrpcBuf || '');
+  });
   await new Promise((r) => rpcSrv.listen(0, '127.0.0.1', r));
   const xbdmCmds = [];
   // perfil de la consola con los logros de Kite Kingdom (TitleID D0000002 en este xbdm falso)
@@ -124,7 +131,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   for (const f of fs.readdirSync(ART)) fs.copyFileSync(path.join(ART, f), path.join(userData, 'arte', f));
   const app = await electron.launch({
     args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
-    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win = await app.firstWindow();
   await win.setViewportSize({ width: 1360, height: 860 }).catch(() => {});
@@ -348,6 +355,18 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.waitForSelector('#sheet[open] .detail');
   await shot('ficha.png');
 
+  // Trucos: la tienda lista los trainers de tus juegos y los instala en <Aurora>/User/Trainers/<TitleID>
+  await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await win.evaluate(() => App.go('store', { section: 'cheats' }));
+  await win.waitForSelector('.tr-row', { timeout: 20000 });
+  check(/Nebula Drift/.test(await win.locator('.tr-list').textContent()), 'la lista de trucos debe incluir tu juego');
+  await shot('trucos.png');
+  await win.locator('.tr-row', { hasText: 'Nebula Drift' }).locator('.btn').click();
+  await win.waitForFunction(() => /instalados en Aurora/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 });
+  const trFile = (() => { const found = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/Trainer\(E2E\)\.xex$/.test(f)) found.push(f); } }; walk(root); return found[0]; })();
+  check(trFile && /User[\\/]Trainers[\\/]D0000001/i.test(trFile), 'el trainer debe quedar en User/Trainers/D0000001: ' + trFile);
+  console.log('trucos: OK', path.relative(root, trFile));
+
   // Reinicio de la consola: la app no vuelve a la pantalla de conexion, espera y se recupera sola
   await win.evaluate(() => App.awaitReboot());
   check(await win.evaluate(() => document.documentElement.classList.contains('console-lost')), 'debe marcar la consola como perdida');
@@ -388,7 +407,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await app.close();
   const app2 = await electron.launch({
     args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
-    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win2 = await app2.firstWindow();
   win2.on('pageerror', (e) => errors.push(String(e)));

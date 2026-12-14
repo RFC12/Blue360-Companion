@@ -937,3 +937,18 @@ label.check.big small { font-size: 12.5px; }
 .xbdm.lost { color: var(--danger) !important; }
 .console-lost .console-chip .dot, .console-lost .console-chip > span:first-child { background: var(--danger); box-shadow: none; }
 .console-lost #view { opacity: .55; transition: opacity .3s; }
+
+/* ---------- Trucos ---------- */
+.tr-box { margin: 4px 0 14px; padding: 12px 14px; border-radius: var(--r-md, 12px); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.tr-box:empty { display: none; }
+.tr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.tr-head svg { width: 18px; height: 18px; color: var(--accent); }
+.tr-box .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.howto { margin: 8px 0; padding-left: 20px; font-size: 13.5px; line-height: 1.6; }
+.tr-intro { padding: 16px 18px; }
+.tr-intro h3 { margin: 0 0 6px; }
+.tr-list { display: flex; flex-direction: column; gap: 6px; }
+.tr-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); }
+.tr-row.on { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.tr-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tr-name .mono { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

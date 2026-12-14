@@ -67,8 +67,12 @@
     return card;
   }
 
-  App.views.store = async () => {
+  let section = 'catalog';
+  App.views.store = async (arg = {}) => {
     App.dropTarget = null;
+    if (arg && arg.section) section = arg.section;
+    const tabs = h('div', { class: 'subpivot' }, [['catalog', t('store.tabCatalog')], ['cheats', t('store.tabCheats')]].map(([k, l]) => h('button', { class: section === k ? 'on' : '', onclick: () => App.go('store', { section: k }) }, l)));
+    if (section === 'cheats') return h('div', {}, App.pageHead(t('store.title'), t('tr.sub')), tabs, await App.trainersPanel());
     if (!cat) cat = await call(api.catalog.load());
     const grid = h('div', { class: 'store-grid' });
     const paint = () => {
@@ -87,6 +91,7 @@
       App.pageHead(t('store.title'), t('store.sub', { n: cat.items.length, src: cat.source === 'github' ? 'GitHub' : t('store.local') }),
         h('div', { class: 'search' }, icon('search'), search),
         h('button', { class: 'btn ghost', onclick: async () => { cat = null; App.go('store'); } }, icon('refresh'), t('store.reload'))),
+      tabs,
       h('div', { class: 'toolbar', style: 'margin-bottom:16px' }, chips),
       grid,
       h('p', { class: 'muted', style: 'font-size:12.5px;margin-top:20px' }, t('store.note')));

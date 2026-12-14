@@ -8,7 +8,7 @@
   let query = '';
   let scanning = false;
 
-  const FILTERS = [['all', 'games.fAll'], ['xex', 'games.fXex'], ['god', 'games.fGod'], ['xbla', 'games.fXbla'], ['apps', 'games.fApps']];
+  const FILTERS = [['all', 'games.fAll'], ['xex', 'games.fXex'], ['god', 'games.fGod'], ['xbla', 'games.fXbla'], ['apps', 'games.fApps'], ['cheats', 'games.fCheats']];
   const isApp = (g) => /\/(apps|homebrew|emulators|emuladores)\//i.test(g.path);
   const title = (g) => g.officialName || g.name || g.titleId || '?';
   function visible() {
@@ -18,6 +18,7 @@
       if (filter === 'xex' && (g.kind !== 'xex' || isApp(g))) return false;
       if (filter === 'god' && g.kind !== 'god') return false;
       if (filter === 'xbla' && g.kind !== 'xbla') return false;
+      if (filter === 'cheats' && !(g.titleId && App.trainerIds && App.trainerIds.has(g.titleId.toUpperCase()))) return false;
       if (q && !(`${title(g)} ${g.titleId || ''} ${g.path}`.toLowerCase().includes(q))) return false;
       return true;
     }).sort((a, b) => title(a).localeCompare(title(b), undefined, { numeric: true }));
@@ -185,6 +186,7 @@
             h('dt', {}, t('games.path')), h('dd', { class: 'mono' }, g.path),
             g.disc ? [h('dt', {}, t('games.disc')), h('dd', {}, g.disc)] : null,
             null),
+          g.titleId ? App.trainerBox(g.titleId) : null,
           h('div', { class: 'actions' },
             h('button', { class: 'btn primary', onclick: () => { close(); launch(g); } }, icon('play'), t('games.launch')),
             h('button', { class: 'btn', onclick: () => { close(); App.go('files', { path: g.dir }); } }, icon('folder'), t('games.openFolder')),
@@ -232,6 +234,7 @@
 
   App.views.games = async (arg = {}) => {
     App.dropTarget = null;
+    if (!App.trainerIds) App.loadTrainerIds();
     const lib = await call(api.library.get());
     items = lib.items || [];
     const root = h('div', {});

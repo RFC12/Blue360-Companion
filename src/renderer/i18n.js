@@ -689,3 +689,31 @@ Object.assign(window.I18N.en, {
   'live.lost': 'The console isn’t responding (restarting or off). I’ll reconnect when it’s back.',
   'live.back': 'The console is back: data refreshed', 'live.lostPill': 'not responding',
 });
+Object.assign(window.I18N.es, {
+  'games.fCheats': 'Con trucos', 'store.tabCatalog': 'Temas y apps', 'store.tabCheats': 'Trucos (trainers)',
+  'tr.title': 'Trucos para tus juegos', 'tr.sub': 'Trainers de Aurora: un menú de trucos dentro del juego',
+  'tr.intro': 'Un trainer añade a un juego un menú de trucos (vidas, munición, dinero…) que se maneja con el mando. Aurora los carga desde su carpeta User/Trainers; la app los descarga del repositorio de su autor y los coloca ahí.',
+  'tr.how1': 'En Aurora, colócate sobre el juego y pulsa Y.', 'tr.how2': 'Pulsa la cruceta a la izquierda hasta Trainers y elige el trainer con A.', 'tr.how3': 'El juego se abre con el trainer: su menú de trucos aparece en pantalla y se maneja con el mando.',
+  'tr.warn': 'Úsalos solo sin conexión a Xbox Live. Algunos no funcionan con las últimas actualizaciones del juego: si un trainer no arranca, desactiva los Title Updates de ese juego en Aurora.',
+  'tr.source': 'Origen: Aurora JTAG/RGH Trainer Pack (StonedModder) en GitHub',
+  'tr.available': 'Trucos disponibles', 'tr.variants': 'versiones: {list}', 'tr.byAuthor': 'trainer de {a}', 'tr.standard': 'normal',
+  'tr.install': 'Instalar trucos', 'tr.isInstalled': 'Instalado', 'tr.remove': 'Quitar', 'tr.howBtn': 'Cómo se usan',
+  'tr.installing': 'Descargando trucos de {name}…', 'tr.installed': 'Trucos de {name} instalados en Aurora ({n} archivos)',
+  'tr.removeQ': '¿Quitar los trucos de {name}?', 'tr.removeBody': 'Se borra su carpeta de User/Trainers en Aurora. Se pueden volver a instalar cuando quieras.', 'tr.removed': 'Trucos quitados',
+  'tr.mine': 'Tus juegos ({n})', 'tr.all': 'Todos ({n})', 'tr.inLib': 'en tu consola', 'tr.noneMine': 'Ninguno de tus juegos tiene trainer en la lista todavía. Mira la pestaña Todos.',
+  'tr.noFtp': 'Para instalar trucos hace falta estar en Aurora (el FTP se cierra dentro de los juegos).',
+});
+Object.assign(window.I18N.en, {
+  'games.fCheats': 'With cheats', 'store.tabCatalog': 'Themes and apps', 'store.tabCheats': 'Cheats (trainers)',
+  'tr.title': 'Cheats for your games', 'tr.sub': 'Aurora trainers: a cheat menu inside the game',
+  'tr.intro': 'A trainer adds an in-game cheat menu (lives, ammo, money…) that you control with the gamepad. Aurora loads them from its User/Trainers folder; the app downloads them from their author’s repository and puts them there.',
+  'tr.how1': 'In Aurora, highlight the game and press Y.', 'tr.how2': 'Press D-pad left to Trainers and pick the trainer with A.', 'tr.how3': 'The game starts with the trainer: its cheat menu appears on screen and works with the gamepad.',
+  'tr.warn': 'Use them offline only, never on Xbox Live. Some don’t work with the latest title updates: if a trainer won’t start, disable that game’s Title Updates in Aurora.',
+  'tr.source': 'Source: Aurora JTAG/RGH Trainer Pack (StonedModder) on GitHub',
+  'tr.available': 'Cheats available', 'tr.variants': 'versions: {list}', 'tr.byAuthor': 'trainer by {a}', 'tr.standard': 'standard',
+  'tr.install': 'Install cheats', 'tr.isInstalled': 'Installed', 'tr.remove': 'Remove', 'tr.howBtn': 'How to use',
+  'tr.installing': 'Downloading cheats for {name}…', 'tr.installed': 'Cheats for {name} installed in Aurora ({n} files)',
+  'tr.removeQ': 'Remove the cheats for {name}?', 'tr.removeBody': 'Its folder in Aurora’s User/Trainers is deleted. You can install them again anytime.', 'tr.removed': 'Cheats removed',
+  'tr.mine': 'Your games ({n})', 'tr.all': 'All ({n})', 'tr.inLib': 'on your console', 'tr.noneMine': 'None of your games has a trainer in the list yet. See the All tab.',
+  'tr.noFtp': 'Installing cheats needs Aurora open (FTP closes inside games).',
+});
