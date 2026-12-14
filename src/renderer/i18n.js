@@ -628,3 +628,10 @@ Object.assign(window.I18N.en, {
   'live.offTitle': 'You’re in a game', 'live.offBody': 'Aurora closes its FTP while you play, so this section comes back when you return to Aurora. From Games you can switch games, see your achievements, restart or power off.',
   'live.toGames': 'Go to Games',
 });
+Object.assign(window.I18N.es, {
+  'connect.lede@android': 'Tu Xbox 360 en el móvil: cambia de juego, mira tus logros al momento, navega los discos y ajusta Aurora y DashLaunch sin tocar el mando.',
+  'connect.title@android': 'Conecta tu Xbox 360',
+});
+Object.assign(window.I18N.en, {
+  'connect.lede@android': 'Your Xbox 360 on your phone: switch games, see achievements as they unlock, browse the drives and tweak Aurora and DashLaunch without the controller.',
+});

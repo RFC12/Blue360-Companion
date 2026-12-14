@@ -22,6 +22,7 @@ jobs:
           xvfb-run -a node test/e2e-electron.js build/e2e
       - name: Puente de Android (interfaz + Node de la app movil, simulados)
         run: |
+          (cd mobile && npm ci --no-audit --no-fund)
           node mobile/scripts/build-www.js
           xvfb-run -a node mobile/test/android-bridge.e2e.js
       - uses: actions/upload-artifact@v4

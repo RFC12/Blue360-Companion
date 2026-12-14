@@ -92,6 +92,15 @@ const shotToLog = (label, buf) => {
   await ev("(App.go('consola'), true)");
   await sleep(2500);
   await shot('consola');
+  for (const v of ['home', 'games', 'files', 'consola', 'store', 'settings']) {
+    await ev(`(App.go('${v}'), true)`);
+    await sleep(1800);
+    const w = await ev("({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth })");
+    check(w.doc <= w.vw + 1, `la pantalla ${v} es mas ancha que el movil (${w.doc} > ${w.vw})`);
+  }
+  await ev("(App.go('games'), true)");
+  await sleep(1500);
+  await shot('juegos2');
   const saved = await ev('window.companion.settings.get().then((x) => x.data.consoles[0])');
   check(saved && saved.hasPassword, 'la contrasena debe quedar guardada (cifrada con el Keystore)');
   if (errors.length) throw new Error('errores en la app: ' + errors.join(' | '));

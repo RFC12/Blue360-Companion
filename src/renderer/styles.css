@@ -910,3 +910,10 @@ label.check.big small { font-size: 12.5px; }
 
 /* Android: se ocultan las funciones que necesitan archivos del PC */
 .android .pc-only, .android .piv[data-view="install"], .android #fullscreen, .android #audioBadge { display: none !important; }
+/* Ninguna fila desplazable (botones de consola, filtros) puede ensanchar la pagina */
+.shell { grid-template-columns: minmax(0, 1fr); }
+.view, .view > .page, .masthead, .pivot { min-width: 0; max-width: 100%; }
+@media (max-width: 760px) {
+  .cons-hero > *, .now-playing > * { min-width: 0; }
+  .masthead .mast-right { margin-left: auto; }
+}

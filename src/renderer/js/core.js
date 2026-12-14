@@ -12,6 +12,8 @@
 
   App.t = function t(key, vars = {}) {
     const L = window.I18N[App.state.lang] || window.I18N.es;
+    // en Android, un texto puede tener su variante "<clave>@android"
+    if (App.isAndroid && (L[`${key}@android`] !== undefined || window.I18N.es[`${key}@android`] !== undefined)) key = `${key}@android`;
     const s = L[key] !== undefined ? L[key] : window.I18N.es[key] !== undefined ? window.I18N.es[key] : key;
     return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
   };
