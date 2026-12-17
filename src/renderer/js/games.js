@@ -27,7 +27,7 @@
 
   function card(g, i) {
     const cov = App.coverEl(g);
-    const b = h('button', { class: 'game appear', style: `animation-delay:${Math.min(i, 24) * 22}ms`, onclick: () => openGame(g), oncontextmenu: (e) => { e.preventDefault(); gameMenu(g, e.clientX, e.clientY); } },
+    const b = h('button', { class: 'game appear', 'data-key': g.path, style: `animation-delay:${Math.min(i, 24) * 22}ms`, onclick: () => { App.linkEmit('open', { key: g.path }); openGame(g); }, onfocus: () => App.linkEmit('select', { key: g.path }), oncontextmenu: (e) => { e.preventDefault(); gameMenu(g, e.clientX, e.clientY); } },
       cov,
       h('div', { class: 'game-name' }, title(g)),
       h('div', { class: 'game-meta' }, h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)), g.disc ? h('span', {}, `${t('games.disc')} ${g.disc}`) : null, h('span', {}, g.path.split('/')[1])));
@@ -275,8 +275,18 @@
     const body = h('div', {});
     const scanbar = h('div', { class: 'scanbar' });
     const search = h('input', { type: 'search', placeholder: t('games.search'), value: query });
-    search.addEventListener('input', () => { query = search.value; paint(); });
-    const chips = h('div', { class: 'chips' }, FILTERS.map(([k, label]) => h('button', { class: 'chip' + (filter === k ? ' on' : ''), onclick: (e) => { filter = k; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.currentTarget)); paint(); } }, t(label))));
+    search.addEventListener('input', () => { query = search.value; paint(); App.linkEmit('filter', { cat: filter, q: query }); });
+    const chips = h('div', { class: 'chips' }, FILTERS.map(([k, label]) => h('button', { class: 'chip' + (filter === k ? ' on' : ''), 'data-cat': k, onclick: (e) => { filter = k; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.currentTarget)); paint(); App.linkEmit('filter', { cat: filter, q: query }); } }, t(label))));
+    // lo mismo hecho desde el otro dispositivo (enlace PC <-> movil)
+    App.gamesRemote = {
+      filter: ({ cat, q }) => {
+        if (cat && FILTERS.some(([k]) => k === cat)) { filter = cat; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.cat === cat)); }
+        if (typeof q === 'string') { query = q; search.value = q; }
+        paint();
+      },
+      open: (key) => { const g = items.find((x) => x.path === key); if (g) openGame(g); },
+      select: (key) => { const el = root.querySelector(`.game[data-key="${CSS.escape(key)}"]`); if (el) { el.classList.add('remote-sel'); setTimeout(() => el.classList.remove('remote-sel'), 1600); el.scrollIntoView({ block: 'nearest', behavior: App.state.motion ? 'smooth' : 'auto' }); } },
+    };
     const seg = h('div', { class: 'seg' },
       h('button', { class: mode === 'grid' ? 'on' : '', 'aria-label': t('games.grid'), onclick: (e) => { mode = 'grid'; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, icon('grid')),
       h('button', { class: mode === 'flow' ? 'on' : '', 'aria-label': t('games.flow'), onclick: (e) => { mode = 'flow'; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, icon('flow')));

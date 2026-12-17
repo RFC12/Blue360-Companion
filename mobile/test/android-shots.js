@@ -14,6 +14,8 @@ const net = require('net');
 const ROOT = path.resolve(__dirname, '..', '..');
 const { start, xexWithTitle } = require(path.join(ROOT, 'test', 'helpers', 'xboxserver'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(50); } return false; };
+process.env.COMPANION_LINK_PORT = '36399';
 const [coversDir, outDir] = process.argv.slice(2);
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -162,6 +164,44 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   else console.log('variante en Aurora OK');
   await sleep(800);
   await shotFull('8e-variante-puesta');
+  // enlace con el PC: un "PC" (servidor del enlace) en este proceso; se vincula desde Ajustes del movil
+  {
+    const { LinkServer } = require(path.join(ROOT, 'src', 'core', 'link'));
+    let tokens = []; const pcGot = [];
+    const pc = new LinkServer({ id: 'pc-prueba', name: 'PC de prueba', port: 36399, store: { tokens: () => tokens, saveTokens: (l) => { tokens = l; } }, onEvent: (m) => pcGot.push(m) });
+    await pc.start();
+    const { code } = pc.newCode();
+    await page.evaluate(() => App.go('settings'));
+    await page.waitForSelector('.link-card input', { timeout: 10000 });
+    await shotFull('10-enlace-sin-vincular');
+    await page.evaluate(([c]) => { const ins = document.querySelectorAll('.link-card input'); ins[0].value = '127.0.0.1'; ins[1].value = c; }, [code]);
+    const r0 = await page.evaluate(() => window.companion.link.status());
+    if (!r0.ok) errors.push('link:status no responde: ' + JSON.stringify(r0));
+    await page.evaluate(() => document.querySelector('.link-card .btn.primary').click());
+    const ok = await until(() => pc.peers.size > 0, 6000);
+    if (!ok) errors.push('el movil no se vinculo con el PC');
+    else {
+      await sleep(600);
+      await shotFull('10b-enlace-vinculado');
+      pc.emit('mode', { mode: 'mirror' });
+      await sleep(300);
+      const t0 = Date.now();
+      pc.emit('nav', { view: 'games' });
+      const nav = await until(async () => (await page.evaluate(() => App.state.current)) === 'games', 5000);
+      console.log(nav ? `espejo PC -> movil: navegacion aplicada en ${Date.now() - t0} ms` : 'espejo: la navegacion no llego');
+      if (!nav) errors.push('la navegacion del PC no llego al movil');
+      await sleep(800);
+      const t1 = Date.now();
+      await page.evaluate(() => App.go('files'));
+      const back = await until(() => pcGot.some((m) => m.type === 'nav' && m.data.view === 'files'), 5000);
+      console.log(back ? `espejo movil -> PC: evento recibido en ${Date.now() - t1} ms` : 'espejo: el movil no envio la navegacion');
+      if (!back) errors.push('la navegacion del movil no llego al PC');
+      // sin rebote: la navegacion que llego del PC no se devolvio
+      if (pcGot.some((m) => m.type === 'nav' && m.data.view === 'games')) errors.push('rebote: el movil devolvio la navegacion del PC');
+    }
+    pc.stop();
+  }
+
   // actualizacion dentro de la app
   await page.evaluate(() => App.checkUpdates({ silent: false }));
   await sleep(800);

@@ -39,7 +39,7 @@ cp(path.join(MOB, 'nodejs', 'main.js'), path.join(NODE, 'main.js'));
 const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 fs.writeFileSync(path.join(NODE, 'app.json'), JSON.stringify({ version: rootPkg.version }));
 fs.writeFileSync(path.join(NODE, 'package.json'), JSON.stringify({ name: 'companion360-node', private: true, main: 'main.js' }, null, 2));
-for (const dep of ['basic-ftp', 'sql.js', 'fflate', 'hash-wasm', 'smol-toml']) {
+for (const dep of ['basic-ftp', 'sql.js', 'fflate', 'hash-wasm', 'smol-toml', 'ws']) {
   const src = path.join(ROOT, 'node_modules', dep);
   if (!fs.existsSync(src)) throw new Error(`Falta ${dep}: ejecuta npm ci en la raiz`);
   cp(src, path.join(NODE, 'node_modules', dep));

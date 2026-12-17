@@ -98,6 +98,51 @@
     game.preview = c.preview;
   }
 
+  /**
+   * Biblioteca completa en un paso: carátulas que faltan y trucos para todos los juegos. Primero muestra lo que hay
+   * (datos reales de la consola) y lo que va a hacer; el usuario elige y confirma.
+   */
+  App.maintenance = () => App.sheet((close) => {
+    const body = h('div', { class: 'mnt' }, App.loading());
+    (async () => {
+      const [cov, tr] = await Promise.all([call(api.consola.auroraCovers()).catch((e) => ({ error: e })), call(api.trainers.list()).catch((e) => ({ error: e }))]);
+      const games = cov.games || [];
+      const missing = games.filter((g) => !g.hasCover);
+      const trTodo = tr.mine ? tr.mine.filter((r) => !r.installed || r.update) : [];
+      const stat = (n, label) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, label));
+      const cbCov = h('input', { type: 'checkbox', checked: missing.length > 0, disabled: !missing.length });
+      const cbTr = h('input', { type: 'checkbox', checked: trTodo.length > 0, disabled: !trTodo.length });
+      const status = h('p', { class: 'muted small', style: 'min-height:18px' });
+      const go = h('button', { class: 'btn primary' }, icon('bolt'), t('mnt.go'));
+      go.addEventListener('click', async () => {
+        go.disabled = true; cbCov.disabled = true; cbTr.disabled = true;
+        let covOk = 0; let covFail = 0;
+        if (cbCov.checked) {
+          for (const [i, g] of missing.entries()) {
+            status.textContent = t('cov.progress', { i: i + 1, n: missing.length, name: g.name });
+            try { const a = await App.art(g.titleId); if (!a.cover) { covFail++; continue; } await setCover(g, a.cover); covOk++; } catch (_) { covFail++; }
+          }
+        }
+        let trRes = null;
+        if (cbTr.checked) {
+          const off = api.trainers.onBulk((p) => { if (!p.done) status.textContent = t('tr.allProgress', { i: p.i, n: p.n, name: p.title }); });
+          trRes = await call(api.trainers.installAll({ titleIds: trTodo.map((r) => r.titleId) })).catch((e) => ({ ok: [], failed: [{ error: e.message }] }));
+          off();
+        }
+        status.textContent = [cbCov.checked ? t('cov.bulkDone', { ok: covOk, fail: covFail }) : null, trRes ? t('tr.allDone', { ok: trRes.ok.length, fail: trRes.failed.length }) : null].filter(Boolean).join(' ');
+        go.replaceChildren(icon('check'), t('common.close')); go.disabled = false; go.onclick = close;
+      });
+      body.replaceChildren(
+        h('div', { class: 'stats mnt-stats' }, stat(games.length, t('mnt.games')), stat(games.length - missing.length, t('mnt.withCover')), stat(missing.length, t('mnt.noCover')),
+          stat(tr.mine ? tr.mine.length : '—', t('mnt.withCheats')), stat(tr.mine ? tr.mine.filter((r) => r.installed).length : '—', t('mnt.cheatsIn'))),
+        cov.error ? h('p', { class: 'form-error small' }, cov.error.message) : null, tr.error ? h('p', { class: 'form-error small' }, tr.error.message) : null,
+        h('label', { class: 'check big' }, cbCov, h('span', {}, h('b', {}, t('mnt.covers', { n: missing.length })), h('small', { class: 'muted' }, t('mnt.coversSub')))),
+        h('label', { class: 'check big' }, cbTr, h('span', {}, h('b', {}, t('mnt.cheats', { n: trTodo.length })), h('small', { class: 'muted' }, t('mnt.cheatsSub')))),
+        status, h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel')), go));
+    })();
+    return h('div', {}, h('h2', {}, t('mnt.title')), h('p', { class: 'muted' }, t('mnt.sub')), body);
+  });
+
   App.coversView = async () => {
     const data = await call(api.consola.auroraCovers());
     const games = data.games;
@@ -155,7 +200,7 @@
 
     return h('div', {},
       h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, t('cov.title')), h('p', {}, counter)), h('span', { class: 'grow' }),
-        h('div', { class: 'toolbar' }, allBtn)),
+        h('div', { class: 'toolbar' }, allBtn, h('button', { class: 'btn', onclick: () => App.maintenance() }, icon('bolt'), t('mnt.title')))),
       h('div', { class: 'callout good' }, icon('info'), h('div', {}, h('p', {}, t('cov.how')))),
       status,
       games.length ? list : h('div', { class: 'empty' }, icon('image'), h('h3', {}, t('cov.empty')), h('p', {}, t('cov.emptySub'))));

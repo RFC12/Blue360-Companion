@@ -19,7 +19,8 @@
     "fflate": "^0.8.4",
     "hash-wasm": "^4.13.0",
     "smol-toml": "^1.9.1",
-    "sql.js": "^1.17.0"
+    "sql.js": "^1.17.0",
+    "ws": "^8.23.3"
   },
   "devDependencies": {
     "electron": "^45.7.0",

@@ -74,6 +74,7 @@
 
     root.append(h('div', { class: 'section-title' }, t('home2.quick')),
       h('div', { class: 'tiles' },
+        tile({ tone: 'green', icon: 'bolt', title: t('mnt.tile'), sub: t('mnt.tileSub'), run: () => App.maintenance() }),
         tile({ tone: 'green', icon: 'download', title: t('home.tInstall'), sub: t('home.tInstallSub'), run: () => App.go('install') }),
         tile({ tone: 'blue', icon: 'folder', title: t('home.tFiles'), sub: t('home.tFilesSub'), run: () => App.go('files') }),
         tile({ tone: 'amber', icon: 'store', title: t('home.tStore'), sub: t('home.tStoreSub'), run: () => App.go('store') }),

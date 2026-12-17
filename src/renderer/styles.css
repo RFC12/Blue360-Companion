@@ -1094,3 +1094,25 @@ html.mini, html.mini body { background: var(--bg-1, #0b0f0b); overflow: hidden; 
 .var-img { aspect-ratio: 0.72; border-radius: 6px; overflow: hidden; background: var(--bg-2); display: grid; place-items: center; }
 .var-img img { width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
 @media (max-width: 760px) { .var-sheet { min-width: 0; } .var-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-height: 58dvh; } }
+
+/* Enlace PC <-> movil */
+.link-badge { opacity: .8; }
+.link-badge.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); opacity: 1; }
+.link-badge.busy svg { animation: spin 1.6s linear infinite; }
+.link-code { display: grid; gap: 4px; margin: 12px 0; padding: 14px; border-radius: var(--r-md, 12px); background: var(--bg-2); border: 1px dashed color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.link-code b { font-size: 30px; letter-spacing: 3px; color: var(--accent); }
+.link-code b + .muted { margin-top: 8px; }
+.link-code b:last-child { font-size: 16px; letter-spacing: 0; color: var(--text); }
+.link-peers { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.link-modes { margin: 6px 0; }
+.link-state.connected { color: var(--accent); font-weight: 600; }
+.link-pair { padding: 0; margin: 8px 0; border: 0; background: none; }
+.game.remote-sel { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+.cover-fade { animation: coverIn .35s var(--ease, ease) both; }
+@keyframes coverIn { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cover-fade { animation: none; } .link-badge.busy svg { animation: none; } }
+@media (max-width: 760px) { #linkBadge { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 12px; } #linkBadge span { display: none; } }
+
+.mnt { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.mnt-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 760px) { .mnt-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

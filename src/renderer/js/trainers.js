@@ -69,12 +69,15 @@
     try { data = await call(api.trainers.list()); cache = data; App.trainerIds = new Set(data.all.map((r) => r.titleId)); } catch (err) { wrap.replaceChildren(App.errorBox(err)); return wrap; }
     let scope = data.mine.length ? 'mine' : 'all';
     let q = '';
+    let filter = 'any';
+    const FILTERS = { any: () => true, missing: (r) => !r.installed, installed: (r) => r.installed, update: (r) => r.update };
     const list = h('div', { class: 'tr-list' });
     const paint = () => {
-      const rows = (scope === 'mine' ? data.mine : data.all).filter((r) => !q || `${r.title} ${r.titleId}`.toLowerCase().includes(q));
+      const rows = (scope === 'mine' ? data.mine : data.all).filter((r) => FILTERS[filter](r) && (!q || `${r.title} ${r.titleId}`.toLowerCase().includes(q)));
       list.replaceChildren(...rows.slice(0, 300).map((r) => h('div', { class: 'tr-row' + (r.installed ? ' on' : '') },
         h('div', { class: 'tr-name' }, h('b', {}, r.title), h('span', { class: 'muted mono' }, `${r.titleId}${variants(r).length > 1 ? ` · ${variants(r).join(', ')}` : ''}`)),
         r.inLibrary ? h('span', { class: 'badge' }, t('tr.inLib')) : null,
+        r.update ? h('span', { class: 'pill warn' }, t('tr.update')) : null,
         r.installed
           ? h('button', { class: 'btn ghost', onclick: () => remove(r, paint) }, icon('check'), t('tr.isInstalled'))
           : h('button', { class: 'btn', disabled: !data.ftp, onclick: () => install(r, paint) }, icon('download'), t('tr.install')))));
@@ -83,6 +86,25 @@
     const seg = h('div', { class: 'seg' }, [['mine', t('tr.mine', { n: data.mine.length })], ['all', t('tr.all', { n: data.total })]].map(([k, l]) => h('button', { class: scope === k ? 'on' : '', onclick: (e) => { scope = k; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, l)));
     const search = h('input', { type: 'search', placeholder: t('games.search') });
     search.addEventListener('input', () => { q = search.value.toLowerCase(); paint(); });
+    const chips = h('div', { class: 'chips' }, Object.keys(FILTERS).map((k) => h('button', { class: `chip${k === filter ? ' on' : ''}`, onclick: (e) => { filter = k; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.currentTarget)); paint(); } }, t(`tr.f.${k}`))));
+    // Trucos para todos mis juegos: los que faltan y los que tienen version nueva
+    const bulkStatus = h('p', { class: 'muted small', style: 'min-height:18px;margin:6px 0' });
+    const bulkBtn = h('button', { class: 'btn primary', disabled: !data.ftp }, icon('download'), t('tr.allBtn'));
+    bulkBtn.addEventListener('click', async () => {
+      const todo = data.mine.filter((r) => !r.installed || r.update);
+      if (!todo.length) { App.toast(t('tr.allNone')); return; }
+      if (!(await App.confirm(t('tr.allBtn'), t('tr.allConfirm', { n: todo.length }), t('tr.allYes')))) return;
+      bulkBtn.disabled = true;
+      const off = api.trainers.onBulk((p) => { if (!p.done) bulkStatus.textContent = t('tr.allProgress', { i: p.i, n: p.n, name: p.title }); });
+      try {
+        const r = await call(api.trainers.installAll({ titleIds: todo.map((x) => x.titleId) }));
+        bulkStatus.textContent = t('tr.allDone', { ok: r.ok.length, fail: r.failed.length });
+        for (const row of data.mine) if (r.ok.some((o) => o.titleId === row.titleId)) { row.installed = true; row.update = false; }
+        for (const row of data.all) if (r.ok.some((o) => o.titleId === row.titleId)) { row.installed = true; row.update = false; }
+        paint();
+      } catch (err) { bulkStatus.textContent = err.message; }
+      off(); bulkBtn.disabled = !data.ftp;
+    });
     paint();
     wrap.replaceChildren(...[
       h('div', { class: 'tr-intro card' },
@@ -90,7 +112,8 @@
           h('p', { class: 'muted small' }, t('tr.warn')),
           h('p', { class: 'small' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); api.app.open(data.source); } }, t('tr.source'))))),
       !data.ftp ? h('p', { class: 'note warn' }, t('tr.noFtp')) : null,
-      h('div', { class: 'toolbar', style: 'margin:14px 0' }, seg, h('div', { class: 'search' }, icon('search'), search)),
+      h('div', { class: 'toolbar', style: 'margin:14px 0 6px' }, seg, h('div', { class: 'search' }, icon('search'), search), bulkBtn),
+      bulkStatus, chips,
       list].filter(Boolean));
     return wrap;
   };

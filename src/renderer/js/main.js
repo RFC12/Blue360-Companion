@@ -25,6 +25,7 @@
   $('#dockCancel').addEventListener('click', () => api.transfer.cancel());
   api.transfer.on(App.onTransfer);
   $('#updateBadge').addEventListener('click', () => App.showUpdate());
+  $('#linkBadge').addEventListener('click', () => App.go('settings'));
   $('#audioBadge').addEventListener('click', () => App.go('consola', 'audio'));
   App.state.autoUpdate = s.autoUpdate !== false;
   if (App.state.autoUpdate) setTimeout(() => App.checkUpdates({ silent: true }), 2500);

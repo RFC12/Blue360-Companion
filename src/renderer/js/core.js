@@ -166,6 +166,7 @@
     if (!artCache.has(tid)) artCache.set(tid, App.call(api.art.get(tid)).catch(() => ({ icon: null, cover: null })));
     return artCache.get(tid);
   };
+  App.forgetArt = (tid) => artCache.delete(tid);
   /** Tras elegir otra variante: se actualiza la caratula en todas las vistas. */
   App.setArtCover = (tid, cover) => {
     const cur = artCache.get(tid) || Promise.resolve({ icon: null, cover: null });
@@ -178,7 +179,8 @@
     const ph = h('div', { class: 'ph' }, h('div', {}, title));
     const front = h('div', { class: 'face front' }, ph, h('div', { class: 'shine' }));
     const spine = h('div', { class: 'face spine' }, h('span', {}, title));
-    const box = h('div', { class: 'cover' }, h('div', { class: 'case' }, spine, front));
+    const box = h('div', { class: 'cover', 'data-tid': game.titleId || '' }, h('div', { class: 'case' }, spine, front));
+    box._game = game;
     App.art(game.titleId).then((a) => {
       if (a.cover) {
         const img = h('img', { src: a.cover, alt: '', draggable: 'false' });

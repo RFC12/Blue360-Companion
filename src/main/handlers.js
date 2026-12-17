@@ -37,7 +37,10 @@ function loadSettings() {
 }
 function saveSettings(s) {
   fss.mkdirSync(dataDir(), { recursive: true });
-  fss.writeFileSync(settingsFile(), JSON.stringify(s, null, 2));
+  // escritura atomica: un cierre a medias nunca deja ajustes.json cortado
+  const tmp = `${settingsFile()}.tmp`;
+  fss.writeFileSync(tmp, JSON.stringify(s, null, 2));
+  fss.renameSync(tmp, settingsFile());
 }
 const encrypt = (text) => (text ? P.encrypt(text) : null);
 const decrypt = (blob) => (blob && blob.enc ? P.decrypt(blob) : null);
@@ -337,7 +340,12 @@ handle('content:install', async ({ units, opts }) => {
 const art = new games.Art(path.join(dataDir(), 'arte'));
 const libFile = () => path.join(dataDir(), 'biblioteca', `${(ftp.target ? ftp.target.host : 'consola').replace(/[^\w.-]/g, '_')}.json`);
 function loadLib() { try { return JSON.parse(fss.readFileSync(libFile(), 'utf8')); } catch (_) { return { items: [], roots: [], hidden: [] }; } }
-function saveLib(l) { fss.mkdirSync(path.dirname(libFile()), { recursive: true }); fss.writeFileSync(libFile(), JSON.stringify(l)); }
+function saveLib(l) {
+  fss.mkdirSync(path.dirname(libFile()), { recursive: true });
+  const tmp = `${libFile()}.tmp`; // atomico, como los ajustes
+  fss.writeFileSync(tmp, JSON.stringify(l));
+  fss.renameSync(tmp, libFile());
+}
 let scanCancel = false;
 
 handle('library:get', () => loadLib());
@@ -382,13 +390,14 @@ handle('library:scan', async () => {
   l.items = items;
   l.scannedAt = new Date().toISOString();
   saveLib(l);
+  linkData('library', { count: items.length, at: l.scannedAt });
   return { items, roots, cancelled: scanCancel };
 });
 handle('art:get', (tid) => art.get(tid));
 const okTid = (tid) => { if (!/^[0-9A-F]{8}$/i.test(tid || '')) throw new Error('TitleID no valido'); return tid.toUpperCase(); };
 handle('art:variants', (tid) => art.variants(okTid(tid)));
 handle('art:variant', ({ id, size }) => art.variant(id, size));
-handle('art:choose', ({ titleId, id }) => art.choose(okTid(titleId), id));
+handle('art:choose', async ({ titleId, id }) => { const r = await art.choose(okTid(titleId), id); linkData('art', { titleId: okTid(titleId), coverId: String(id) }); return r; });
 
 /* ---------------- Catalogo (temas de Aurora, scripts y homebrew) ---------------- */
 handle('catalog:load', () => catalog.load());
@@ -620,8 +629,8 @@ handle('aurora:coverGet', async ({ titleId, folder }) => {
   const { gameData } = await auroraGameData();
   const buf = await ftp.download(`${gameData}/${folder}/${auroraArt.assetName('cover', titleId)}`).catch(() => null);
   if (!buf || !auroraArt.hasCover(buf)) return null;
-  const d = auroraArt.decodeArgb(buf);
-  if (!d) return { compressed: true };
+  const d = auroraArt.decodeEntry(buf);
+  if (!d) return { unreadable: true };
   return { width: d.width, height: d.height, rgba: d.rgba.toString('base64') };
 });
 /**
@@ -632,7 +641,8 @@ handle('aurora:coverGet', async ({ titleId, folder }) => {
 handle('aurora:coverSet', async ({ titleId, folder, width, height, rgba }) => {
   if (!/^[0-9A-F]{8}$/i.test(titleId || '') || !/^[0-9A-F]{8}_[0-9A-F]{8}$/i.test(folder || '')) throw new Error('Juego de Aurora no válido');
   const px = Buffer.from(rgba, 'base64');
-  const asset = auroraArt.buildAsset({ cover: auroraArt.encodeArgb(px, width, height) });
+  // DXT4 como las caratulas de Aurora (640 KB en vez de 2,3 MB sin comprimir)
+  const asset = auroraArt.buildAsset({ cover: auroraArt.encodeDxt(px, width, height) });
   const { gameData } = await auroraGameData();
   const target = `${gameData}/${folder}/${auroraArt.assetName('cover', titleId)}`;
   const old = await ftp.download(target).catch(() => null);
@@ -642,6 +652,7 @@ handle('aurora:coverSet', async ({ titleId, folder, width, height, rgba }) => {
   const check = (await ftp.list(`${gameData}/${folder}`)).find((i) => !i.isDir && i.name.toUpperCase() === auroraArt.assetName('cover', titleId).toUpperCase());
   if (!check || check.size !== asset.length) throw new Error('La caratula no quedó completa en la consola; vuelve a intentarlo');
   ftp.log(`aurora: caratula de ${titleId} (${width}x${height}, ${asset.length} bytes) en ${target}${old ? ' (copia de la anterior en el PC)' : ''}`);
+  linkData('art', { titleId: String(titleId).toUpperCase(), aurora: true });
   return { size: asset.length, replaced: !!(old && old.length) };
 });
 
@@ -698,12 +709,26 @@ handle('trainers:list', async ({ refresh = false } = {}) => {
   const mine = new Map();
   for (const g of lib) if (g.titleId && idx.games[g.titleId.toUpperCase()] && !mine.has(g.titleId.toUpperCase())) mine.set(g.titleId.toUpperCase(), g);
   let installed = new Set();
+  const updates = new Set();
   let dir = null;
   try {
     dir = await auroraDir();
-    if (dir) installed = new Set((await ftp.list(`${dir}/User/Trainers`).catch(() => [])).filter((i) => i.isDir).map((i) => i.name.toUpperCase()));
+    if (dir) {
+      installed = new Set((await ftp.list(`${dir}/User/Trainers`).catch(() => [])).filter((i) => i.isDir).map((i) => i.name.toUpperCase()));
+      // tambien cuentan como "mis juegos" los que Aurora tiene en su base de datos (carpetas de GameData)
+      for (const d of await ftp.list(`${dir}/Data/GameData`).catch(() => [])) {
+        const tid = d.isDir && /^[0-9A-F]{8}_[0-9A-F]{8}$/i.test(d.name) ? d.name.slice(0, 8).toUpperCase() : null;
+        if (tid && idx.games[tid] && !mine.has(tid)) mine.set(tid, null);
+      }
+      // actualizacion: algun archivo del indice falta o tiene otro tamano en la consola
+      for (const tid of installed) {
+        if (!idx.games[tid]) continue;
+        const have = new Map((await ftp.list(`${dir}/User/Trainers/${tid}`).catch(() => [])).filter((i) => !i.isDir).map((i) => [i.name.toLowerCase(), i.size]));
+        if (idx.games[tid].files.some((f) => !f.rel.includes('/') && (!have.has(f.name.toLowerCase()) || (f.size && have.get(f.name.toLowerCase()) !== f.size)))) updates.add(tid);
+      }
+    }
   } catch (e) { if (e.code !== 'FTP_OFFLINE') throw e; }
-  const row = (tid, g) => ({ titleId: tid, title: (g && (g.officialName || g.name)) || idx.games[tid].title || tid, inLibrary: !!g, installed: installed.has(tid),
+  const row = (tid, g) => ({ titleId: tid, title: (g && (g.officialName || g.name)) || idx.games[tid].title || tid, inLibrary: mine.has(tid), installed: installed.has(tid), update: updates.has(tid),
     files: idx.games[tid].files.map((f) => ({ ...f, ...trainers.describe(f) })) });
   return {
     at: idx.at, source: trainers.HOME, auroraDir: dir, ftp: !!dir,
@@ -712,6 +737,36 @@ handle('trainers:list', async ({ refresh = false } = {}) => {
     all: Object.keys(idx.games).map((tid) => row(tid, mine.get(tid))).sort((a, b) => a.title.localeCompare(b.title)),
   };
 });
+/**
+ * Trucos para todos: instala (o actualiza) los trainers de cada TitleID de la lista, uno tras otro, avisando del
+ * progreso. Solo se copian a la carpeta de trainers de Aurora: Aurora no los carga hasta que se eligen al abrir el
+ * juego (Y > Trainers), asi que quedan desactivados por defecto. Nada se ejecuta.
+ */
+let trainerBulk = null;
+handle('trainers:installAll', async ({ titleIds } = {}) => {
+  if (trainerBulk) throw new Error('Ya se están instalando trucos');
+  const idx = await getTrainerIndex(false);
+  const dir = await auroraDir();
+  if (!dir) throw new Error('No se encontro la carpeta de Aurora');
+  const list = [...new Set((titleIds || []).map((x) => String(x).toUpperCase()))].filter((tid) => idx.games[tid]);
+  trainerBulk = { cancel: false };
+  const report = { ok: [], failed: [] };
+  try {
+    for (const [i, tid] of list.entries()) {
+      if (trainerBulk.cancel) break;
+      send('trainersBulk', { i: i + 1, n: list.length, titleId: tid, title: idx.games[tid].title || tid });
+      try {
+        const r = await trainers.install(ftp, dir, tid, idx.games[tid].files);
+        report.ok.push({ titleId: tid, files: r.files });
+      } catch (e) { report.failed.push({ titleId: tid, error: e.message }); }
+    }
+  } finally { trainerBulk = null; }
+  ftp.log(`trucos: instalacion masiva, ${report.ok.length} juegos bien, ${report.failed.length} con error (de ${trainers.HOME})`);
+  send('trainersBulk', { done: true, ...report });
+  linkData('trainers', { titleIds: report.ok.map((o) => o.titleId) });
+  return report;
+});
+handle('trainers:cancelAll', () => { if (trainerBulk) trainerBulk.cancel = true; return true; });
 handle('trainers:forGame', async (titleId) => {
   const idx = await getTrainerIndex(false).catch(() => null);
   const g = idx && titleId ? idx.games[String(titleId).toUpperCase()] : null;
@@ -1042,6 +1097,78 @@ handle('settings:autoUpdate', (v) => { const s = loadSettings(); s.autoUpdate = 
 handle('app:open', (url) => { if (/^https:\/\//.test(url)) P.openExternal(url); return true; });
 handle('app:fullscreen', () => P.fullscreen());
 handle('app:log', (line) => { ftp.log(`ui: ${String(line).slice(0, 300)}`); return true; });
+/* ---------------- Enlace en tiempo real PC <-> Android ---------------- */
+const link = require('../core/link');
+function deviceId() {
+  const st = loadSettings();
+  if (!st.deviceId) { st.deviceId = require('node:crypto').randomBytes(12).toString('hex'); saveSettings(st); }
+  return st.deviceId;
+}
+let linkPeer = null;
+const linkOnEvent = (msg) => {
+  // datos que este lado puede rehacer por su cuenta: la variante de caratula elegida en el otro dispositivo
+  if (msg.type === 'art' && msg.data && msg.data.titleId && msg.data.coverId) art.choose(String(msg.data.titleId).toUpperCase(), msg.data.coverId).then(() => send('link:event', msg)).catch(() => send('link:event', msg));
+  else send('link:event', msg);
+};
+function linkSide() {
+  if (linkPeer) return linkPeer;
+  if (P.name === 'android') {
+    linkPeer = new link.LinkClient({
+      id: deviceId(), name: 'Android', log: (l) => ftp.log(l),
+      store: {
+        get: () => { const l = loadSettings().link; return l && l.host ? { host: l.host, token: l.token ? decrypt(l.token) : null } : null; },
+        set: (v) => { const st = loadSettings(); st.link = v ? { host: v.host, token: v.token ? encrypt(v.token) : null } : null; saveSettings(st); },
+      },
+      onEvent: linkOnEvent, onStatus: (stt) => send('link:status', stt),
+    });
+  } else {
+    linkPeer = new link.LinkServer({
+      id: deviceId(), name: require('node:os').hostname(), log: (l) => ftp.log(l),
+      store: {
+        tokens: () => (loadSettings().linkTokens || []),
+        saveTokens: (list) => { const st = loadSettings(); st.linkTokens = list; saveSettings(st); },
+      },
+      onEvent: linkOnEvent, onPeers: () => send('link:status', linkPeer.info()),
+    });
+  }
+  return linkPeer;
+}
+const linkStatus = () => { const l = linkSide(); return P.name === 'android' ? { side: 'client', ...l.status() } : { side: 'server', enabled: !!loadSettings().linkEnabled, ...l.info() }; };
+/** Al abrir la app: el PC escucha si el enlace esta activado; el movil se conecta si esta vinculado. */
+async function linkAutostart() {
+  try {
+    const l = linkSide();
+    if (P.name === 'android') l.start();
+    else if (loadSettings().linkEnabled) await l.start();
+  } catch (e) { ftp.log(`enlace: ${e.message}`); }
+}
+linkAutostart();
+handle('link:status', () => linkStatus());
+handle('link:enable', async (on) => {
+  if (P.name === 'android') throw new Error('En el movil el enlace se activa vinculandolo con el PC');
+  const st = loadSettings(); st.linkEnabled = !!on; saveSettings(st);
+  if (on) await linkSide().start(); else linkSide().stop();
+  return linkStatus();
+});
+handle('link:code', async () => {
+  if (P.name === 'android') throw new Error('El codigo lo muestra el PC');
+  const st = loadSettings(); if (!st.linkEnabled) { st.linkEnabled = true; saveSettings(st); }
+  await linkSide().start();
+  linkSide().newCode();
+  return linkStatus();
+});
+handle('link:pair', async ({ host, code }) => {
+  if (P.name !== 'android') throw new Error('Se vincula desde el movil');
+  if (!/^[\w.-]+$/.test(host || '') || !/^\d{6}$/.test(code || '')) throw new Error('Escribe la dirección del PC y el código de 6 cifras');
+  if (!link.isLan(host) && !/^[\w-]+(\.local)?$/.test(host)) throw new Error('La dirección del PC debe ser de tu red local (192.168..., 10..., ...)');
+  await linkSide().pair(host, code);
+  return linkStatus();
+});
+handle('link:unpair', (device) => { if (P.name === 'android') linkSide().unpair(); else linkSide().unpair(device); return linkStatus(); });
+handle('link:mode', (mode) => { if (!link.MODES.includes(mode)) throw new Error('Modo no valido'); linkSide().emit('mode', { mode }); send('link:status', linkStatus()); return linkStatus(); });
+handle('link:emit', ({ type, data } = {}) => ({ sent: linkSide().emit(String(type), data) }));
+const linkData = (type, data) => { try { linkSide().emit(type, data); } catch (_) { /* sin enlace */ } };
+
 handle('app:info', () => ({ version: P.version, platform: P.name, electron: process.versions.electron || null }));
 
 /* ---------------- Parches de Xenia (FPS, efectos...) para el juego elegido ---------------- */

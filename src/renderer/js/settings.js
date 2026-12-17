@@ -66,6 +66,7 @@
 
     return h('div', {}, App.pageHead(t('settings.title')), h('div', { class: 'settings' },
       play,
+      App.linkCard(),
       h('section', { class: 'card' }, h('h3', {}, t('upd.title')), h('p', { class: 'muted' }, t('upd.sub', { v: info.version })),
         h('div', { class: 'toolbar' }, checkBtn, h('label', { class: 'check' }, auto, t('upd.auto')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.theme')), h('p', { class: 'muted' }, t('settings.themeSub')), themes),
