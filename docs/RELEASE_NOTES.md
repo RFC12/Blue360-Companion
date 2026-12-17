@@ -1,3 +1,21 @@
+## 360 Companion 2.7.0
+
+### Cambiar de juego sin bloqueos
+- **Arreglado el bloqueo tras unos 30 cambios de juego.** Cada juego se abría de una forma que dejaba ocupado un hueco del plugin RPC (OpenRPC/JRPC2). Con unos 30 ocupados, la consola ya no aceptaba órdenes (ni cambiar de juego ni avisos) hasta reiniciarla. Ahora los juegos se abren en un hilo del sistema del plugin y cada orden se recoge al terminar. Comprobado en la consola real.
+- **Si un juego no suelta el control, la app pasa por Aurora** (vuelve a Aurora, espera a que cargue y abre el nuevo). Probado en la consola real entre GOD, Arcade y XEX en todas las direcciones. GOD/Arcade → ciertos Arcade tarda unos 35 s.
+- Las **herramientas del sistema** (reparar la partición de compatibilidad, instaladores de DashLaunch, XeLL) ya no salen como juegos. Antes de abrir una se pide confirmación con un aviso.
+
+### Aviso en la tele al abrir un juego
+- Diseños de texto («Jugando ahora», «Bienvenido a…», con tu gamertag, personalizado…), 12 iconos de la Xbox y botón «Probar en la tele». Admite acentos y la ñ. Sale unos segundos después de que el juego arranca.
+- **Posición de los avisos de logros en la tele**, para todos los juegos o solo para uno.
+- Avisos de logros en la app con **colores y efectos** (6 tonos con arcoíris, deslizar, rebote, brillo, destellos), arriba o abajo, con o sin sonido.
+
+### Diseño
+- **Botón ⏻ de arriba: menú de energía** con Volver a Aurora, Cambiar de juego, Reiniciar, Apagar, Panel de Xbox y Desconectar.
+- **Inicio más limpio:** tus juegos pasan solos en el carrusel (una selección distinta cada vez) y el fondo de portadas se mueve despacio. Se respeta «reducir movimiento».
+- **Móvil en horizontal:** barra superior compacta, nada se sale de la pantalla.
+- **DashLaunch → Ajustes recomendados para jugar**, con el motivo de cada uno y aplicados con un botón.
+
 ## 360 Companion 2.6.0
 
 ### Rendimiento en la consola
