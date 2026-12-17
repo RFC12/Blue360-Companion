@@ -185,6 +185,40 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   if (!det) errors.push('no se abrio la ficha del juego');
   else if (det.w > det.cw + 1) errors.push(`la ficha del juego se sale por la derecha (${det.w} > ${det.cw})`);
   await page.evaluate(() => document.querySelector('#sheet').close());
+  // menu de energia (boton de arriba a la derecha)
+  await page.evaluate(() => document.querySelector('#disconnect').click());
+  await page.waitForSelector('.pw-tile', { timeout: 5000 }).catch(() => errors.push('el boton de energia no abre el menu'));
+  await sleep(400);
+  await page.screenshot({ path: path.join(outDir, '10-energia.png') });
+  const tiles = await page.evaluate(() => [...document.querySelectorAll('.pw-tile b')].map((b) => b.textContent));
+  if (!tiles.some((x) => /Apagar/.test(x))) errors.push('el menu de energia no tiene Apagar: ' + tiles.join(', '));
+  await closeSheets();
+  // inicio: el carrusel pasa solo
+  await page.evaluate(() => App.go('home'));
+  await sleep(1500);
+  const c1 = await page.evaluate(() => (document.querySelector('.flow-caption h3') || {}).textContent);
+  await sleep(3600);
+  const c2 = await page.evaluate(() => (document.querySelector('.flow-caption h3') || {}).textContent);
+  if (!c1 || c1 === c2) errors.push(`el carrusel de inicio no pasa solo (${c1} -> ${c2})`);
+  else console.log('carrusel automatico OK:', c1, '->', c2);
+  // estilo de los avisos de logros: ejemplo con destellos dorados abajo
+  await page.evaluate(() => { App.state.achStyle = { tone: 'gold', effect: 'burst', place: 'bottom', sound: false }; App.previewAchievement(); });
+  await sleep(500);
+  await page.screenshot({ path: path.join(outDir, '13-aviso-logro.png') });
+  const pop = await page.evaluate(() => { const e = document.querySelector('#achPop'); return e && !e.hidden ? e.className : null; });
+  if (!pop || !/fx-burst/.test(pop) || !/at-bottom/.test(pop)) errors.push('el aviso de logro no usa el estilo elegido: ' + pop);
+  // horizontal
+  await appE.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setContentSize(844, 390); });
+  await sleep(1200);
+  for (const v of ['home', 'games', 'consola']) {
+    await page.evaluate((x) => App.go(x), v);
+    await sleep(1500);
+    await page.screenshot({ path: path.join(outDir, `12-horizontal-${v}.png`) });
+    const w = await page.evaluate(() => ({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth }));
+    if (w.doc > w.vw + 1) errors.push(`en horizontal la pantalla ${v} se sale (${w.doc} > ${w.vw})`);
+  }
+  await appE.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setContentSize(390, 844); });
+  await sleep(800);
   // modo consola (con teclado: flecha derecha, pestaña siguiente)
   await page.evaluate(() => App.go('games'));
   await sleep(1200);

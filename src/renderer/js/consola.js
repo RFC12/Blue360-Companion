@@ -105,6 +105,26 @@
       b('bolt', t('power.off'), shutdownFlow, 'btn danger'));
   };
 
+  /** Menú de energía: todo lo de encender/apagar en un solo sitio, con botones grandes y una sola confirmación. */
+  App.powerSheet = () => {
+    App.sheet((close) => {
+      const run = (fn) => () => { close(); setTimeout(fn, 150); };
+      const tile = (ic, label, sub, fn, cls = '') => h('button', { class: `pw-tile ${cls}`, onclick: run(fn) }, h('span', { class: 'pw-ico' }, icon(ic)), h('b', {}, label), sub ? h('small', {}, sub) : null);
+      const online = !!App.state.xbdm;
+      return h('div', { class: 'pw-sheet' },
+        h('h2', {}, t('pw.title')),
+        h('div', { class: 'pw-grid' },
+          online ? tile('home', t('power.aurora'), t('pw.auroraSub'), () => rebootFlow(false)) : null,
+          online && App.quickSwitch ? tile('flow', t('play.switchBtn'), t('pw.switchSub'), () => { if (App.state.current !== 'games') App.go('games'); setTimeout(() => App.quickSwitch(), App.state.current === 'games' ? 0 : 400); }) : null,
+          online ? tile('refresh', t('cons.reboot'), t('pw.rebootSub'), () => rebootFlow(true)) : null,
+          online ? tile('power', t('power.off'), t('pw.offSub'), shutdownFlow, 'danger') : null,
+          online ? tile('pad', t('power.dash'), t('pw.dashSub'), officialDash) : null,
+          tile('link', t('top.disconnect'), t('pw.discSub'), async () => { await call(api.ftp.disconnect()); App.showConnect({ manual: true }); })),
+        online ? null : h('p', { class: 'muted small' }, t('pw.noXbdm')),
+        h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: close }, t('common.close'))));
+    });
+  };
+
   async function renameConsole() {
     const n = await App.prompt(t('wiz.s4rename'), '');
     if (!n) return;

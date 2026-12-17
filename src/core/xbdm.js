@@ -521,6 +521,27 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
     if (!r && fellToPanel && !tries.includes('magicboot')) r = await fromPanel();
     if (!r && !fellToPanel) r = await attempt('magicboot-device', () => launchDevice(host, ftpPath), before.jrpc ? 8000 : waitMs);
   }
+  // Ultimo recurso entre formatos distintos (GOD -> XEX, Arcade -> GOD...): el juego en curso no solto el control.
+  // Se pasa por Aurora (lo mismo que hace uno con el mando): se espera a que Aurora termine de cargar y se abre desde ahi.
+  if (!r && inGame && !fellToPanel && home && (before.jrpc || state.jrpc)) {
+    try {
+      const h = typeof home === 'function' ? await home() : home;
+      if (h) {
+        tries.push('via-aurora');
+        await xamLaunchEx(host, h);
+        const atHome = await waitLanded(host, state, 15000, h);
+        if (atHome && atHome.now && atHome.now.isDash) {
+          state = atHome.now;
+          await wait(6000); // nada de ordenes RPC mientras Aurora arranca
+          state = (await running(host).catch(() => null)) || state;
+          r = isPackage(ftpPath)
+            ? await attempt('jrpc-content-aurora', () => contentLaunch(host, ftpPath, 'device'), waitMs)
+            : await fromPanel();
+          if (!r) fellToPanel = true;
+        }
+      }
+    } catch (e) { if (e.code === 'LICENSE' || e.code === 'NOT_FOUND') throw e; }
+  }
   if (r) return r;
   // Nunca dejar la consola en el panel de Xbox: si el juego nuevo no arranco, de vuelta a Aurora
   let backHome = false;

@@ -27,7 +27,7 @@
 
     // Portada de fondo: mosaico de portadas reales si hay biblioteca
     const backdrop = h('div', { class: 'hero-backdrop', 'aria-hidden': 'true' });
-    games.slice(0, 12).forEach((g, i) => {
+    games.slice(0, 18).forEach((g, i) => {
       const cell = h('div', { class: 'bd-cell', style: `animation-delay:${i * 90}ms` });
       App.art(g.titleId).then((a) => { if (a.cover) cell.append(h('img', { src: a.cover, alt: '' })); });
       backdrop.append(cell);
@@ -50,12 +50,20 @@
           games.length
             ? h('button', { class: 'btn primary big', onclick: () => App.go('games') }, icon('pad'), t('home2.myGames'))
             : h('button', { class: 'btn primary big', onclick: () => App.go('games', { scan: true }) }, icon('refresh'), t('home2.scan')),
-          h('button', { class: 'btn big glass', onclick: () => App.go('install') }, icon('download'), t('home2.install')),
-          h('button', { class: 'btn big glass', onclick: () => App.go('files') }, icon('folder'), t('home2.browse')))),
+          h('button', { class: 'btn big glass', onclick: () => App.powerSheet() }, icon('power'), t('pw.short')))),
       h('div', { class: 'hero-orb', 'aria-hidden': 'true' },
         h('div', { class: 'orb big' }, h('div', { class: 'orb-ring' }, h('i'), h('i'), h('i'), h('i')), h('div', { class: 'orb-ring r2' }, h('i'), h('i'), h('i'), h('i')), h('img', { class: 'orb-logo', src: 'assets/logo.svg', alt: '' }))));
 
     const root = h('div', { class: 'home' }, hero);
+
+    if (games.length >= 3) {
+      root.append(h('div', { class: 'section-title' }, t('home2.library')));
+      // cada vez una seleccion distinta de tu biblioteca
+      const pool = games.slice();
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      const shown = pool.slice(0, 40);
+      root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), autoplay: 3200, onOpen: (g) => App.go('games', { open: g.path }) }));
+    }
 
     if (all.length) {
       root.append(h('div', { class: 'stats' },
@@ -64,12 +72,6 @@
         stat(count('xex'), 'XEX', 'blue', () => App.go('games')),
         stat(count('xbla'), 'Arcade', 'amber', () => App.go('games')),
         stat(all.filter(isApp).length, t('home2.sApps'), 'violet', () => App.go('games'))));
-    }
-
-    if (games.length >= 3) {
-      root.append(h('div', { class: 'section-title' }, t('home2.library')));
-      const shown = games.slice(0, 40);
-      root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), onOpen: (g) => App.go('games', { open: g.path }) }));
     }
 
     root.append(App.profileCard());
@@ -97,7 +99,7 @@
   };
 
   /* ---------- Carrusel 3D reutilizable ---------- */
-  App.coverflow = (games, { onOpen, start = 0 } = {}) => {
+  App.coverflow = (games, { onOpen, start = 0, autoplay = 0 } = {}) => {
     let idx = Math.min(start, games.length - 1);
     const stage = h('div', { class: 'flow-stage' });
     const cap = h('div', { class: 'flow-caption' }, h('h3'), h('p'));
@@ -155,6 +157,19 @@
     new ResizeObserver(() => layout()).observe(flow);
     layout();
     flow.setIndex = (i) => { idx = i; layout(); };
+    // pasa solo de un juego a otro (vuelta al principio al llegar al final); se para mientras lo tocas o lo miras de cerca
+    if (autoplay && games.length > 1) {
+      let paused = 0;
+      const hold = (ms) => { paused = Date.now() + ms; };
+      ['pointerdown', 'wheel', 'keydown', 'focusin'].forEach((ev) => flow.addEventListener(ev, () => hold(9000), { passive: true }));
+      flow.addEventListener('pointerenter', () => hold(4000));
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const timer = setInterval(() => {
+        if (!flow.isConnected) { clearInterval(timer); return; }
+        if (Date.now() < paused || document.hidden || reduce.matches || document.documentElement.classList.contains('no-motion')) return;
+        idx = (idx + 1) % games.length; layout();
+      }, autoplay);
+    }
     return flow;
   };
 })();

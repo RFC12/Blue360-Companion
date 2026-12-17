@@ -25,11 +25,32 @@
     } catch (_) { /* sin audio */ }
   }
 
+  /* Estilo del aviso: tono de color, efecto de entrada, sonido y posición (se guarda en los ajustes) */
+  const TONES = { xbox: '#5dc21e', gold: '#f2b632', blue: '#3a8dde', violet: '#9b6bff', red: '#ff5a5f', rainbow: 'rainbow' };
+  const EFFECTS = ['slide', 'bounce', 'glow', 'burst', 'none'];
+  const DEF_STYLE = { tone: 'xbox', effect: 'slide', sound: true, place: 'top' };
+  App.achStyle = () => Object.assign({}, DEF_STYLE, App.state.achStyle || {});
+  App.achStyleOptions = { tones: Object.keys(TONES), effects: EFFECTS };
+  function styleEl(el, st) {
+    el.className = `ach-pop fx-${st.effect} at-${st.place}` + (st.tone === 'rainbow' ? ' tone-rainbow' : '');
+    el.style.setProperty('--ach', TONES[st.tone] && TONES[st.tone] !== 'rainbow' ? TONES[st.tone] : 'var(--accent)');
+    el.querySelectorAll('.ach-spark').forEach((x) => x.remove());
+    if (st.effect === 'burst' && App.state.motion !== false) {
+      for (let i = 0; i < 14; i++) el.append(h('i', { class: 'ach-spark', style: `--a:${(i / 14) * 360}deg;--d:${40 + (i % 3) * 18}px;--t:${i * 18}ms` }));
+    }
+  }
+  /** Aviso de ejemplo con el estilo elegido (Ajustes). */
+  App.previewAchievement = () => {
+    queue.push({ name: t('achs.sample'), gamerscore: 50, gamertag: 'Player1', unlockedCount: 12, total: 50, gamerscoreNow: 230, gamerscoreTotal: 1000 });
+    next();
+  };
+
   function next() {
     if (showing || !queue.length) return;
     showing = true;
     const ev = queue.shift();
     const el = App.$('#achPop');
+    const st = App.achStyle();
     el.replaceChildren(
       h('div', { class: 'ach-icon' }, ev.icon ? h('img', { src: ev.icon, alt: '' }) : icon('medal')),
       h('div', { class: 'ach-text' },
@@ -37,9 +58,10 @@
         h('strong', {}, ev.name),
         h('span', { class: 'ach-sub' }, `${ev.gamertag} · ${ev.unlockedCount}/${ev.total} · ${ev.gamerscoreNow}/${ev.gamerscoreTotal} G`)));
     el.onclick = () => { el.hidden = true; showing = false; App.showAchievements(); };
+    styleEl(el, st);
     el.hidden = false;
     el.classList.remove('out');
-    if (!document.hidden) chime();
+    if (!document.hidden && st.sound) chime();
     setTimeout(() => {
       el.classList.add('out');
       setTimeout(() => { el.hidden = true; el.classList.remove('out'); showing = false; next(); }, App.state.motion ? 400 : 0);

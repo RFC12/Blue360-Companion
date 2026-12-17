@@ -67,6 +67,7 @@
     return h('div', {}, App.pageHead(t('settings.title')), h('div', { class: 'settings' },
       play,
       notifyPosCard(),
+      achStyleCard(),
       App.linkCard(),
       h('section', { class: 'card' }, h('h3', {}, t('upd.title')), h('p', { class: 'muted' }, t('upd.sub', { v: info.version })),
         h('div', { class: 'toolbar' }, checkBtn, h('label', { class: 'check' }, auto, t('upd.auto')))),
@@ -112,5 +113,27 @@
     return h('section', { class: 'card np-card' }, h('h3', {}, t('np.title')), h('p', { class: 'muted' }, t('np.sub')),
       h('div', { class: 'toolbar' }, scope, h('button', { class: 'btn ghost', onclick: () => call(api.notifyPos.test()).then(() => App.toast(t('np.tested'))).catch((e) => App.toast(e.message, true)) }, icon('bolt'), t('np.test'))),
       grid, note);
+  }
+
+  /** Cómo se ven los avisos de logros en la app (PC y móvil): tono, efecto, sonido y posición. */
+  function achStyleCard() {
+    const st = App.achStyle();
+    const save = async () => { App.state.achStyle = { ...st }; await call(api.settings.set('achStyle', { ...st })).catch(() => {}); };
+    const group = (label, key, values, labelOf, swatch) => {
+      const row = h('div', { class: 'seg' });
+      const paint = () => row.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === String(st[key])); b.setAttribute('aria-pressed', String(b.dataset.v === String(st[key]))); });
+      values.forEach((v) => row.append(h('button', { 'data-v': String(v), class: swatch ? `swatch sw-${v}` : '', title: labelOf(v),
+        onclick: async () => { st[key] = v; paint(); await save(); App.previewAchievement(); } }, swatch ? h('i') : null, h('span', {}, labelOf(v)))));
+      paint();
+      return h('div', { class: 'achs-row' }, h('b', {}, label), row);
+    };
+    const O = App.achStyleOptions;
+    return h('section', { class: 'card achs-card' }, h('h3', {}, t('achs.title')), h('p', { class: 'muted' }, t('achs.sub')),
+      group(t('achs.tone'), 'tone', O.tones, (v) => t(`achs.t.${v}`), true),
+      group(t('achs.effect'), 'effect', O.effects, (v) => t(`achs.e.${v}`)),
+      group(t('achs.place'), 'place', ['top', 'bottom'], (v) => t(`achs.p.${v}`)),
+      group(t('achs.sound'), 'sound', [true, false], (v) => (v ? t('achs.on') : t('achs.off'))),
+      h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost', onclick: () => App.previewAchievement() }, icon('medal'), t('achs.preview'))),
+      h('p', { class: 'muted small' }, t('achs.tvNote')));
   }
 })();

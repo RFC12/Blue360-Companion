@@ -75,11 +75,11 @@ function handle(name, fn) {
 
 handle('settings:get', () => {
   const s = loadSettings();
-  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', confirmSwitch: s.confirmSwitch !== false, autoConnect: s.autoConnect !== false, achievements: s.achievements !== false, consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
+  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', confirmSwitch: s.confirmSwitch !== false, autoConnect: s.autoConnect !== false, achievements: s.achievements !== false, achStyle: s.achStyle || null, consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
-  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements'].includes(key)) throw new Error('Ajuste desconocido');
+  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements', 'achStyle'].includes(key)) throw new Error('Ajuste desconocido');
   const s = loadSettings(); s[key] = value; saveSettings(s);
   if (key === 'achievements') achievementsOn = value !== false;
   return value;

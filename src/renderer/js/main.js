@@ -11,6 +11,7 @@
   App.state.confirmSwitch = s.confirmSwitch !== false;
   App.state.autoConnect = s.autoConnect !== false;
   App.state.achievements = s.achievements !== false;
+  App.state.achStyle = s.achStyle || null;
   if (location.hash !== '#mini') App.applyScale();
   App.saved = s.consoles || [];
   App.applyTheme();
@@ -20,7 +21,7 @@
 
   $$('.piv').forEach((b) => b.addEventListener('click', () => App.go(b.dataset.view)));
   $('#refresh').addEventListener('click', () => { App.checkXbdm(); App.go(App.state.current); });
-  $('#disconnect').addEventListener('click', async () => { await call(api.ftp.disconnect()); App.showConnect({ manual: true }); });
+  $('#disconnect').addEventListener('click', () => App.powerSheet());
   $('#xbdmState').addEventListener('click', () => { if (!App.state.xbdm) App.explainXbdm(); });
   $('#dockCancel').addEventListener('click', () => api.transfer.cancel());
   api.transfer.on(App.onTransfer);

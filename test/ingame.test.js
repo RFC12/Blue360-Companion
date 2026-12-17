@@ -28,7 +28,7 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
         const pth = Buffer.from(ex[2], 'hex').toString('latin1').slice(0, -1);
         const mnt = Buffer.from(ex[4], 'hex').toString('latin1').slice(0, -1);
         assert.strictEqual(mnt, pth.replace(/\\[^\\]+$/, ''), 'la carpeta montada es la del .xex');
-        if (inGame && state.exToDash) state.running = '\\Device\\Flash\\dash.xex'; else start(pth);
+        if (inGame && state.stuck && !panel(pth)) { /* el juego no suelta: se ignora */ } else if (inGame && state.exToDash) state.running = '\\Device\\Flash\\dash.xex'; else start(pth);
       }
       const j = c.match(/ord=420 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\1\\0\\"/);
       if (j && jrpc) {
@@ -37,7 +37,7 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
         assert.ok(txt.endsWith('\0'));
         // como en la consola real (registro del 14-12): desde un juego, XamLoaderLaunchTitle cierra el juego y a veces
         // el nuevo no arranca y se queda en el panel de Xbox (FFFE07D1)
-        if (inGame && state.jrpcToDash) state.running = '\\Device\\Flash\\dash.xex';
+        if (inGame && state.stuck) { /* ignorado */ } else if (inGame && state.jrpcToDash) state.running = '\\Device\\Flash\\dash.xex';
         else start(txt.slice(0, -1));
       }
       const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\7\/(\d+)\\([0-9A-F]+)\\"/);
@@ -232,4 +232,15 @@ test('pedir Aurora estando ya en Aurora no hace nada y es un exito', async () =>
   assert.strictEqual(r.method, 'already');
   assert.ok(!state.cmds.some((c) => /ord=42|magicboot/.test(c)));
   srv.close();
+});
+
+test('juego que no suelta el control: pasa por Aurora y abre el nuevo desde alli', async () => {
+  const { srv, state } = await fakeConsole({ start: 'Hdd1:\\XPLAY 500\\PROTOTYPE\\default.xex' });
+  state.stuck = true;
+  const x = fresh();
+  try {
+    const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 2500, home: '/Hdd1/Aurora 0.7b.2/Aurora.xex' });
+    assert.ok(r.tries.includes('via-aurora'), JSON.stringify(r.tries));
+    assert.match(state.running, /Batman Arkham City/);
+  } finally { srv.close(); }
 });
