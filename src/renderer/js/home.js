@@ -27,7 +27,7 @@
 
     // Portada de fondo: mosaico de portadas reales si hay biblioteca
     const backdrop = h('div', { class: 'hero-backdrop', 'aria-hidden': 'true' });
-    games.slice(0, 18).forEach((g, i) => {
+    games.slice(0, App.perfTier === 'low' ? 0 : App.perfTier === 'mid' ? 8 : 18).forEach((g, i) => {
       const cell = h('div', { class: 'bd-cell', style: `animation-delay:${i * 90}ms` });
       App.art(g.titleId).then((a) => { if (a.cover) cell.append(h('img', { src: a.cover, alt: '' })); });
       backdrop.append(cell);
@@ -61,8 +61,8 @@
       // cada vez una seleccion distinta de tu biblioteca
       const pool = games.slice();
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-      const shown = pool.slice(0, 40);
-      root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), autoplay: 3200, onOpen: (g) => App.go('games', { open: g.path }) }));
+      const shown = pool.slice(0, App.perfTier === 'low' ? 12 : App.perfTier === 'mid' ? 20 : 40);
+      root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), autoplay: App.perfTier === 'low' ? 5000 : 3200, onOpen: (g) => App.go('games', { open: g.path }) }));
     }
 
     if (all.length) {

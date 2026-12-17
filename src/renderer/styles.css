@@ -1328,3 +1328,42 @@ html.no-motion .tvn-ic { animation: none !important; }
 .tvn-custom input { width: 100%; }
 
 @media (max-width: 760px) { .tvn-designs { grid-template-columns: 1fr 1fr; gap: 8px; } .tvn-screen { aspect-ratio: 16 / 8; } .tvn-toast { font-size: 9.5px; } .tvn-icbtn { width: calc(33.3% - 4px); } }
+
+/* ---------- Rendimiento por equipo (html.perf-low / perf-mid / perf-high) ---------- */
+/* Listas largas: el navegador no pinta lo que esta fuera de la pantalla */
+.shelf .game { content-visibility: auto; contain-intrinsic-size: 150px 260px; }
+.cov-row, .tr-row, .store-item { content-visibility: auto; contain-intrinsic-size: auto 90px; }
+
+/* Medio: fuera desenfoques y animaciones continuas de fondo (lo que mas gasta en un movil) */
+html.perf-mid .aura i, html.perf-low .aura i { animation: none; filter: none; opacity: .5; }
+html.perf-mid .hero::before, html.perf-low .hero::before { animation: none; }
+html.perf-mid .hero-backdrop, html.perf-low .hero-backdrop { animation: none; }
+html.perf-mid .orb-ring, html.perf-mid .orb-logo, html.perf-mid .brand-logo, html.perf-mid .update-badge,
+html.perf-low .orb-ring, html.perf-low .orb-logo, html.perf-low .brand-logo, html.perf-low .update-badge { animation: none; }
+html.perf-mid *, html.perf-low * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html.perf-mid .modal::backdrop, html.perf-low .modal::backdrop { background: rgba(0, 0, 0, 0.7); }
+html.perf-mid .flow-item .cover, html.perf-low .flow-item .cover { -webkit-box-reflect: unset; }
+html.perf-mid .flow-item, html.perf-low .flow-item { filter: none !important; }
+
+/* Bajo: ademas sin sombras grandes, sin 3D en las cajas y transiciones cortas */
+html.perf-low .aura { display: none; }
+html.perf-low .hero-orb { display: none; }
+html.perf-low .view > .page { animation-duration: .14s; }
+html.perf-low .game.appear { animation: none; }
+html.perf-low .face.front, html.perf-low .tile, html.perf-low .card, html.perf-low .stat, html.perf-low .hero { box-shadow: none !important; }
+html.perf-low .case { transform: none !important; }
+html.perf-low .shine, html.perf-low .tile-ghost { display: none; }
+html.perf-low .flow-item { transition-duration: .3s; }
+html.perf-low .bd-cell { animation: none; }
+html.perf-low .ach-pop { animation-duration: .2s; }
+
+/* Tabletas en vertical y ventanas medianas: la barra superior cabe en una linea */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .masthead { gap: 12px; padding-left: 24px; padding-right: 24px; min-width: 0; }
+  .brand span { display: none; }
+  .console-chip { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .mast-right { flex: 0 0 auto; gap: 6px; }
+  .mast-right .update-badge span, #disconnect .d-label { display: none; }
+  .pivot { gap: 22px; padding-left: 24px; padding-right: 24px; }
+  .piv { font-size: 26px; }
+}

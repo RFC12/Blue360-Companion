@@ -21,6 +21,9 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const GAMES_N = 6;
 const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082b], ['Devil May Cry', 0x434307f8], ['Halo 3', 0x4d5307e6], ['Forza Motorsport 4', 0x4d530910], ['Bayonetta', 0x534507d6]];
+// PERF=1: biblioteca grande (como la del usuario, ~210 juegos) y medicion de fluidez con la CPU frenada
+const PERF = process.env.PERF ? Number(process.env.PERF) || 210 : 0;
+if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba ${i}`, 0x41560000 + i]);
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'x360s-'));
   const put = (p, d) => { const f = path.join(root, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, d); };
@@ -116,7 +119,44 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   await page.evaluate(() => { App.state.conn = { host: '127.0.0.1', server: 'Aurora' }; App.showShell(); });
   await page.waitForSelector('#shell:not([hidden])');
   await page.evaluate(() => App.go('games', { scan: true }));
-  await page.waitForFunction((n) => document.querySelectorAll('.shelf .game').length >= n, GAMES.length, { timeout: 30000 });
+  await page.waitForFunction((n) => document.querySelectorAll('.shelf .game').length >= n, Math.min(GAMES.length, PERF ? 40 : GAMES.length), { timeout: 60000 });
+  if (PERF) {
+    await sleep(4000);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.THROTTLE || 4) });
+    await page.evaluate(() => {
+      window.__lt = [];
+      try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push(e.duration))).observe({ type: 'longtask', buffered: false }); } catch (_) {}
+    });
+    const frames = async (fn, ms) => page.evaluate(async ({ code, ms }) => {
+      const ft = []; let last = performance.now(); let run = true;
+      const loop = (t) => { ft.push(t - last); last = t; if (run) requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+      window.__lt = [];
+      await (0, eval)(code)();
+      await new Promise((r) => setTimeout(r, ms));
+      run = false;
+      ft.sort((a, b) => a - b);
+      const p = (q) => ft[Math.min(ft.length - 1, Math.floor(ft.length * q))] || 0;
+      return { frames: ft.length, p50: +p(0.5).toFixed(1), p95: +p(0.95).toFixed(1), max: +p(1).toFixed(1), janky: ft.filter((x) => x > 50).length, longTasks: window.__lt.length, longMax: Math.round(Math.max(0, ...window.__lt)) };
+    }, { code: fn, ms });
+    const out = {};
+    for (const v of ['home', 'games', 'perf', 'files', 'consola', 'store', 'settings', 'blue360']) {
+      const t0 = Date.now();
+      await page.evaluate((x) => App.go(x), v);
+      out[`ir-${v}`] = Date.now() - t0;
+      await sleep(1500);
+    }
+    await page.evaluate(() => App.go('games')); await sleep(2500);
+    out.scrollJuegos = await frames("async () => { const v = document.querySelector('#view'); for (let i = 0; i < 40; i++) { v.scrollTop += 120; await new Promise((r) => requestAnimationFrame(r)); } }", 600);
+    await page.evaluate(() => App.go('home')); await sleep(2500);
+    out.inicioQuieto = await frames('async () => {}', 3000);
+    out.scrollInicio = await frames("async () => { const v = document.querySelector('#view'); for (let i = 0; i < 30; i++) { v.scrollTop += 90; await new Promise((r) => requestAnimationFrame(r)); } }", 600);
+    out.abrirFicha = await frames("async () => { App.go('games'); await new Promise((r) => setTimeout(r, 1500)); document.querySelector('button.game').click(); }", 1500);
+    out.tier = await page.evaluate(() => document.documentElement.className);
+    console.log('RENDIMIENTO', JSON.stringify(out, null, 1));
+    await appE.close(); server.close(); xbdm.close(); process.exit(0);
+  }
   await sleep(2500);
   const closeSheets = () => page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   const shotFull = async (name) => {
@@ -225,6 +265,18 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
     await page.screenshot({ path: path.join(outDir, `12-horizontal-${v}.png`) });
     const w = await page.evaluate(() => ({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth }));
     if (w.doc > w.vw + 1) errors.push(`en horizontal la pantalla ${v} se sale (${w.doc} > ${w.vw})`);
+  }
+  // tableta en vertical y en horizontal
+  for (const [w, hgt] of [[800, 1280], [1280, 800]]) {
+    await appE.evaluate(({ BrowserWindow }, sz) => { BrowserWindow.getAllWindows()[0].setContentSize(sz[0], sz[1]); }, [w, hgt]);
+    await sleep(1000);
+    for (const v of ['home', 'games']) {
+      await page.evaluate((x) => App.go(x), v);
+      await sleep(1500);
+      await page.screenshot({ path: path.join(outDir, `15-tableta-${w}x${hgt}-${v}.png`) });
+      const ww = await page.evaluate(() => ({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth }));
+      if (ww.doc > ww.vw + 1) errors.push(`tableta ${w}x${hgt}: ${v} se sale (${ww.doc} > ${ww.vw})`);
+    }
   }
   await appE.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setContentSize(390, 844); });
   await sleep(800);

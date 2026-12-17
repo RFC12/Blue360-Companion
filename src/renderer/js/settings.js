@@ -73,6 +73,7 @@
       h('section', { class: 'card' }, h('h3', {}, t('upd.title')), h('p', { class: 'muted' }, t('upd.sub', { v: info.version })),
         h('div', { class: 'toolbar' }, checkBtn, h('label', { class: 'check' }, auto, t('upd.auto')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.theme')), h('p', { class: 'muted' }, t('settings.themeSub')), themes),
+      perfCard(),
       h('section', { class: 'card' }, h('h3', {}, t('settings.motion')), h('label', { class: 'check' }, motion, t('settings.motionSub'))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.scale')), h('p', { class: 'muted' }, t('settings.scaleSub')), h('div', { class: 'toolbar' }, scale, h('button', { class: 'btn ghost', onclick: () => api.app.fullscreen() }, icon('expand'), t('top.fullscreen')))),
       h('section', { class: 'card' }, h('h3', {}, t('settings.lang')), lang),
@@ -171,5 +172,19 @@
     }
     call(api.tvNotify.get()).then((c) => { cfg = c; paint(); }).catch((e) => box.replaceChildren(h('p', { class: 'muted' }, e.message)));
     return h('section', { class: 'card tvn-card' }, h('h3', {}, t('tvn.title')), h('p', { class: 'muted' }, t('tvn.sub')), box);
+  }
+
+  /** Rendimiento: automatico (segun el equipo) o fijo. */
+  function perfCard() {
+    const note = h('p', { class: 'muted small' });
+    const row = h('div', { class: 'seg' });
+    const paint = () => {
+      const m = App.perfMode();
+      row.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === m); b.setAttribute('aria-pressed', String(b.dataset.v === m)); });
+      note.textContent = t('perfm.now', { tier: t(`perfm.${App.perfTier}`) });
+    };
+    ['auto', 'low', 'mid', 'high'].forEach((v) => row.append(h('button', { 'data-v': v, onclick: async () => { await App.setPerfMode(v); paint(); } }, t(`perfm.${v}`))));
+    paint();
+    return h('section', { class: 'card' }, h('h3', {}, t('perfm.title')), h('p', { class: 'muted' }, t('perfm.sub')), row, note);
   }
 })();

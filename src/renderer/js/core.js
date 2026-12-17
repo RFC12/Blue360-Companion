@@ -147,7 +147,7 @@
   /* ---------- Inclinacion 3D al pasar el raton ---------- */
   App.tilt = (el, target = el, max = 12) => {
     el.addEventListener('pointermove', (e) => {
-      if (!App.state.motion) return;
+      if (!App.state.motion || App.perfTier !== 'high') return;
       const r = el.getBoundingClientRect();
       const px = (e.clientX - r.left) / r.width - 0.5;
       const py = (e.clientY - r.top) / r.height - 0.5;
@@ -183,7 +183,7 @@
     box._game = game;
     App.art(game.titleId).then((a) => {
       if (a.cover) {
-        const img = h('img', { src: a.cover, alt: '', draggable: 'false' });
+        const img = h('img', { src: a.cover, alt: '', draggable: 'false', decoding: 'async', loading: 'lazy' });
         img.addEventListener('load', () => {
           ph.remove();
           if (img.naturalWidth / img.naturalHeight > 1.15) {
@@ -327,6 +327,43 @@
   };
   let scaleTimer;
   addEventListener('resize', () => { clearTimeout(scaleTimer); scaleTimer = setTimeout(() => { App.applyScale(); placeGlow(); }, 120); });
+
+  /* ---------- Rendimiento segun el equipo ----------
+   * Tres niveles: alto (todo: desenfoques, brillos, 3D y animaciones continuas), medio (sin desenfoques ni
+   * animaciones de fondo) y bajo (sin efectos caros, transiciones cortas, menos portadas a la vez).
+   * "auto" lo decide al abrir por nucleos, memoria y lo que tardan de verdad unos fotogramas en este equipo.
+   */
+  const TIERS = ['low', 'mid', 'high'];
+  App.perfTier = 'high';
+  App.perfMode = () => { try { return localStorage.getItem('perfMode') || 'auto'; } catch (_) { return 'auto'; } };
+  function setTier(tier) {
+    App.perfTier = tier;
+    const c = document.documentElement.classList;
+    TIERS.forEach((x) => c.toggle(`perf-${x}`, x === tier));
+  }
+  /** Mide ~24 fotogramas sin hacer nada: un movil lento tarda mas de 16,7 ms aunque la pantalla este quieta. */
+  const probe = () => new Promise((res) => {
+    const ft = []; let last = 0;
+    const step = (t) => { if (last) ft.push(t - last); last = t; if (ft.length < 24) requestAnimationFrame(step); else { ft.sort((a, b) => a - b); res(ft[Math.floor(ft.length * 0.75)]); } };
+    requestAnimationFrame(step);
+    setTimeout(() => res(99), 2500);
+  });
+  App.applyPerf = async (mode = App.perfMode()) => {
+    if (mode !== 'auto') { setTier(TIERS.includes(mode) ? mode : 'high'); return App.perfTier; }
+    const cores = navigator.hardwareConcurrency || 4;
+    const mem = navigator.deviceMemory || 4;
+    // primero lo seguro segun el equipo (para que el arranque ya vaya fluido) y luego se afina midiendo
+    let tier = !App.isAndroid ? 'high' : (cores <= 4 || mem <= 3) ? 'low' : (cores >= 8 && mem >= 6) ? 'mid' : 'low';
+    setTier(tier);
+    const p75 = await probe();
+    if (p75 > 24) tier = 'low';
+    else if (p75 > 18 && tier === 'high') tier = 'mid';
+    else if (App.isAndroid && p75 <= 17.5 && cores >= 8 && mem >= 8) tier = 'high';
+    setTier(tier);
+    return tier;
+  };
+  App.setPerfMode = (mode) => { try { localStorage.setItem('perfMode', mode); } catch (_) { /* sin almacenamiento */ } return App.applyPerf(mode); };
+  App.applyPerf();
 
   App.applyTheme = () => {
     document.documentElement.dataset.theme = App.state.theme;
