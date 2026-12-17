@@ -51,6 +51,7 @@ async function setup() {
         }
         if (/^modules/.test(c)) { s.write(`202- multiline response follows\r\nname="xboxkrnl.exe" base=0x80040000 size=0x1000\r\n${st.mem ? `name="default.xex" base=0x82000000 size=0x${img.length.toString(16)}\r\n` : ''}.\r\n`); continue; }
         if (/^getfile name="Hdd1:\\Games\\Prueba\\default\.xex"/i.test(c)) {
+          st.log.push('getfile-xex');
           const len = Buffer.alloc(4); len.writeUInt32LE(xex.length);
           s.write(Buffer.concat([Buffer.from('203- binary response follows\r\n'), len, xex])); continue;
         }
@@ -87,7 +88,8 @@ async function setup() {
   const P = { name: 'prueba', version: '0', dataDir: () => dir, encrypt: (v) => ({ v }), decrypt: (b) => b.v, send: () => {}, handle: (n, f) => { H[n] = async (...a) => { const r = await f(...a); if (!r.ok) { const e = new Error(r.error); e.code = r.code; throw e; } return r.data; }; } };
   const app = require('../src/main/handlers').register(P);
   app.ftp.target = { host: '127.0.0.1' };
-  app.ftp.download = async () => { const e = new Error('cerrado'); e.code = 'FTP_OFFLINE'; throw e; };
+  // FTP de Aurora: solo abierto si la prueba lo pide (dentro de un juego esta cerrado)
+  app.ftp.download = async (p) => { if (st.ftpUp && /Prueba\/default\.xex$/.test(p)) return Buffer.from(xex); const e = new Error('cerrado'); e.code = 'FTP_OFFLINE'; throw e; };
   return { st, H, close: () => { xb.close(); web.close(); } };
 }
 
@@ -95,9 +97,12 @@ test('xex de carpeta: se comprueba con el archivo antes de abrir y se escribe si
   const { st, H, close } = await setup();
   try {
     const file = 'patches/ABCD0001 - Prueba.patch.toml';
+    st.ftpUp = true;
     const r = await H['patches:launchWith']({ path: '/Hdd1/Games/Prueba/default.xex', file, ids: [0], titleId: 'ABCD0001' });
+    st.ftpUp = false;
     assert.strictEqual(r.writes, 1);
     assert.strictEqual(r.paused, false);
+    assert.ok(!st.log.includes('getfile-xex'), 'el .xex nunca se lee por xbdm');
     assert.ok(!st.log.includes('stop') && !st.log.includes('go'), `nunca se pausa el juego: ${st.log.join(', ')}`);
     assert.ok(!st.log.includes('getmemex'), 'con el archivo no hace falta leer el codigo de la memoria');
     assert.strictEqual(st.mem.readUInt32BE(0x10100), 0x38600001);
@@ -107,6 +112,7 @@ test('xex de carpeta: se comprueba con el archivo antes de abrir y se escribe si
     assert.strictEqual(r2.writes, 1);
     assert.ok(st.log[0].startsWith('launch Hdd1:\\Aurora'), `primero a Aurora: ${st.log.join(', ')}`);
     assert.ok(!st.log.includes('stop'));
+    assert.ok(!st.log.includes('getfile-xex'), 'con el juego abierto (sin FTP) no se lee el .xex por xbdm');
   } finally { close(); }
 });
 
@@ -132,7 +138,7 @@ test('si el juego cambio ese codigo, no se escribe nada encima', async () => {
   const { st, H, close } = await setup();
   try {
     const file = 'patches/ABCD0001 - Prueba.patch.toml';
-    st.tamper = true;
+    st.tamper = true; st.ftpUp = true;
     await assert.rejects(H['patches:launchWith']({ path: '/Hdd1/Games/Prueba/default.xex', file, ids: [0], titleId: 'ABCD0001' }), /cambió ese código/);
     assert.ok(!st.log.some((l) => l.startsWith('setmem')), 'no se escribe sobre codigo distinto del original');
   } finally { close(); }

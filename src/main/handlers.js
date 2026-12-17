@@ -1007,10 +1007,12 @@ async function patchFilesFor(titleId) {
 async function xexImage(ftpPath) {
   const c = xexCache.get(ftpPath);
   if (c && Date.now() - c.at < 30 * 60 * 1000) return c;
+  // Solo por FTP. Leer un .xex entero por xbdm (getfile) y abrir despues ese juego, o leerlo mientras se juega,
+  // congelo la consola entera en las pruebas con Red Dead Redemption (17-12): nunca se hace.
   let buf;
   try { buf = await ftp.download(ftpPath); } catch (e) {
-    if (e.code !== 'FTP_OFFLINE' || !ftp.target) throw e;
-    buf = await xbdm.getFile(ftp.target.host, xbdm.toConsolePath(ftpPath), { timeout: 300000, maxBytes: 256 * 1024 * 1024 });
+    if (e.code === 'FTP_OFFLINE') { const x = new Error('Para comprobar el archivo del juego hace falta el FTP de Aurora (dentro de un juego está cerrado). Sal a Aurora o usa «Comprobar desde el juego».'); x.code = 'FTP_OFFLINE'; throw x; }
+    throw e;
   }
   const { header, image } = xi.loadImage(buf);
   const hash = await xi.moduleHash(header, image, buf);
@@ -1163,9 +1165,12 @@ async function startPatched(gamePath, { file: filePath, ids, titleId = null, aut
   let tid = titleId ? String(titleId).toUpperCase() : null;
   let img = null;
   if (!pkg) {
-    img = await xexImage(gamePath);
-    tid = img.header.titleId || tid;
-    if (await tuInstalled(tid)) img = null; // con TU el codigo en memoria no es el del archivo
+    // con FTP (en Aurora) se comprueba el archivo; sin FTP, la memoria (nunca se lee el .xex por xbdm)
+    img = await xexImage(gamePath).catch((e) => { if (e.code === 'FTP_OFFLINE') return null; throw e; });
+    if (img) {
+      tid = img.header.titleId || tid;
+      if (await tuInstalled(tid)) img = null; // con TU el codigo en memoria no es el del archivo
+    }
   }
   if (!tid) throw new Error('No se sabe el TitleID del juego');
   const file = (await patchFilesFor(tid)).find((f) => f.path === filePath);
