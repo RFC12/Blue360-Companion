@@ -164,6 +164,19 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   else console.log('variante en Aurora OK');
   await sleep(800);
   await shotFull('8e-variante-puesta');
+  // modo consola (con teclado: flecha derecha, pestaña siguiente)
+  await page.evaluate(() => App.go('games'));
+  await sleep(1200);
+  await page.evaluate(() => App.consoleMode());
+  await page.waitForSelector('.cm .cm-item', { timeout: 10000 }).catch(() => errors.push('el modo consola no muestra juegos'));
+  await sleep(1500);
+  await page.keyboard.press('ArrowRight'); await sleep(700);
+  await page.screenshot({ path: path.join(outDir, '11-modo-consola.png') });
+  await page.keyboard.press('e'); await sleep(900); await page.keyboard.press('e'); await sleep(900);
+  await page.screenshot({ path: path.join(outDir, '11b-modo-consola-consola.png') });
+  await page.keyboard.press('Escape'); await sleep(400);
+  if (await page.evaluate(() => !!document.querySelector('.cm'))) errors.push('el modo consola no se cierra con Escape');
+
   // enlace con el PC: un "PC" (servidor del enlace) en este proceso; se vincula desde Ajustes del movil
   {
     const { LinkServer } = require(path.join(ROOT, 'src', 'core', 'link'));
@@ -177,7 +190,7 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
     await page.evaluate(([c]) => { const ins = document.querySelectorAll('.link-card input'); ins[0].value = '127.0.0.1'; ins[1].value = c; }, [code]);
     const r0 = await page.evaluate(() => window.companion.link.status());
     if (!r0.ok) errors.push('link:status no responde: ' + JSON.stringify(r0));
-    await page.evaluate(() => document.querySelector('.link-card .btn.primary').click());
+    await page.evaluate(() => document.querySelector('.link-card .link-pair .btn.primary').click());
     const ok = await until(() => pc.peers.size > 0, 6000);
     if (!ok) errors.push('el movil no se vinculo con el PC');
     else {

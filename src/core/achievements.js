@@ -98,7 +98,7 @@ class AchievementWatcher {
         p.readAt = Date.now();
         dirty = true;
         if (meta) { p.changed = meta.changed; p.size = meta.size; }
-        p.gamertag = pkg.displayName || p.xuid;
+        { const accE = pkg.find('Account'); let gt = null; try { gt = accE ? accountGamertag(pkg.read(accE)) : null; } catch (_) { gt = null; } p.gamertag = gt || pkg.displayName || p.xuid; }
         const gpdEntry = pkg.find(`${titleId}.gpd`);
         if (!gpdEntry) { p.last = { xuid: p.xuid, gamertag: p.gamertag, titleId, played: false }; result.push(p.last); continue; }
         const g = parseGpd(pkg.read(gpdEntry));
@@ -145,6 +145,29 @@ class AchievementWatcher {
  * Se cachea por fecha del archivo: si el perfil no cambio, no se vuelve a descargar.
  */
 const profileCache = new Map();
+/*
+ * Gamertag del archivo Account del perfil. Va cifrado con la clave publica de los perfiles retail (la misma para todas
+ * las consolas; la usan Horizon y Velocity): RC4 con HMAC-SHA1(clave, hash) y comprobacion del HMAC. No usa nada de la
+ * consola (ni KeyVault ni CPU key).
+ */
+const ACCOUNT_KEY = Buffer.from('E1BC159C73B1EAE9AB3170F3AD47EBF3', 'hex');
+function rc4(key, data) {
+  const S = Array.from({ length: 256 }, (_, i) => i); let j = 0;
+  for (let i = 0; i < 256; i++) { j = (j + S[i] + key[i % key.length]) & 255; [S[i], S[j]] = [S[j], S[i]]; }
+  const out = Buffer.alloc(data.length); let i = 0; j = 0;
+  for (let k = 0; k < data.length; k++) { i = (i + 1) & 255; j = (j + S[i]) & 255; [S[i], S[j]] = [S[j], S[i]]; out[k] = data[k] ^ S[(S[i] + S[j]) & 255]; }
+  return out;
+}
+function accountGamertag(acc) {
+  if (!acc || acc.length < 0x30) return null;
+  const crypto = require('crypto');
+  const hash = acc.subarray(0, 16);
+  const dec = rc4(crypto.createHmac('sha1', ACCOUNT_KEY).update(hash).digest().subarray(0, 16), acc.subarray(16));
+  if (!crypto.createHmac('sha1', ACCOUNT_KEY).update(dec).digest().subarray(0, 16).equals(hash)) return null;
+  let gt = '';
+  for (let i = 8 + 8; i < 8 + 8 + 32; i += 2) { const c = dec.readUInt16BE(i); if (!c) break; gt += String.fromCharCode(c); }
+  return gt || null;
+}
 async function readProfiles(host, { drives = ['Hdd1'] } = {}) {
   const w = new AchievementWatcher({ host: () => host, onUnlock: () => {}, drives });
   const list = await w.findProfiles(host);
@@ -155,7 +178,11 @@ async function readProfiles(host, { drives = ['Hdd1'] } = {}) {
     const key = `${p.path}|${meta.changed}|${meta.size}`;
     let pkg = profileCache.get(p.path);
     if (!pkg || pkg.key !== key) {
-      try { pkg = { key, stfs: new StfsReader(await xbdm.getFile(host, p.path, { timeout: 30000 })) }; } catch (e) { out.push({ xuid: p.xuid, error: e.message }); continue; }
+      try { pkg = { key, stfs: new StfsReader(await xbdm.getFile(host, p.path, { timeout: 30000 })) }; } catch (e) {
+        // el perfil con la sesion iniciada lo tiene abierto la consola
+        out.push({ xuid: p.xuid, error: /414|denied/i.test(e.message) ? 'en uso' : e.message, inUse: /414|denied/i.test(e.message) });
+        continue;
+      }
       profileCache.set(p.path, pkg);
     }
     const st = pkg.stfs;
@@ -163,9 +190,12 @@ async function readProfiles(host, { drives = ['Hdd1'] } = {}) {
     let titles = [];
     try { titles = dash ? parseTitles(st.read(dash)) : []; } catch (_) { titles = []; }
     titles = titles.filter((t) => !DASH_TITLES.has(t.titleId));
+    const accE = st.find('Account'); const tileE = st.find('tile_64.png');
+    let gamertag = null;
+    try { gamertag = accE ? accountGamertag(st.read(accE)) : null; } catch (_) { gamertag = null; }
     out.push({
-      xuid: p.xuid, gamertag: st.displayName || p.xuid,
-      gamerpic: st.thumbnail ? imageUri(st.thumbnail) : null,
+      xuid: p.xuid, gamertag: gamertag || st.displayName || p.xuid,
+      gamerpic: tileE ? imageUri(st.read(tileE)) : (st.thumbnail ? imageUri(st.thumbnail) : null),
       gamerscore: titles.reduce((n, t) => n + t.gamerscore, 0),
       achievements: titles.reduce((n, t) => n + t.unlocked, 0),
       titles: titles.map((t) => ({ ...t, lastPlayed: t.lastPlayed ? t.lastPlayed.toISOString() : null })),
@@ -193,4 +223,4 @@ async function gameAchievements(host, xuid, titleId) {
   };
 }
 
-module.exports = { AchievementWatcher, DASH_TITLES, readProfiles, gameAchievements };
+module.exports = { AchievementWatcher, DASH_TITLES, readProfiles, gameAchievements, accountGamertag };

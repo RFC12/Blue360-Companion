@@ -190,6 +190,7 @@
 
   App.libraryIndex = () => items;
   App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
+  App.launchGame = (g) => launch(g);
 
   App.explainXbdm = () => App.xbdmWizard();
 

@@ -72,8 +72,10 @@
       root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), onOpen: (g) => App.go('games', { open: g.path }) }));
     }
 
+    root.append(App.profileCard());
     root.append(h('div', { class: 'section-title' }, t('home2.quick')),
       h('div', { class: 'tiles' },
+        tile({ tone: 'green', icon: 'tv', title: t('cm.title'), sub: t('cm.tileSub'), run: () => App.consoleMode() }),
         tile({ tone: 'green', icon: 'bolt', title: t('mnt.tile'), sub: t('mnt.tileSub'), run: () => App.maintenance() }),
         tile({ tone: 'green', icon: 'download', title: t('home.tInstall'), sub: t('home.tInstallSub'), run: () => App.go('install') }),
         tile({ tone: 'blue', icon: 'folder', title: t('home.tFiles'), sub: t('home.tFilesSub'), run: () => App.go('files') }),

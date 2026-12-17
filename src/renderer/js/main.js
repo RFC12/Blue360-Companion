@@ -26,6 +26,7 @@
   api.transfer.on(App.onTransfer);
   $('#updateBadge').addEventListener('click', () => App.showUpdate());
   $('#linkBadge').addEventListener('click', () => App.go('settings'));
+  $('#consoleModeBtn').addEventListener('click', () => App.consoleMode());
   $('#audioBadge').addEventListener('click', () => App.go('consola', 'audio'));
   App.state.autoUpdate = s.autoUpdate !== false;
   if (App.state.autoUpdate) setTimeout(() => App.checkUpdates({ silent: true }), 2500);
