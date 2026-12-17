@@ -35,7 +35,7 @@
     if (tab === 'games') {
       let items = App.libraryIndex ? App.libraryIndex() : [];
       if (!items.length) items = ((await call(api.library.get()).catch(() => ({ items: [] }))).items) || [];
-      items = items.filter((g) => !/\/(aurora|fsd|freestyle)[^/]*\//i.test(g.path)).sort((a, b) => (a.officialName || a.name || '').localeCompare(b.officialName || b.name || '', undefined, { numeric: true }));
+      items = items.filter((g) => !/\/(aurora|fsd|freestyle)[^/]*\//i.test(g.path) && !App.isApp(g)).sort((a, b) => (a.officialName || a.name || '').localeCompare(b.officialName || b.name || '', undefined, { numeric: true }));
       els = items.map((g) => {
         const b = h('button', { class: 'cm-item', 'data-label': g.officialName || g.name || g.titleId }, App.coverEl(g));
         b._act = () => { close(); App.launchGame(g); };

@@ -9,7 +9,7 @@
   let scanning = false;
 
   const FILTERS = [['all', 'games.fAll'], ['xex', 'games.fXex'], ['god', 'games.fGod'], ['xbla', 'games.fXbla'], ['apps', 'games.fApps'], ['cheats', 'games.fCheats'], ['patches', 'games.fPatches']];
-  const isApp = (g) => /\/(apps|homebrew|emulators|emuladores)\//i.test(g.path);
+  const isApp = (g) => App.isApp(g);
   const title = (g) => g.officialName || g.name || g.titleId || '?';
   function visible() {
     const q = query.toLowerCase();
@@ -67,11 +67,13 @@
       return;
     }
     if (cur && sameGame(cur, g)) { App.toast(t('play.already', { name: title(g) })); return; }
+    // herramientas del sistema (particiones, instalador de DashLaunch, XeLL): aviso claro antes de abrir
+    if (App.isRiskyTool(g) && !(await App.confirm(t('games.toolQ', { name: title(g) }), t('games.toolBody'), t('games.toolOpen'), { danger: true }))) return;
     // Sin juego abierto no se pregunta: abrir es inmediato y no se pierde nada
     if (cur && !(await askSwitch(g, curName))) return;
     try {
       App.toast(t(cur ? 'play.switching' : 'games.opening', { name: title(g) }));
-      const r = await call(api.xbdm.launch(g.path, hn, { titleId: g.titleId }));
+      const r = await call(api.xbdm.launch(g.path, hn, { titleId: g.titleId, tool: App.isRiskyTool(g) }));
       App.toast(t(cur || pkg ? 'play.switched' : 'games.launched', { name: title(g) }));
       if (r && r.atStart) App.toast(t('pt.startDone', { n: r.writes, name: title(g) }));
       if (r && r.patchError) App.toast(t('pt.startFail', { e: r.patchError }), true);

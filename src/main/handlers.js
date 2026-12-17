@@ -305,8 +305,11 @@ handle('files:xexInfo', async (p) => {
 
 /* ---------------- Ejecutar en la consola (xbdm) ---------------- */
 handle('xbdm:probe', () => (ftp.target ? xbdm.probe(ftp.target.host) : false));
+const RISKY_TOOL = /partition|fixer|xell|installer|flash|nand|format|dash_launch/i;
 handle('xbdm:launch', async (p, hint, opts = {}) => {
   if (!ftp.target) throw new Error('No hay consola conectada');
+  // una herramienta que toca el disco o el arranque solo se abre si la interfaz pidio confirmacion
+  if (RISKY_TOOL.test(String(p)) && !(opts && opts.tool)) { const e = new Error('Es una herramienta del sistema, no un juego: ábrela desde la ficha para confirmar.'); e.code = 'TOOL'; throw e; }
   // juego con "aplicar siempre": se abre ya con sus parches puestos al arrancar
   const tid = opts && opts.titleId ? String(opts.titleId).toUpperCase() : null;
   const pref = tid ? patchPrefs()[tid] : null;

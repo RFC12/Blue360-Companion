@@ -203,6 +203,12 @@
     if (big) box.classList.add('big');
     return box;
   };
+  /** Aplicaciones y herramientas del sistema (no son juegos: fuera del carrusel, cifras y modo consola). */
+  const TOOL_RE = /\/(apps|homebrew|emulators|emuladores|tools|herramientas|dash_launch[^/]*|archivos compatibilidad)\/|\/(installer|xelllaunch|xell)\/default\.xex$|partition|compatib|cache|progress cache/i;
+  /** Herramientas que tocan el disco, la NAND o el arranque: nunca se abren sin una confirmacion clara. */
+  const RISKY_RE = /partition|fixer|xell|installer|flash|nand|format|dash_launch/i;
+  App.isApp = (g) => !!g && (TOOL_RE.test(g.path || '') || /^(FFFF011D|FFFE07D1)$/i.test(g.titleId || '') || /title content progress cache/i.test(g.name || ''));
+  App.isRiskyTool = (g) => !!g && (RISKY_RE.test(`${g.path || ''} ${g.name || ''}`) || /^(FFFF011D|FFFE07D1)$/i.test(g.titleId || ''));
   App.kindLabel = (k) => ({ xex: 'XEX', god: 'GOD', xbla: 'Arcade', installed: t('kind.installed'), 'xbox-classic': 'Xbox', demo: 'Demo', tu: 'TU', dlc: 'DLC' }[k] || k);
 
   /* ---------- Transferencias ---------- */

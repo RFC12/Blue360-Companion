@@ -20,7 +20,7 @@
     App.dropTarget = { text: t('installer.dropText'), onDrop: (paths) => App.go('install', { paths }) };
     const lib = await call(api.library.get()).catch(() => ({ items: [] }));
     const all = lib.items || [];
-    const isApp = (g) => /\/(apps|homebrew|emulators|emuladores)\//i.test(g.path);
+    const isApp = (g) => App.isApp(g);
     const games = all.filter((g) => !isApp(g));
     const count = (k) => all.filter((g) => g.kind === k && !isApp(g)).length;
     const conn = App.state.conn || {};
