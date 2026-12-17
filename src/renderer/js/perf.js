@@ -117,14 +117,17 @@
     const paint = (p) => {
       if (!cv.isConnected) { listeners.delete(paint); unsubscribe(); return; }
       const g = p.titleId && App.libraryIndex ? App.libraryIndex().find((x) => (x.titleId || '').toUpperCase() === p.titleId) : null;
-      head.replaceChildren(
+      // solo se reconstruye lo que cambia: rehacer la portada y los avisos cada medio segundo los hacia parpadear
+      const headKey = [p.titleId, g && g.path, p.status, p.precision].join('|');
+      const stKey = [p.status, p.precision, p.error].join('|');
+      if (headKey !== paint.headKey) { paint.headKey = headKey; head.replaceChildren(
         h('div', { class: 'ph-cover' }, g ? App.coverEl(g) : h('div', { class: 'np-blank' }, icon('pad'))),
         h('div', {}, h('span', { class: 'muted' }, p.titleId ? t('play.now') : t('perf.noGame')), h('h2', {}, g ? (g.officialName || g.name) : p.titleId || '—'),
-          h('span', { class: `pill ${p.status === 'active' ? 'ok' : ''}` }, p.status === 'active' ? (p.precision === 'frame' ? t('perf.liveFrame') : t('perf.liveCount')) : t(STATUS[p.status] ? STATUS[p.status][1] + 'Short' : 'perf.stStartingShort'))));
+          h('span', { class: `pill ${p.status === 'active' ? 'ok' : ''}` }, p.status === 'active' ? (p.precision === 'frame' ? t('perf.liveFrame') : t('perf.liveCount')) : t(STATUS[p.status] ? STATUS[p.status][1] + 'Short' : 'perf.stStartingShort')))); }
       const st = STATUS[p.status];
-      status.replaceChildren(...(st ? [h('div', { class: `note ${st[0] === 'bad' ? 'warn' : ''}` }, icon(st[0] === 'bad' ? 'warn' : 'bolt'), h('span', {}, t(st[1], { e: p.error || '' })),
+      if (stKey !== paint.stKey) { paint.stKey = stKey; status.replaceChildren(...(st ? [h('div', { class: `note ${st[0] === 'bad' ? 'warn' : ''}` }, icon(st[0] === 'bad' ? 'warn' : 'bolt'), h('span', {}, t(st[1], { e: p.error || '' })),
         p.status === 'missing' ? h('button', { class: 'btn primary', onclick: installXenon }, icon('download'), t('perf.install')) : null)]
-        : p.precision === 'count' && p.status === 'active' ? [h('div', { class: 'note' }, icon('bolt'), h('span', {}, t('perf.countHint')))] : []));
+        : p.precision === 'count' && p.status === 'active' ? [h('div', { class: 'note' }, icon('bolt'), h('span', {}, t('perf.countHint')))] : [])); }
       const fpsNow = p.fps;
       big.querySelector('.pb-fps b').textContent = f1(fpsNow);
       big.className = `perf-big ${fpsColor(fpsNow)}`;
@@ -142,9 +145,11 @@
       drawGraph(cv, p.recent);
       const tm = p.temps || {};
       const tl = { cpu: 'CPU', gpu: 'GPU', edram: 'eDRAM', mb: t('jrpc.board') };
-      temps.replaceChildren(...Object.keys(tl).map((k) => h('div', { class: 'temp' + (tm[k] >= 70 ? ' hot' : tm[k] >= 60 ? ' warm' : '') }, h('b', {}, tm[k] ? `${tm[k]}°` : '—'), h('span', {}, tl[k]))),
-        h('div', { class: 'temp na', title: t('perf.naWhy') }, h('b', {}, '—'), h('span', {}, t('perf.cpuGpu'))));
-      benchBtn.replaceChildren(icon(p.bench ? 'check' : 'play'), p.bench ? t('perf.benchStop', { s: f1(p.bench.elapsed, 0) }) : t('perf.benchStart'));
+      const tKey = JSON.stringify(tm);
+      if (tKey !== paint.tKey) { paint.tKey = tKey; temps.replaceChildren(...Object.keys(tl).map((k) => h('div', { class: 'temp' + (tm[k] >= 70 ? ' hot' : tm[k] >= 60 ? ' warm' : '') }, h('b', {}, tm[k] ? `${tm[k]}°` : '—'), h('span', {}, tl[k]))),
+        h('div', { class: 'temp na', title: t('perf.naWhy') }, h('b', {}, '—'), h('span', {}, t('perf.cpuGpu')))); }
+      const bKey = p.bench ? `b${f1(p.bench.elapsed, 0)}` : 'idle';
+      if (bKey !== paint.bKey) { paint.bKey = bKey; benchBtn.replaceChildren(icon(p.bench ? 'check' : 'play'), p.bench ? t('perf.benchStop', { s: f1(p.bench.elapsed, 0) }) : t('perf.benchStart')); }
       benchBtn.classList.toggle('danger', !!p.bench);
     };
     listeners.add(paint);

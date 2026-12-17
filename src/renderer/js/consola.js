@@ -249,6 +249,25 @@
     return h('div', { class: 'path-field' }, inp, pick, clear);
   }
 
+  /** Ajustes recomendados para jugar: lo que falta, con el motivo de cada uno, y aplicarlo con un toque. */
+  function recCard(r) {
+    const rec = r.recommended || [];
+    if (!rec.length) return h('section', { class: 'card cons-card dl-rec ok' }, h('div', { class: 'dl-rec-head' }, h('span', { class: 'pill ok' }, icon('check'), t('cons.recOk')), h('p', { class: 'muted small' }, t('cons.recNote'))));
+    const list = h('ul', { class: 'dl-rec-list' }, rec.map((c) => h('li', {}, h('b', { class: 'mono' }, `${c.key} = ${c.value}`), h('span', { class: 'muted small' }, ` — ${c.why}`))));
+    const btn = h('button', { class: 'btn primary' }, icon('bolt'), t('cons.recApply', { n: rec.length }));
+    btn.addEventListener('click', async () => {
+      if (!(await App.confirm(t('cons.recQ'), h('div', {}, h('p', {}, t('cons.saveBody', { ini: r.iniPath })), list.cloneNode(true)), t('cons.save')))) return;
+      btn.disabled = true;
+      try {
+        await call(api.consola.dlApply(rec.map(({ section, key, value }) => ({ section, key, value }))));
+        App.toast(t('cons.saved'));
+        if (App.state.xbdm && await App.confirm(t('cons.applyQ'), t('cons.applyBody'), t('cons.reboot'))) { await call(api.consola.reboot({ cold: true })); App.toast(t('cons.rebooting')); App.awaitReboot(); return; }
+        App.go('consola', 'dashlaunch');
+      } catch (err) { App.toast(err.message, true); btn.disabled = false; }
+    });
+    return h('section', { class: 'card cons-card dl-rec' }, h('h3', {}, t('cons.recTitle')), h('p', { class: 'muted small' }, t('cons.recSub')), list, h('p', { class: 'muted small' }, t('cons.recNote')), h('div', { class: 'toolbar' }, btn));
+  }
+
   async function dashView() {
     const r = await call(api.consola.dlRead());
     const pending = new Map();
@@ -295,6 +314,7 @@
     return h('div', {},
       h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, 'DashLaunch'), h('p', {}, t('cons.dlSub', { ini: r.iniPath }))), h('span', { class: 'grow' }), h('div', { class: 'toolbar' }, count, saveBtn)),
       h('div', { class: 'callout info' }, icon('info'), h('div', {}, h('b', {}, t('cons.dlSafeTitle')), h('p', {}, t('cons.dlSafe')))),
+      recCard(r),
       h('div', { class: 'cons-opts' }, pluginBlock, blocks),
       r.other.length ? h('section', { class: 'card cons-card' }, h('h3', {}, t('cons.other')), r.other.map((e) => row(`[${e.section}] ${e.key}`, e.value, true))) : null);
   }

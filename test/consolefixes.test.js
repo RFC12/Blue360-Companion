@@ -34,3 +34,14 @@ test('RDR: quita Unlock FPS y agrega los probados en consola', () => {
   assert.strictEqual(other.removed.length, 0);
   assert.strictEqual(other.patches[0].risk, 'fps');
 });
+
+test('DashLaunch: ajustes recomendados', () => {
+  const dl = require('../src/core/dashlaunch');
+  const ini = '[Settings]\r\ndebugout = true\r\nliveblock = false\r\nxblapatch = true\r\n';
+  const rec = dl.recommend(ini);
+  assert.ok(rec.some((c) => c.key === 'debugout' && c.value === false && c.from === true));
+  assert.ok(!rec.some((c) => c.key === 'xblapatch'));
+  const next = dl.apply(ini, rec);
+  assert.match(next, /debugout = false/);
+  assert.strictEqual(dl.recommend(next).length, 0);
+});

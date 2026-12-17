@@ -47,6 +47,7 @@ const OPTIONS = [
   ['Settings', 'nosysexit', B, 'behavior', 'Configuración abre configapp', 'Configuración del sistema abre la ruta configapp.'],
   ['Settings', 'nohud', B, 'behavior', 'Sin guía', 'La guía no aparece al pulsar el botón Guide.'],
   ['Settings', 'nohealth', B, 'behavior', 'Sin vídeo de Kinect', 'Se salta el vídeo de salud de Kinect.'],
+  ['Settings', 'nooobe', B, 'behavior', 'Sin configuración inicial', 'No vuelve a mostrar las pantallas de idioma y región si ya están configuradas.'],
   ['Settings', 'noobe', B, 'behavior', 'Sin configuración inicial', 'Se salta la pantalla de idioma y región del panel.'],
   ['Settings', 'autoswap', B, 'behavior', 'Cambio de disco automático', 'Cambia de disco solo en juegos de varios discos (no usar con FSD ni swap.xex).'],
   ['Settings', 'autoshut', B, 'behavior', 'Apagar con Guide', 'Mantener Guide marca "Apagar consola" en vez de Cancelar.'],
@@ -140,4 +141,41 @@ function apply(text, changes) {
   return lines.join(doc.eol);
 }
 
-module.exports = { OPTIONS, GROUPS, parse, read, apply };
+/**
+ * Ajustes recomendados para jugar en una RGH (XEX, GOD y Arcade sin problemas y sin trabajo extra para la consola).
+ * Ninguno da mas FPS por si solo: quitan esperas, avisos y trabajo de depuracion, y hacen que Arcade/DLC arranquen.
+ * [clave, valor, motivo]
+ */
+const RECOMMENDED = [
+  ['debugout', false, 'No manda mensajes de depuración por UART: es trabajo que nadie lee.'],
+  ['exchandler', true, 'Si un juego falla, intenta volver al panel en vez de congelar la consola.'],
+  ['fatalfreeze', false, 'Un error grave no deja la consola colgada.'],
+  ['xblapatch', true, 'Los juegos Arcade (XBLA) arrancan sin licencia.'],
+  ['contpatch', true, 'Los DLC y complementos funcionan sin licencia.'],
+  ['licpatch', true, 'Arcade y DLC extraídos o sin licencia se reconocen como completos.'],
+  ['nohealth', true, 'Sin la pantalla de salud de Kinect al abrir cada juego.'],
+  ['nooobe', true, 'No vuelve a pedir idioma y región.'],
+  ['noupdater', true, 'Bloquea actualizaciones del sistema que quitarían el RGH.'],
+  ['liveblock', true, 'No intenta conectar con Xbox Live (evita esperas de red y riesgo de baneo); las carátulas de XboxUnity siguen funcionando.'],
+  ['livestrong', false, 'Si estuviera activo bloquearía también las carátulas.'],
+  ['signnotice', true, 'Sin avisos de inicio de sesión de Live al abrir juegos.'],
+  ['pingpatch', true, 'System Link sin límite de ping.'],
+  ['autoswap', false, 'El cambio de disco lo hace Aurora; con los dos activos se pisan.'],
+  ['hddalive', false, 'No escribe en los USB cada pocos minutos.'],
+  ['tempbcast', false, 'No emite temperaturas por la red cada pocos segundos.'],
+];
+
+/** Lo que falta para tener los ajustes recomendados: [{ section, key, value, from, why }]. */
+function recommend(text) {
+  const r = read(text);
+  const out = [];
+  for (const [key, value, why] of RECOMMENDED) {
+    const o = r.options.find((x) => x.key.toLowerCase() === key.toLowerCase());
+    const cur = o ? o.value : undefined;
+    if (o && o.present && cur === value) continue;
+    out.push({ section: 'Settings', key: o ? o.key : key, value, from: o && o.present ? cur : null, why });
+  }
+  return out;
+}
+
+module.exports = { OPTIONS, GROUPS, RECOMMENDED, parse, read, apply, recommend };

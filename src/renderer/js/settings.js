@@ -66,6 +66,7 @@
 
     return h('div', {}, App.pageHead(t('settings.title')), h('div', { class: 'settings' },
       play,
+      notifyPosCard(),
       App.linkCard(),
       h('section', { class: 'card' }, h('h3', {}, t('upd.title')), h('p', { class: 'muted' }, t('upd.sub', { v: info.version })),
         h('div', { class: 'toolbar' }, checkBtn, h('label', { class: 'check' }, auto, t('upd.auto')))),
@@ -80,4 +81,36 @@
       h('section', { class: 'card' }, h('h3', {}, t('settings.about')), h('p', {}, t('settings.aboutBody', { v: info.version })),
         h('p', {}, h('a', { href: '#', onclick: (e) => { e.preventDefault(); api.app.open('https://github.com/RFC12/Blue360-Companion'); } }, 'github.com/RFC12/Blue360-Companion')))));
   };
+
+  /** Dónde salen los avisos de logros en la tele: para todos los juegos o solo para el que está abierto. */
+  function notifyPosCard() {
+    const grid = h('div', { class: 'np-grid' });
+    const scope = h('select', {}, h('option', { value: '' }, t('np.all')));
+    const note = h('p', { class: 'muted small' });
+    let st = null;
+    const paint = () => {
+      const tid = scope.value;
+      const cur = (tid && st.games[tid]) || st.global;
+      grid.replaceChildren(...['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'].map((k) => h('button', {
+        class: 'np-cell' + (k === cur ? ' on' : ''), 'aria-pressed': String(k === cur), title: t(`np.${k}`),
+        onclick: async () => {
+          try { await call(api.notifyPos.set({ position: k, titleId: tid || null })); (tid ? st.games[tid] = k : st.global = k); paint(); App.toast(t('np.saved')); } catch (e) { App.toast(e.message, true); }
+        } }, h('i'), h('span', {}, t(`np.${k}`)))));
+    };
+    const load = async () => {
+      try {
+        st = await call(api.notifyPos.get());
+        scope.replaceChildren(h('option', { value: '' }, t('np.all')),
+          ...(st.titleId && !/^(FFFE07D1|00000000)$/.test(st.titleId) ? [h('option', { value: st.titleId }, t('np.onlyGame', { id: st.titleId }))] : []),
+          ...Object.keys(st.games).filter((k) => k !== st.titleId).map((k) => h('option', { value: k }, t('np.onlyGame', { id: k }))));
+        note.textContent = t('np.note');
+        paint();
+      } catch (e) { note.textContent = e.message; }
+    };
+    scope.addEventListener('change', paint);
+    load();
+    return h('section', { class: 'card np-card' }, h('h3', {}, t('np.title')), h('p', { class: 'muted' }, t('np.sub')),
+      h('div', { class: 'toolbar' }, scope, h('button', { class: 'btn ghost', onclick: () => call(api.notifyPos.test()).then(() => App.toast(t('np.tested'))).catch((e) => App.toast(e.message, true)) }, icon('bolt'), t('np.test'))),
+      grid, note);
+  }
 })();

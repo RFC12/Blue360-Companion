@@ -494,6 +494,47 @@ handle('profile:list', () => { if (!ftp.target) throw new Error('No hay consola 
 handle('profile:game', ({ xuid, titleId }) => { if (!ftp.target) throw new Error('No hay consola conectada'); return achLib.gameAchievements(ftp.target.host, String(xuid), String(titleId).toUpperCase()); });
 handle('achievements:refresh', () => watcher.tick());
 
+/* Posicion de los avisos de logros: general y por juego */
+const notifyPos = require('../core/notifypos');
+const notifyKeeper = new notifyPos.Keeper({
+  host: () => (ftp.target ? ftp.target.host : null),
+  pick: (tid) => {
+    const s = loadSettings();
+    const n = (s.notifyPosGames || {})[String(tid).toUpperCase()] || s.notifyPos;
+    return n && n !== notifyPos.DEFAULT ? n : (s.notifyPosTouched ? notifyPos.DEFAULT : null);
+  },
+  log: (m) => ftp.log(m),
+});
+notifyKeeper.start();
+handle('notifyPos:get', async () => {
+  const s = loadSettings();
+  const tid = ftp.target ? await xbdm.titleNow(ftp.target.host).catch(() => null) : null;
+  return { global: s.notifyPos || notifyPos.DEFAULT, games: s.notifyPosGames || {}, titleId: tid, positions: Object.keys(notifyPos.POSITIONS) };
+});
+handle('notifyPos:set', async ({ position, titleId = null, clear = false }) => {
+  if (!clear) notifyPos.value(position);
+  const s = loadSettings();
+  s.notifyPosTouched = true;
+  if (titleId) {
+    s.notifyPosGames = s.notifyPosGames || {};
+    if (clear) delete s.notifyPosGames[String(titleId).toUpperCase()]; else s.notifyPosGames[String(titleId).toUpperCase()] = position;
+  } else s.notifyPos = position;
+  saveSettings(s);
+  notifyKeeper.reset();
+  // se pone ya mismo si hay consola (lo normal es tener el juego abierto al elegir)
+  if (ftp.target) {
+    const tid = await xbdm.titleNow(ftp.target.host).catch(() => null);
+    const name = notifyKeeper.pick(tid || '');
+    // si el juego acaba de cambiar (arrancando) no se toca: lo pone el vigilante 20 s despues
+    if (name && tid && tid === notifyKeeper.title && Date.now() - notifyKeeper.changedAt > 20000) { await notifyPos.set(ftp.target.host, name); notifyKeeper.title = tid; notifyKeeper.appliedFor = `${tid}:${name}`; }
+  }
+  return true;
+});
+handle('notifyPos:test', async () => {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  return xbdm.notify(ftp.target.host, '360 Companion: los avisos saldran aqui');
+});
+
 /** La consola volvio tras un reinicio o apagado: sesion FTP nueva y datos en cache olvidados. */
 handle('console:recovered', async () => {
   ftp.dropSession();
@@ -549,14 +590,14 @@ handle('console:info', async () => {
 handle('dashlaunch:read', async () => {
   const ini = await activeIni();
   if (!ini) throw new Error('No se encontro launch.ini en Hdd1 ni en los USB');
-  return { iniPath: ini.path, ...dashlaunch.read(ini.text) };
+  return { iniPath: ini.path, ...dashlaunch.read(ini.text), recommended: dashlaunch.recommend(ini.text) };
 });
 handle('dashlaunch:apply', async (changes) => {
   const ini = await activeIni();
   if (!ini) throw new Error('No se encontro launch.ini');
   const next = dashlaunch.apply(ini.text, changes);
   await writeIni(ini, next, 'dashlaunch');
-  return { iniPath: ini.path, ...dashlaunch.read(next) };
+  return { iniPath: ini.path, ...dashlaunch.read(next), recommended: dashlaunch.recommend(next) };
 });
 handle('dashlaunch:enableXbdm', async ({ localPath } = {}) => {
   const ini = await activeIni();
