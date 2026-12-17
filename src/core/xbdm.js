@@ -31,8 +31,10 @@ function open(host, { port = PORT, timeout = 2500 } = {}) {
     });
     const readLine = (ms = 5000) => new Promise((res, rej) => {
       if (lines.length) return res(lines.shift());
-      const t = setTimeout(() => rej(new Error('xbdm dejo de responder')), ms);
-      waiting.push((l) => { clearTimeout(t); res(l); });
+      // si vence el plazo se quita de la cola: si no, la linea siguiente se iria a esta espera ya abandonada
+      const cb = (l) => { clearTimeout(t); res(l); };
+      const t = setTimeout(() => { const k = waiting.indexOf(cb); if (k >= 0) waiting.splice(k, 1); rej(new Error('xbdm dejo de responder')); }, ms);
+      waiting.push(cb);
     });
     readLine(timeout).then((greet) => {
       clearTimeout(timer);
