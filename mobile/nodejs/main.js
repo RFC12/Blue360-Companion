@@ -65,14 +65,14 @@ const platform = {
   showItemInFolder: () => false,
   fullscreen: () => false,
   updater: {
-    // Android: avisa si hay una version nueva y abre el APK de GitHub Releases
+    // Android: Node busca la version en GitHub Releases; la descarga y la instalacion las hace Android (android-shim.js)
     async check() {
       const r = await net.getJson('https://api.github.com/repos/RFC12/Blue360-Companion/releases/latest', { timeout: 10000 });
       const latest = String(r.tag_name || '').replace(/^v/, '');
       const cmp = (a, b) => { const pa = a.split('.').map(Number); const pb = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); return 0; };
       const apk = (r.assets || []).find((a) => /\.apk$/i.test(a.name));
       const available = !!latest && cmp(latest, pkg.version) > 0 && !!apk;
-      return { current: pkg.version, available, version: latest, mode: 'manual', portable: false, notes: available ? r.body || '' : '', url: apk ? apk.browser_download_url : r.html_url };
+      return { current: pkg.version, available, version: latest, mode: 'auto', portable: false, date: r.published_at || null, notes: available ? r.body || '' : '', url: apk ? apk.browser_download_url : r.html_url };
     },
     download: async () => { throw new Error('En Android la actualizacion se descarga desde GitHub'); },
     install: async () => { throw new Error('En Android la actualizacion se instala desde el APK descargado'); },

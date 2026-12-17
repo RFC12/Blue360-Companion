@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('companion', {
     dlRead: () => call('dashlaunch:read'), dlApply: (c) => call('dashlaunch:apply', c),
     enableXbdm: (o) => call('dashlaunch:enableXbdm', o), pickXbdm: () => call('dashlaunch:pickXbdm'),
     skin: () => call('aurora:status'), applySkin: (f) => call('aurora:applySkin', f), preview: (o) => call('aurora:preview', o),
+    auroraCovers: () => call('aurora:covers'), auroraCoverGet: (o) => call('aurora:coverGet', o), auroraCoverSet: (o) => call('aurora:coverSet', o),
     xbdmWizard: () => call('xbdm:wizard'), jrpc: () => call('console:jrpc'), running: () => call('console:running'), state: () => call('console:state'), recovered: () => call('console:recovered'), shutdown: () => call('console:shutdown'), notify: (m) => call('console:notify', m), officialDash: () => call('console:officialDash'), enablePlugin: (o) => call('dashlaunch:enablePlugin', o), rpcStatus: () => call('rpc:status'), installOpenRpc: () => call('rpc:installOpenRpc'), useRpc: (k) => call('rpc:use', k), setName: (n) => call('xbdm:setName', n),
   },
   content: { pick: (k) => call('content:pick', k), analyze: (p) => call('content:analyze', p), install: (o) => call('content:install', o) },

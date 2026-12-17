@@ -69,12 +69,45 @@
     NodeJS.send({ eventName: 'init', args: [{ key }] });
   })();
 
+  // Actualizaciones: Node busca la version en GitHub; la descarga del APK y el instalador son de Android
+  const Updater = Cap.registerPlugin('ApkUpdater');
+  let updateUrl = null;
+  const emit = (ch, payload) => (listeners.get(ch) || []).forEach((fn) => { try { fn(null, payload); } catch (err) { console.error(err); } });
+  const errText = (err) => String((err && (err.message || err.errorMessage)) || err);
+  const native = {
+    'update:download': async () => {
+      if (!updateUrl) return { ok: false, error: 'Busca primero si hay una version nueva' };
+      const sub = await Updater.addListener('progress', (p) => emit('update', { state: 'progress', percent: p.total > 0 ? (p.transferred * 100) / p.total : 0, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond }));
+      try {
+        await Updater.download({ url: updateUrl });
+        emit('update', { state: 'ready' });
+        return { ok: true, data: true };
+      } catch (err) {
+        emit('update', { state: 'error', error: errText(err) });
+        return { ok: false, error: errText(err) };
+      } finally { sub.remove(); }
+    },
+    'update:install': async () => {
+      try {
+        const r = await Updater.install();
+        if (r && r.needsPermission) return { ok: false, code: 'INSTALL_PERMISSION', error: 'Permite «Instalar apps desconocidas» para 360 Companion y vuelve a pulsar «Descargar e instalar».' };
+        return { ok: true, data: true };
+      } catch (err) { return { ok: false, error: errText(err) }; }
+    },
+  };
+
   const ipcRenderer = {
-    invoke: (ch, ...args) => ready.then(() => new Promise((resolve) => {
-      const id = ++seq;
-      pending.set(id, resolve);
-      NodeJS.send({ eventName: 'invoke', args: [{ id, ch, args }] });
-    })),
+    invoke: (ch, ...args) => {
+      if (native[ch]) return native[ch](...args);
+      return ready.then(() => new Promise((resolve) => {
+        const id = ++seq;
+        pending.set(id, (res) => {
+          if (ch === 'update:check' && res && res.ok && res.data) updateUrl = res.data.available ? res.data.url : null;
+          resolve(res);
+        });
+        NodeJS.send({ eventName: 'invoke', args: [{ id, ch, args }] });
+      }));
+    },
     on: (ch, fn) => { if (!listeners.has(ch)) listeners.set(ch, []); listeners.get(ch).push(fn); },
     removeListener: (ch, fn) => { const l = listeners.get(ch) || []; const i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); },
   };

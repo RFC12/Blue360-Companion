@@ -17,6 +17,7 @@ window.I18N = {
     'connect.password': 'Contraseña FTP',
     'connect.savedPass': 'Guardada en este PC',
     'connect.remember': 'Recordar la contraseña en este PC (cifrada por Windows)',
+    'connect.remember@android': 'Recordar la contraseña en este móvil (cifrada en el almacén seguro de Android)',
     'connect.button': 'Conectar',
     'connect.connecting': 'Conectando…',
     'connect.saved': 'Usada antes',
@@ -158,6 +159,7 @@ window.I18N = {
     'connect.password': 'FTP password',
     'connect.savedPass': 'Saved on this PC',
     'connect.remember': 'Remember the password on this PC (encrypted by Windows)',
+    'connect.remember@android': 'Remember the password on this phone (encrypted in Android secure storage)',
     'connect.button': 'Connect',
     'connect.connecting': 'Connecting…',
     'connect.saved': 'Used before',
@@ -397,6 +399,7 @@ Object.assign(window.I18N.en, { 'connect.lede': 'Your games, files, themes and B
 Object.assign(window.I18N.es, {
   'upd.badge': 'Nueva versión {v}', 'upd.new': 'Actualización disponible', 'upd.from': 'Tienes la {cur}', 'upd.now': 'Actualizar y reiniciar', 'upd.download': 'Descargar', 'upd.later': 'Más tarde',
   'upd.downloading': 'Descargando…', 'upd.restarting': 'Instalando; la app se cerrará y volverá a abrirse sola…', 'upd.noNotes': 'Mejoras y correcciones.',
+  'upd.now@android': 'Descargar e instalar', 'upd.restarting@android': 'Abriendo el instalador de Android… Pulsa «Actualizar» en la ventana que aparece.',
   'upd.portable': 'Usas la versión portable: descarga la nueva y reemplaza el archivo. La versión instalada (Setup) se actualiza sola.', 'upd.manual': 'Descarga el instalador nuevo para actualizar.',
   'upd.upToDate': 'Tienes la última versión ({v})', 'upd.checkFail': 'No se pudo buscar actualizaciones: {err}', 'upd.title': 'Actualizaciones', 'upd.sub': 'Versión instalada: {v}. Cuando haya una nueva verás sus novedades y podrás instalarla sin salir de la app.',
   'upd.check': 'Buscar actualizaciones', 'upd.auto': 'Avisarme al abrir la app',
@@ -409,6 +412,7 @@ Object.assign(window.I18N.es, {
 Object.assign(window.I18N.en, {
   'upd.badge': 'New version {v}', 'upd.new': 'Update available', 'upd.from': 'You have {cur}', 'upd.now': 'Update and restart', 'upd.download': 'Download', 'upd.later': 'Later',
   'upd.downloading': 'Downloading…', 'upd.restarting': 'Installing; the app will close and open again by itself…', 'upd.noNotes': 'Improvements and fixes.',
+  'upd.now@android': 'Download and install', 'upd.restarting@android': 'Opening the Android installer… Tap «Update» in the window that appears.',
   'upd.portable': 'You are using the portable version: download the new one and replace the file. The installed (Setup) version updates itself.', 'upd.manual': 'Download the new installer to update.',
   'upd.upToDate': 'You have the latest version ({v})', 'upd.checkFail': 'Could not check for updates: {err}', 'upd.title': 'Updates', 'upd.sub': 'Installed version: {v}. When a new one is out you will see what changed and can install it without leaving the app.',
   'upd.check': 'Check for updates', 'upd.auto': 'Tell me when the app opens',
@@ -419,7 +423,13 @@ Object.assign(window.I18N.en, {
   'home2.b360ok': 'Blue360 on', 'home2.b360check': 'Blue360: check', 'home2.b360none': 'Blue360 not installed',
 });
 Object.assign(window.I18N.es, {
-  'nav.consola': 'Consola', 'cons.tInfo': 'Información', 'cons.tDash': 'DashLaunch', 'cons.tSkin': 'Skin de Aurora',
+  'nav.consola': 'Consola', 'cons.tInfo': 'Información', 'cons.tDash': 'DashLaunch', 'cons.tSkin': 'Skin de Aurora', 'cons.tCovers': 'Carátulas de Aurora',
+  'cov.title': 'Carátulas de Aurora', 'cov.count': '{n} juegos en Aurora · {m} sin carátula', 'cov.has': 'Con carátula', 'cov.missing': 'Sin carátula',
+  'cov.pick': 'Elegir imagen…', 'cov.fillAll': 'Poner las que faltan', 'cov.none': 'Todos tus juegos ya tienen carátula',
+  'cov.progress': 'Poniendo carátulas: {i} de {n} · {name}', 'cov.bulkDone': 'Listo: {ok} carátulas puestas, {fail} sin carátula en XboxUnity.',
+  'cov.done': 'Carátula puesta en Aurora: {name}', 'cov.noOnline': 'XboxUnity no tiene carátula para este juego: elige una imagen tuya.',
+  'cov.badImage': 'No se pudo leer esa imagen', 'cov.empty': 'Aurora todavía no tiene juegos', 'cov.emptySub': 'Abre Aurora con tus rutas de juegos configuradas para que los añada a su base de datos.',
+  'cov.how': 'Son los juegos de la base de datos de Aurora. La carátula se guarda en la consola, en la carpeta de Aurora de cada juego (con copia de la anterior en el PC). Puedes usar la de XboxUnity o una imagen tuya: una carátula completa (trasera, lomo y portada) o solo la portada. Aurora la muestra al volver a cargar los juegos o al reiniciarla.',
   'cons.myConsole': 'Tu Xbox 360', 'cons.drives': 'Discos', 'cons.free': '{free} libres de {total}', 'cons.spaceNeedsXbdm': 'El espacio libre se ve con xbdm activo.',
   'cons.system': 'Sistema', 'cons.kernel': 'Kernel', 'cons.type': 'Tipo', 'cons.platform': 'Placa', 'cons.present': 'Presente en Hdd1', 'cons.gamesLib': 'Juegos en tu biblioteca',
   'cons.xbdmFileNotLoaded': 'xbdm.xex está en Hdd1 pero DashLaunch no lo carga',
@@ -441,7 +451,13 @@ Object.assign(window.I18N.es, {
   'games.launchPkgBody': 'Es un paquete (GOD o Arcade): se lanza con xbdm de forma experimental. Si no arranca, inícialo desde Aurora.',
 });
 Object.assign(window.I18N.en, {
-  'nav.consola': 'Console', 'cons.tInfo': 'Info', 'cons.tDash': 'DashLaunch', 'cons.tSkin': 'Aurora skin',
+  'nav.consola': 'Console', 'cons.tInfo': 'Info', 'cons.tDash': 'DashLaunch', 'cons.tSkin': 'Aurora skin', 'cons.tCovers': 'Aurora covers',
+  'cov.title': 'Aurora covers', 'cov.count': '{n} games in Aurora · {m} without a cover', 'cov.has': 'Has cover', 'cov.missing': 'No cover',
+  'cov.pick': 'Choose image…', 'cov.fillAll': 'Add missing covers', 'cov.none': 'All your games already have a cover',
+  'cov.progress': 'Adding covers: {i} of {n} · {name}', 'cov.bulkDone': 'Done: {ok} covers added, {fail} without a cover on XboxUnity.',
+  'cov.done': 'Cover set in Aurora: {name}', 'cov.noOnline': 'XboxUnity has no cover for this game: choose your own image.',
+  'cov.badImage': 'Could not read that image', 'cov.empty': 'Aurora has no games yet', 'cov.emptySub': 'Open Aurora with your game paths set so it adds them to its database.',
+  'cov.how': 'These are the games in Aurora\'s database. The cover is saved on the console, in each game\'s Aurora folder (the previous one is backed up on the PC). Use the XboxUnity cover or your own image: a full cover (back, spine and front) or just the front. Aurora shows it after reloading the games or restarting.',
   'cons.myConsole': 'Your Xbox 360', 'cons.drives': 'Drives', 'cons.free': '{free} free of {total}', 'cons.spaceNeedsXbdm': 'Free space shows when xbdm is on.',
   'cons.system': 'System', 'cons.kernel': 'Kernel', 'cons.type': 'Type', 'cons.platform': 'Board', 'cons.present': 'Present on Hdd1', 'cons.gamesLib': 'Games in your library',
   'cons.xbdmFileNotLoaded': 'xbdm.xex is on Hdd1 but DashLaunch does not load it',
@@ -718,7 +734,7 @@ Object.assign(window.I18N.en, {
   'tr.noFtp': 'Installing cheats needs Aurora open (FTP closes inside games).',
 });
 Object.assign(window.I18N.es, {
-  'nav.perf': 'rendimiento', 'perf.title': '360 Performance', 'perf.sub': 'FPS y frame time del juego en tiempo real, con benchmark',
+  'nav.perf': 'rendimiento', 'nav.perf@android': 'FPS', 'perf.title': '360 Performance', 'perf.sub': 'FPS y frame time del juego en tiempo real, con benchmark',
   'perf.ft': 'Frame time', 'perf.avg': 'Media', 'perf.minmax': 'Mín–máx', 'perf.stutters': 'Tirones', 'perf.frames': 'Fotogramas',
   'perf.graph': 'Frame time en tiempo real', 'perf.graphSub': 'cada punto es un fotograma; líneas en 16,7 ms (60 FPS) y 33,3 ms (30 FPS); en rojo, tirones',
   'perf.sensors': 'Sensores', 'perf.cpuGpu': 'Uso CPU/GPU',
@@ -747,7 +763,7 @@ Object.assign(window.I18N.es, {
   'perf.credit': 'Medición con XenonFPS de Pooka (MIT). Mide fotogramas presentados (VdSwap): no distingue fotogramas repetidos ni los FPS internos del motor del juego.',
 });
 Object.assign(window.I18N.en, {
-  'nav.perf': 'performance', 'perf.title': '360 Performance', 'perf.sub': 'Live game FPS and frame time, with benchmarks',
+  'nav.perf': 'performance', 'nav.perf@android': 'FPS', 'perf.title': '360 Performance', 'perf.sub': 'Live game FPS and frame time, with benchmarks',
   'perf.ft': 'Frame time', 'perf.avg': 'Average', 'perf.minmax': 'Min–max', 'perf.stutters': 'Stutters', 'perf.frames': 'Frames',
   'perf.graph': 'Live frame time', 'perf.graphSub': 'each point is a frame; lines at 16.7 ms (60 FPS) and 33.3 ms (30 FPS); stutters in red',
   'perf.sensors': 'Sensors', 'perf.cpuGpu': 'CPU/GPU use',
@@ -885,15 +901,15 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.es, {
   'pt.startWith': 'Jugar con parches', 'pt.restartWith': 'Reiniciar el juego con parches', 'pt.applyNow': 'Aplicar ya, sin reiniciar',
-  'pt.startTip': 'Recomendado: los parches se ponen al arrancar el juego, con el juego en pausa, igual que en Xenia. Aplicarlos con la partida ya empezada puede colgar algunos juegos (Gears of War 2, Red Dead Redemption...).',
+  'pt.startTip': 'Recomendado. En juegos de carpeta (.xex) se abre una copia del juego con los parches ya escritos («default parches.xex», junto al original, que no se toca): funcionan desde el primer instante y la consola no se cuelga (Red Dead a 60 FPS estables). En GOD/Arcade se ponen en cuanto el juego ha arrancado. Aplicarlos con la partida empezada no sirve para algunos parches (Unlock FPS de Red Dead deja el juego parado).',
   'pt.restartQ': '¿Reiniciar el juego con los parches?', 'pt.restartBody': 'El juego se cierra y se vuelve a abrir con los parches puestos desde el principio. Guarda tu partida antes si hace falta.',
-  'pt.starting': 'Abriendo el juego…', 'pt.verifyingPaused': 'Juego en pausa: comprobando la versión…',
+  'pt.starting': 'Abriendo el juego…', 'pt.verifyingPaused': 'Comprobando la versión del juego…',
   'pt.startDone': 'Parches puestos al arrancar {name} ({n} cambios)', 'pt.startFail': 'El juego se abrió sin parches: {e}',
 });
 Object.assign(window.I18N.en, {
   'pt.startWith': 'Play with patches', 'pt.restartWith': 'Restart the game with patches', 'pt.applyNow': 'Apply now, without restarting',
-  'pt.startTip': 'Recommended: patches are applied as the game starts, with the game paused, just like Xenia. Applying them mid-game can hang some games (Gears of War 2, Red Dead Redemption...).',
+  'pt.startTip': 'Recommended. For folder games (.xex) a copy of the game with the patches already written in is opened («default parches.xex», next to the untouched original): they work from the first instant and the console does not hang (Red Dead at a steady 60 FPS). For GOD/Arcade they are applied as soon as the game has started. Some patches do not work when applied mid-game (Red Dead\'s Unlock FPS stalls the game).',
   'pt.restartQ': 'Restart the game with the patches?', 'pt.restartBody': 'The game closes and starts again with the patches in place from the beginning. Save your progress first if needed.',
-  'pt.starting': 'Starting the game…', 'pt.verifyingPaused': 'Game paused: checking the version…',
+  'pt.starting': 'Starting the game…', 'pt.verifyingPaused': 'Checking the game version…',
   'pt.startDone': 'Patches applied as {name} started ({n} changes)', 'pt.startFail': 'The game started without patches: {e}',
 });

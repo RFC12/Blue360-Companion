@@ -1,3 +1,26 @@
+## 360 Companion 2.4.0
+
+### Parches sin cuelgues de la consola
+- **Jugar con parches** en juegos de carpeta (.xex) abre una copia del juego con los parches ya escritos (`default parches.xex`, junto al original, que no se toca). Como no hay que tocar la memoria del juego, los parches funcionan desde el primer instante. Probado en la consola real con Red Dead Redemption y Unlock FPS: **60 FPS estables**, sin cuelgues, y vuelta a Aurora sin problemas.
+- Encontrada la causa de los cuelgues totales (la consola dejaba de responder incluso al ping): mientras un juego arrancaba, la app le pedía a la consola la lista de módulos o lo pausaba con el depurador. Eso ya no se hace nunca: ni al abrir juegos con parches ni en 360 Performance, que espera a que el juego lleve un rato en marcha.
+- En GOD y Arcade los parches se ponen cuando el juego ya ha arrancado, y solo donde el código coincide con el original. La app no vuelve a pausar el juego.
+- Algunos parches no sirven puestos a mitad de partida (Unlock FPS de Red Dead deja el juego parado). La app ahora lo explica y recomienda **Jugar con parches**.
+
+### Carátulas de Aurora (nuevo)
+- **Consola → Carátulas de Aurora** muestra los juegos de la base de datos de Aurora y marca los que no tienen carátula.
+- Pon la de XboxUnity, una imagen tuya (carátula completa o solo la portada) o todas las que faltan de una vez.
+- Se escribe en el formato de Aurora (.asset, 900×600). La textura sale byte a byte igual que con la herramienta de Aurora Asset Editor. Antes de cambiar una carátula, se guarda una copia de la anterior en el PC.
+
+### Android
+- **Se actualiza dentro de la app**: descarga el APK nuevo de GitHub con su progreso y abre el instalador de Android. Solo acepta APK de este repositorio y de la misma app.
+- Diseño más compacto:
+  - cabecera de dos filas con botones de icono;
+  - la pantalla de conexión ya se puede desplazar;
+  - pestañas cortas;
+  - sin botones repetidos en Juegos;
+  - textos propios del móvil, como que la contraseña se guarda en el almacén seguro de Android.
+- Las carátulas de XboxUnity se descargan con la red de Android; ahora la prueba en el emulador lo comprueba.
+
 ## 360 Companion 2.3.0
 
 ### Se reconecta sola si la consola se apaga o se reinicia

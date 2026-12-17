@@ -37,8 +37,32 @@ if (process.env.ANDROID_KEYSTORE) {
 }
 fs.writeFileSync(gradlePath, g);
 
+// actualizaciones dentro de la app: plugin nativo que descarga el APK de GitHub y abre el instalador de Android
+const javaDir = path.join(APP, 'src', 'main', 'java', 'io', 'github', 'rfc12', 'companion360');
+fs.copyFileSync(path.join(MOB, 'native', 'ApkUpdaterPlugin.java'), path.join(javaDir, 'ApkUpdaterPlugin.java'));
+fs.writeFileSync(path.join(javaDir, 'MainActivity.java'), `package io.github.rfc12.companion360;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ApkUpdaterPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+`);
+const manifestPath = path.join(APP, 'src', 'main', 'AndroidManifest.xml');
+let mf = fs.readFileSync(manifestPath, 'utf8');
+if (!mf.includes('REQUEST_INSTALL_PACKAGES')) mf = mf.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');
+if (!mf.includes('REQUEST_INSTALL_PACKAGES')) throw new Error('No se pudo anadir el permiso de instalar actualizaciones al manifiesto');
+fs.writeFileSync(manifestPath, mf);
+
 // iconos
 const res = path.join(APP, 'src', 'main', 'res');
+fs.mkdirSync(path.join(res, 'xml'), { recursive: true });
+fs.writeFileSync(path.join(res, 'xml', 'file_paths.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="actualizacion" path="actualizacion/" />\n</paths>\n');
 fs.cpSync(path.join(MOB, 'res'), res, { recursive: true });
 
 // nombre visible

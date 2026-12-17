@@ -1,0 +1,128 @@
+'use strict';
+/*
+ * Carátulas de Aurora: lista los juegos de la base de datos de Aurora (Content.db), marca los que no tienen carátula
+ * y la pone desde XboxUnity o desde una imagen tuya. La imagen se decodifica aquí (canvas) y se ajusta a 900x600,
+ * el tamaño de carátula de Aurora (trasera, lomo y portada); una portada vertical se coloca en la parte delantera.
+ */
+(() => {
+  const { api, h, t, call, icon } = App;
+  const W = 900; const H = 600;
+  const FRONT_X = 470; // la portada ocupa la parte derecha de la carátula completa
+
+  function loadImage(src) {
+    return new Promise((ok, fail) => {
+      const img = new Image();
+      img.onload = () => ok(img);
+      img.onerror = () => fail(new Error(t('cov.badImage')));
+      img.src = src;
+    });
+  }
+  /** Imagen -> RGBA 900x600 en base64 (listo para el .asset). */
+  function toCoverRgba(img) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    const ratio = img.naturalWidth / img.naturalHeight;
+    if (ratio > 1.15) {
+      g.drawImage(img, 0, 0, W, H); // carátula completa (trasera + lomo + portada)
+    } else {
+      // solo portada: fondo con la misma imagen difuminada y la portada a la derecha
+      g.filter = 'blur(18px) brightness(0.45)';
+      g.drawImage(img, -40, -40, W + 80, H + 80);
+      g.filter = 'none';
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(FRONT_X - 30, 0, 30, H);
+      g.drawImage(img, FRONT_X, 0, W - FRONT_X, H);
+    }
+    const px = g.getImageData(0, 0, W, H).data;
+    let s = '';
+    for (let i = 0; i < px.length; i += 0x8000) s += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
+    return { width: W, height: H, rgba: btoa(s), preview: c.toDataURL('image/jpeg', 0.8) };
+  }
+  function pickFile() {
+    return new Promise((ok) => {
+      const input = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+      input.addEventListener('change', () => {
+        const f = input.files && input.files[0];
+        input.remove();
+        if (!f) return ok(null);
+        const rd = new FileReader();
+        rd.onload = () => ok(rd.result);
+        rd.onerror = () => ok(null);
+        rd.readAsDataURL(f);
+      });
+      document.body.append(input);
+      input.click();
+    });
+  }
+
+  async function setCover(game, src) {
+    const img = await loadImage(src);
+    const c = toCoverRgba(img);
+    await call(api.consola.auroraCoverSet({ titleId: game.titleId, folder: game.folder, width: c.width, height: c.height, rgba: c.rgba }));
+    game.hasCover = true;
+    game.preview = c.preview;
+  }
+
+  App.coversView = async () => {
+    const data = await call(api.consola.auroraCovers());
+    const games = data.games;
+    const list = h('div', { class: 'cov-list' });
+    const status = h('p', { class: 'muted', style: 'min-height:18px;margin:6px 0' });
+    const missing = () => games.filter((g) => !g.hasCover);
+    const counter = h('span');
+    const updateCounter = () => { counter.textContent = t('cov.count', { n: games.length, m: missing().length }); };
+
+    function row(g) {
+      const thumb = h('div', { class: 'cov-thumb' }, icon('image'));
+      const showThumb = (src) => { if (src) thumb.replaceChildren(h('img', { src, alt: '' })); };
+      if (g.preview) showThumb(g.preview);
+      else App.art(g.titleId).then((a) => showThumb(a.cover || a.icon)).catch(() => {});
+      const pill = h('span', { class: `pill ${g.hasCover ? 'ok' : 'warn'}` }, g.hasCover ? t('cov.has') : t('cov.missing'));
+      const busy = (on) => r.querySelectorAll('button').forEach((b) => { b.disabled = on; });
+      const run = async (fn) => {
+        busy(true);
+        try { await fn(); pill.className = 'pill ok'; pill.textContent = t('cov.has'); if (g.preview) showThumb(g.preview); updateCounter(); App.toast(t('cov.done', { name: g.name })); } catch (err) { App.toast(err.message, true); }
+        busy(false);
+      };
+      const r = h('div', { class: 'cov-row' }, thumb,
+        h('div', { class: 'cov-name' }, h('b', {}, g.name), h('span', { class: 'mono muted' }, g.titleId), pill),
+        h('div', { class: 'cov-actions' },
+          h('button', { class: 'btn', onclick: () => run(async () => {
+            const a = await App.art(g.titleId);
+            if (!a.cover) throw new Error(t('cov.noOnline'));
+            await setCover(g, a.cover);
+          }) }, icon('download'), 'XboxUnity'),
+          h('button', { class: 'btn ghost', onclick: async () => { const src = await pickFile(); if (src) run(() => setCover(g, src)); } }, icon('image'), t('cov.pick'))));
+      return r;
+    }
+    const paint = () => list.replaceChildren(...games.map(row));
+    paint(); updateCounter();
+
+    const allBtn = h('button', { class: 'btn primary' }, icon('download'), t('cov.fillAll'));
+    allBtn.addEventListener('click', async () => {
+      const todo = missing();
+      if (!todo.length) { App.toast(t('cov.none')); return; }
+      allBtn.disabled = true;
+      let ok = 0; let fail = 0;
+      for (const [i, g] of todo.entries()) {
+        status.textContent = t('cov.progress', { i: i + 1, n: todo.length, name: g.name });
+        try {
+          const a = await App.art(g.titleId);
+          if (!a.cover) { fail++; continue; }
+          await setCover(g, a.cover); ok++;
+        } catch (_) { fail++; }
+      }
+      status.textContent = t('cov.bulkDone', { ok, fail });
+      allBtn.disabled = false;
+      paint(); updateCounter();
+    });
+
+    return h('div', {},
+      h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, t('cov.title')), h('p', {}, counter)), h('span', { class: 'grow' }),
+        h('div', { class: 'toolbar' }, allBtn)),
+      h('div', { class: 'callout good' }, icon('info'), h('div', {}, h('p', {}, t('cov.how')))),
+      status,
+      games.length ? list : h('div', { class: 'empty' }, icon('image'), h('h3', {}, t('cov.empty')), h('p', {}, t('cov.emptySub'))));
+  };
+})();
