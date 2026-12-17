@@ -1297,3 +1297,34 @@ html.no-motion .ach-pop { animation: none !important; } html.no-motion .ach-spar
 .seg .swatch i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 .sw-xbox i { background: #5dc21e; } .sw-gold i { background: #f2b632; } .sw-blue i { background: #3a8dde; } .sw-violet i { background: #9b6bff; } .sw-red i { background: #ff5a5f; }
 .sw-rainbow i { background: conic-gradient(#ff5a5f, #f2b632, #5dc21e, #3a8dde, #9b6bff, #ff5a5f); }
+
+/* Aviso en la tele: vista previa con el aspecto del aviso de la Xbox 360 */
+.tvn-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.tvn-design { display: grid; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; text-align: left; font-size: 12.5px; }
+.tvn-design.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.tvn-screen { aspect-ratio: 16 / 6; border-radius: 8px; display: flex; align-items: flex-start; justify-content: center; padding-top: 10px; overflow: hidden;
+  background: radial-gradient(120% 90% at 30% 20%, #2f4a2a, #0b100b 70%); }
+.tvn-toast { display: flex; align-items: center; gap: 7px; max-width: 92%; padding: 4px 12px 4px 4px; border-radius: 999px; background: linear-gradient(#3a3a3a, #1c1c1c); border: 1px solid #5a5a5a; box-shadow: 0 4px 12px rgba(0,0,0,.5); color: #fff; font-size: 11px; white-space: nowrap; }
+.tvn-txt { overflow: hidden; text-overflow: ellipsis; }
+.tvn-ic { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-block; background: radial-gradient(circle at 35% 30%, #b6f27a, #3e9a12 60%, #1d4d06); position: relative; }
+.tvn-ic::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); border-left-color: transparent; border-right-color: transparent; }
+.tvn-ic.ic-none { display: none; }
+.tvn-ic.ic-ach, .tvn-ic.ic-achs { background: radial-gradient(circle at 35% 30%, #ffe28a, #d99a12 60%, #6b4800); }
+.tvn-ic.ic-ach::after, .tvn-ic.ic-achs::after { inset: 4px; border-radius: 3px; border: 0; background: rgba(255,255,255,.9); clip-path: polygon(50% 0, 62% 35%, 100% 38%, 70% 60%, 80% 100%, 50% 78%, 20% 100%, 30% 60%, 0 38%, 38% 35%); }
+.tvn-ic.ic-happy::after { border: 0; inset: 5px; background: radial-gradient(circle at 30% 35%, #fff 1.5px, transparent 2px), radial-gradient(circle at 70% 35%, #fff 1.5px, transparent 2px), radial-gradient(60% 40% at 50% 70%, transparent 60%, #fff 62%, #fff 75%, transparent 77%); }
+.tvn-ic.ic-console, .tvn-ic.ic-tool { background: radial-gradient(circle at 35% 30%, #d9d9d9, #8a8a8a 60%, #3c3c3c); }
+.tvn-ic.ic-ready, .tvn-ic.ic-done { background: radial-gradient(circle at 35% 30%, #9fd7ff, #2a7fd0 60%, #0d3a66); }
+.tvn-ic.ic-xboxFlash, .tvn-ic.ic-flash { animation: tvnFlash 1.4s ease-in-out infinite; }
+@keyframes tvnFlash { 50% { filter: brightness(1.6) drop-shadow(0 0 4px #b6f27a); } }
+@media (prefers-reduced-motion: reduce) { .tvn-ic { animation: none !important; } }
+html.no-motion .tvn-ic { animation: none !important; }
+.tvn-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.tvn-icbtn { display: grid; justify-items: center; gap: 4px; width: 84px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.tvn-icbtn .tvn-ic { width: 26px; height: 26px; }
+.tvn-icbtn .tvn-ic.ic-none { display: inline-block; background: transparent; border: 1px dashed var(--line); }
+.tvn-icbtn.on { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.tvn-icbtn small { font-size: 10.5px; text-align: center; }
+.tvn-custom { display: grid; gap: 4px; margin-top: 8px; }
+.tvn-custom input { width: 100%; }
+
+@media (max-width: 760px) { .tvn-designs { grid-template-columns: 1fr 1fr; gap: 8px; } .tvn-screen { aspect-ratio: 16 / 8; } .tvn-toast { font-size: 9.5px; } .tvn-icbtn { width: calc(33.3% - 4px); } }

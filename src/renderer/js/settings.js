@@ -66,6 +66,7 @@
 
     return h('div', {}, App.pageHead(t('settings.title')), h('div', { class: 'settings' },
       play,
+      tvNotifyCard(),
       notifyPosCard(),
       achStyleCard(),
       App.linkCard(),
@@ -135,5 +136,40 @@
       group(t('achs.sound'), 'sound', [true, false], (v) => (v ? t('achs.on') : t('achs.off'))),
       h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost', onclick: () => App.previewAchievement() }, icon('medal'), t('achs.preview'))),
       h('p', { class: 'muted small' }, t('achs.tvNote')));
+  }
+
+  /** Aviso que sale en la tele al abrir un juego: diseño del texto, icono de la Xbox y prueba en la consola. */
+  function tvNotifyCard() {
+    const ICON_NAMES = { 0: 'xbox', 4: 'xboxFlash', 14: 'happy', 16: 'tool', 23: 'flash', 27: 'ach', 31: 'ready', 34: 'console', 39: 'achs', 42: 'none', 55: 'done', 59: 'pic' };
+    const box = h('div', {}, App.loading());
+    let cfg = null;
+    const sample = () => (App.state.playingName || 'Gears of War 2');
+    const textOf = (tpl) => {
+      const vars = { game: sample(), gamertag: 'Player1' };
+      if (tpl !== 'custom') return t(`tvn.tpl.${tpl}`, vars);
+      return (cfg.custom || t('tvn.customPh', { game: '{game}' })).replace(/\{game\}/g, vars.game).replace(/\{gamertag\}/g, vars.gamertag);
+    };
+    const save = async (patch) => { cfg = { ...cfg, ...(await call(api.tvNotify.set(patch))) }; paint(); };
+    const toast = (tpl, ic) => h('div', { class: 'tvn-toast' }, h('span', { class: `tvn-ic ic-${ICON_NAMES[ic] || 'xbox'}` }), h('span', { class: 'tvn-txt' }, textOf(tpl)));
+    function paint() {
+      const on = h('input', { type: 'checkbox', checked: cfg.enabled });
+      on.addEventListener('change', () => save({ enabled: on.checked }));
+      const designs = h('div', { class: 'tvn-designs' }, [...cfg.templates, 'custom'].map((k) => h('button', {
+        class: 'tvn-design' + (cfg.template === k ? ' on' : ''), 'aria-pressed': String(cfg.template === k), onclick: () => save({ template: k }) },
+      h('div', { class: 'tvn-screen' }, toast(k, cfg.icon)), h('span', {}, t(`tvn.name.${k}`)))));
+      const custom = h('input', { value: cfg.custom || '', maxlength: '100', placeholder: t('tvn.customPh', { game: '{game}' }) });
+      custom.addEventListener('change', () => save({ custom: custom.value, template: 'custom' }));
+      const icons = h('div', { class: 'tvn-icons' }, cfg.icons.map((id) => h('button', {
+        class: 'tvn-icbtn' + (cfg.icon === id ? ' on' : ''), title: t(`tvn.ic.${ICON_NAMES[id]}`), 'aria-pressed': String(cfg.icon === id), onclick: () => save({ icon: id }) },
+      h('span', { class: `tvn-ic ic-${ICON_NAMES[id]}` }), h('small', {}, t(`tvn.ic.${ICON_NAMES[id]}`)))));
+      box.replaceChildren(
+        h('label', { class: 'check big' }, on, h('span', {}, h('b', {}, t('tvn.enable')), h('small', { class: 'muted' }, t('tvn.enableSub')))),
+        h('div', { class: 'achs-row' }, h('b', {}, t('tvn.design')), designs, cfg.template === 'custom' ? h('div', { class: 'tvn-custom' }, custom, h('small', { class: 'muted' }, t('tvn.customHelp', { game: '{game}', gamertag: '{gamertag}' }))) : null),
+        h('div', { class: 'achs-row' }, h('b', {}, t('tvn.icon')), icons),
+        h('div', { class: 'toolbar' }, h('button', { class: 'btn primary', onclick: () => call(api.tvNotify.preview(sample())).then(() => App.toast(t('tvn.sent'))).catch((e) => App.toast(e.message, true)) }, icon('tv'), t('tvn.test'))),
+        h('p', { class: 'muted small' }, t('tvn.limit')));
+    }
+    call(api.tvNotify.get()).then((c) => { cfg = c; paint(); }).catch((e) => box.replaceChildren(h('p', { class: 'muted' }, e.message)));
+    return h('section', { class: 'card tvn-card' }, h('h3', {}, t('tvn.title')), h('p', { class: 'muted' }, t('tvn.sub')), box);
   }
 })();

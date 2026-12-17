@@ -207,6 +207,15 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   await page.screenshot({ path: path.join(outDir, '13-aviso-logro.png') });
   const pop = await page.evaluate(() => { const e = document.querySelector('#achPop'); return e && !e.hidden ? e.className : null; });
   if (!pop || !/fx-burst/.test(pop) || !/at-bottom/.test(pop)) errors.push('el aviso de logro no usa el estilo elegido: ' + pop);
+  // aviso en la tele: diseños e iconos
+  await page.evaluate(() => App.go('settings'));
+  await page.waitForSelector('.tvn-design', { timeout: 8000 }).catch(() => errors.push('no aparece el diseño del aviso en la tele'));
+  await page.evaluate(() => document.querySelector('.tvn-card').scrollIntoView());
+  await sleep(500);
+  await page.screenshot({ path: path.join(outDir, '14-aviso-tele.png') });
+  await page.evaluate(() => document.querySelector('.tvn-icons').scrollIntoView({ block: 'center' }));
+  await sleep(300);
+  await page.screenshot({ path: path.join(outDir, '14b-aviso-tele-iconos.png') });
   // horizontal
   await appE.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setContentSize(844, 390); });
   await sleep(1200);

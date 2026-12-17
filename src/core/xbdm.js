@@ -237,6 +237,23 @@ async function notify(host, message) {
   return !!(r && r.code < 400);
 }
 
+/**
+ * Aviso en la tele con icono y texto Unicode: XNotifyQueueUI (xam.xex 656) con el texto en UTF-16.
+ * Comprobado en consola real (17-12-2026) dentro de un juego y en Aurora. Iconos: tabla de XNotify (0 logo Xbox,
+ * 14 cara feliz, 27 logro, 34 consola...). Si falla, se usa el aviso sencillo (solo ASCII).
+ */
+const NOTIFY_ICONS = [0, 4, 14, 16, 23, 27, 31, 34, 39, 42, 55, 59];
+async function notifyEx(host, message, iconId = 0) {
+  const msg = String(message).replace(/[\u0000-\u001f]/g, ' ').slice(0, 120);
+  if (!msg) return false;
+  const icon = NOTIFY_ICONS.includes(Number(iconId)) ? Number(iconId) : 0;
+  const w = Buffer.alloc((msg.length + 1) * 2);
+  for (let i = 0; i < msg.length; i++) w.writeUInt16BE(msg.charCodeAt(i), i * 2);
+  const r = await command(host, `consolefeatures ver=2 type=0 module="xam.xex" ord=656 as=0 params="A\\0\\A\\5\\1\\${icon}\\1\\255\\1\\2\\7/${w.length}\\${w.toString('hex').toUpperCase()}\\1\\0\\"`, { timeout: 4000 }).catch(() => null);
+  if (r && r.code < 400) return true;
+  return notify(host, msg);
+}
+
 /** Panel oficial de Xbox (dash.xex en la flash). Experimental: no comprobado en consola. */
 function officialDash(host) {
   return command(host, 'magicboot title="\\Device\\Flash\\dash.xex" directory="\\Device\\Flash"', { timeout: 5000 })
@@ -852,4 +869,4 @@ async function getFilePart(host, consolePath, offset, size, opts) {
   }
 }
 
-module.exports = { getFilePart, packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = { notifyEx, NOTIFY_ICONS, getFilePart, packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

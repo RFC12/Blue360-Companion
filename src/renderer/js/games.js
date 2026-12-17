@@ -75,7 +75,7 @@
       App.toast(t(cur || pkg ? 'play.switched' : 'games.launched', { name: title(g) }));
       if (r && r.atStart) App.toast(t('pt.startDone', { n: r.writes, name: title(g) }));
       if (r && r.patchError) App.toast(t('pt.startFail', { e: r.patchError }), true);
-      call(api.consola.notify(`360 Companion: ${title(g)}`)).catch(() => {});
+      call(api.tvNotify.launched(title(g))).catch(() => {});
       if (r && r.now) { playing = { ...r.now, at: Date.now() }; paintPlaying(); }
       App.refreshLive();
       setTimeout(refreshPlaying, 3000);

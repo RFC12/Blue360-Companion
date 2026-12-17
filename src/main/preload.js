@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('companion', {
   },
   transfer: { cancel: () => call('transfer:cancel'), on: (f) => on('transfer', f) },
   xbdm: { probe: () => call('xbdm:probe'), launch: (p, hint, opts) => call('xbdm:launch', p, hint, opts) },
+  tvNotify: { get: () => call('tvNotify:get'), set: (c) => call('tvNotify:set', c), preview: (g) => call('tvNotify:preview', g), launched: (g) => call('tvNotify:launched', g) },
   notifyPos: { get: () => call('notifyPos:get'), set: (o) => call('notifyPos:set', o), test: () => call('notifyPos:test') },
   consola: {
     info: () => call('console:info'), reboot: (o) => call('console:reboot', o), restartDash: (hint) => call('console:restartDash', hint),

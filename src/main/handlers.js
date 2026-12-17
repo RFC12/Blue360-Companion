@@ -1035,6 +1035,42 @@ handle('console:shutdown', async () => {
   return r;
 });
 handle('console:notify', (msg) => xbdm.notify(ftp.target.host, msg));
+
+/* Aviso en la tele al abrir un juego: diseño (texto), icono y si se muestra */
+const TV_TEMPLATES = {
+  playing: { es: 'Jugando ahora · {game}', en: 'Now playing · {game}' },
+  clean: { es: '{game}', en: '{game}' },
+  welcome: { es: 'Bienvenido a {game}', en: 'Welcome to {game}' },
+  loading: { es: 'Cargando {game}...', en: 'Loading {game}...' },
+  brand: { es: '360 Companion · {game}', en: '360 Companion · {game}' },
+  gamer: { es: '{gamertag} · {game}', en: '{gamertag} · {game}' },
+};
+const tvCfg = () => Object.assign({ enabled: true, icon: 27, template: 'playing', custom: '' }, loadSettings().tvNotify || {});
+function tvText(cfg, game) {
+  const s = loadSettings();
+  const lang = s.lang === 'en' ? 'en' : 'es';
+  const base = cfg.template === 'custom' && cfg.custom ? cfg.custom : (TV_TEMPLATES[cfg.template] || TV_TEMPLATES.playing)[lang];
+  const gt = (watcher.state && watcher.state.profiles && (watcher.state.profiles.find((p) => p.gamertag) || {}).gamertag) || 'Player';
+  return base.replace(/\{game\}/g, game || '').replace(/\{gamertag\}/g, gt).trim();
+}
+handle('tvNotify:get', () => ({ ...tvCfg(), templates: Object.keys(TV_TEMPLATES), icons: xbdm.NOTIFY_ICONS }));
+handle('tvNotify:set', (cfg) => {
+  const s = loadSettings();
+  const cur = tvCfg();
+  const next = { enabled: cfg.enabled !== undefined ? !!cfg.enabled : cur.enabled, icon: xbdm.NOTIFY_ICONS.includes(Number(cfg.icon)) ? Number(cfg.icon) : cur.icon,
+    template: cfg.template && (cfg.template === 'custom' || TV_TEMPLATES[cfg.template]) ? cfg.template : cur.template, custom: cfg.custom !== undefined ? String(cfg.custom).slice(0, 100) : cur.custom };
+  s.tvNotify = next; saveSettings(s);
+  return next;
+});
+handle('tvNotify:preview', (game) => { if (!ftp.target) throw new Error('No hay consola conectada'); const c = tvCfg(); return xbdm.notifyEx(ftp.target.host, tvText(c, game || 'Gears of War 2'), c.icon); });
+/** Tras abrir un juego: se espera a que termine de arrancar (nada de ordenes RPC durante el arranque). */
+handle('tvNotify:launched', (game) => {
+  const c = tvCfg();
+  if (!c.enabled || !ftp.target) return false;
+  const host = ftp.target.host;
+  setTimeout(() => { xbdm.notifyEx(host, tvText(c, game), c.icon).catch(() => {}); }, 15000);
+  return true;
+});
 handle('console:officialDash', () => xbdm.officialDash(ftp.target.host));
 /** Anade cualquier .xex de la consola como plugin de DashLaunch (primer hueco libre), con copia. */
 handle('dashlaunch:enablePlugin', async ({ ftpPath }) => {
