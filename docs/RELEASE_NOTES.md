@@ -1,3 +1,25 @@
+## 360 Companion 2.6.0
+
+### Rendimiento en la consola
+- **Parches marcados según cómo van en una consola real.** Los parches de Xenia se hicieron para el emulador, y algunos dan bajones muy fuertes en la Xbox 360. Ahora cada uno lleva una etiqueta:
+  - **«Aligera la consola»**: quitan trabajo a la GPU, como el desenfoque de movimiento, la oclusión ambiental, los destellos de lente, el bloom, la profundidad de campo o las sombras. Son los que reducen bajones.
+  - **«Arriesgado en consola»**: desbloquear FPS, resolución, memoria de texturas, relación de aspecto o filtrado 16x. Cada uno explica por qué.
+  - **«Probado en consola»**: correcciones de [XPatch360](https://github.com/bobber360/XPatch360) (MIT), por ejemplo «60 FPS V-Sync» en Red Dead Redemption. Se ocultan los parches que XPatch360 comprobó que fallan, y se avisa cuando un juego no merece parches (CoD4).
+- **Medido en la consola real (Bulletstorm):** la app consultando FPS, temperaturas y logros no baja los FPS; se mantienen 30 FPS estables. Aun así, el perfil completo se relee cada 2 minutos en vez de cada 30 segundos mientras juegas.
+- **DashLaunch → «Ajustes recomendados para jugar»:** enseña lo que falta para que XEX, GOD y Arcade arranquen sin problemas, con el motivo de cada ajuste, y lo aplica con un botón (con copia del `launch.ini`). Ningún ajuste de DashLaunch da más FPS por sí solo.
+
+### Logros
+- **Posición de los avisos** (Ajustes): arriba o abajo, a la izquierda, al centro o a la derecha, para todos los juegos o solo para uno. Se vuelve a poner en cada juego unos segundos después de que arranca. Tiene un botón «Probar aviso».
+
+### Carátulas
+- **Buscador en el selector de carátulas:** busca por nombre en XboxUnity y usa las carátulas de otro juego, útil para homebrew o juegos sin carátula.
+- **«Usar una imagen mía»:** JPG o PNG desde el PC o el móvil. Se incluyen consejos de tamaño: portada 3:4 (600×800 o 900×1200), carátula completa 3:2 (900×600).
+- Acceso rápido **«Carátulas de Aurora»** en Inicio.
+
+### Android y pantalla de FPS
+- La ficha de cada juego en el móvil va en una columna y ya no se sale por la derecha.
+- La pantalla de FPS ya no parpadea: solo se redibuja lo que cambia.
+
 ## 360 Companion 2.5.0
 
 ### Carátulas y trucos para todos tus juegos
