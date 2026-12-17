@@ -48,3 +48,23 @@ test('aviso con icono y texto Unicode (xam 656) y respaldo ASCII', async () => {
   assert.ok(c656 && c656.includes(`params="A\\0\\A\\5\\1\\27\\1\\255\\1\\2\\7/${hex.length / 2}\\${hex}\\1\\0\\"`), c656);
   assert.ok(sent.some((c) => /type=12 /.test(c)), 'si 656 falla usa el aviso sencillo');
 });
+
+test('las llamadas RPC con testigo se recogen solas (la tabla del plugin no se llena)', async () => {
+  const net = require('net');
+  const sent = [];
+  let polls = 0;
+  const srv = net.createServer((sk) => { sk.on('error', () => {}); sk.write('201- connected\r\n'); sk.on('data', (d) => {
+    const c = d.toString().trim(); sent.push(c);
+    if (/buf_addr=0x00000007/.test(c)) { polls++; sk.write(polls < 2 ? '200- buf_addr=00000007\r\n' : '200- S_OK\r\n'); } else sk.write('200- buf_addr=00000007\r\n');
+  }); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  process.env.BLUE360_XBDM_PORT = String(srv.address().port);
+  delete require.cache[require.resolve('../src/core/xbdm')];
+  const x = require('../src/core/xbdm');
+  try {
+    await x.command('127.0.0.1', 'consolefeatures ver=2 type=0 module="xam.xex" ord=652 as=0 params="A\\0\\A\\1\\1\\2\\"');
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.strictEqual(polls, 2, 'pide el resultado hasta que termina');
+    await x.command('127.0.0.1', 'consolefeatures ver=2 type=16 params="A\\0\\A\\0\\"', { collect: false });
+  } finally { srv.close(); }
+});

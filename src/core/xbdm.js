@@ -78,7 +78,29 @@ function toDevicePath(ftpPath) {
 }
 
 /** Envia un comando y devuelve {code, text, lines} (las respuestas 202 traen varias lineas hasta "."). */
-async function command(host, cmd, { timeout = 6000, quiet = false } = {}) {
+/**
+ * El plugin RPC (JRPC2/OpenRPC) guarda cada llamada en una tabla hasta que alguien recoge su resultado con
+ * "consolefeatures buf_addr=...". Si nunca se recoge, tras ~34 llamadas contesta "RPC request limit reached" a todo
+ * (ni cambiar de juego ni avisos) hasta reiniciar la consola: visto en el registro del 17-12-2026. Recogerlo lo libera
+ * (comprobado en consola real: 48 llamadas seguidas sin error).
+ */
+const collecting = new Set();
+function collectLater(host, token) {
+  const key = `${host}:${token}`;
+  if (collecting.has(key)) return;
+  collecting.add(key);
+  (async () => {
+    try {
+      for (let i = 0; i < 25; i++) {
+        await new Promise((r) => setTimeout(r, i < 5 ? 300 : 1500));
+        const r = await command(host, `consolefeatures buf_addr=0x${token}`, { timeout: 4000, quiet: true, collect: false }).catch(() => null);
+        if (!r || !/buf_addr=/i.test(r.text || '')) return; // ya terminado (o caducado al cambiar de juego)
+      }
+    } finally { collecting.delete(key); }
+  })();
+}
+
+async function command(host, cmd, { timeout = 6000, quiet = false, collect = true } = {}) {
   const log = quiet ? () => {} : logger;
   let c;
   try { c = await open(host); } catch (_) {
@@ -96,7 +118,12 @@ async function command(host, cmd, { timeout = 6000, quiet = false } = {}) {
     if (code === 202) {
       for (;;) { const l = await c.readLine(timeout); if (l === '.') break; lines.push(l); }
     }
-    return { code, text: first.slice(5), lines };
+    const text = first.slice(5);
+    if (collect && /^consolefeatures /.test(cmd) && !/buf_addr=/.test(cmd)) {
+      const m = /^buf_addr=([0-9A-Fa-f]+)\s*$/.exec(text.trim());
+      if (m) collectLater(host, m[1]);
+    }
+    return { code, text, lines };
   } finally { c.sock.destroy(); }
 }
 
@@ -824,7 +851,7 @@ async function sendFile(host, consolePath, data, opts = {}) {
  * pide reenviando "consolefeatures buf_addr=XXXXXXXX" hasta que deja de devolver el testigo. Devuelve el texto.
  */
 async function rpcResult(host, cmd, { timeout = 8000, quiet = false } = {}) {
-  let r = await command(host, cmd, { timeout: 5000, quiet });
+  let r = await command(host, cmd, { timeout: 5000, quiet, collect: false });
   const end = Date.now() + timeout;
   let m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
   while (m && Date.now() < end) {
@@ -832,6 +859,7 @@ async function rpcResult(host, cmd, { timeout = 8000, quiet = false } = {}) {
     r = await command(host, `consolefeatures buf_addr=0x${m[1]}`, { timeout: 5000, quiet: true });
     m = /buf_addr=([0-9A-Fa-f]+)/.exec(r.text || '');
   }
+  if (m) collectLater(host, m[1]); // sigue en marcha: se recoge despues para no llenar la tabla del plugin
   return { code: r.code, text: (r.text || '').trim(), pending: !!m };
 }
 
