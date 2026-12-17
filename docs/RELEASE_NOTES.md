@@ -9,6 +9,8 @@
 ### Carátulas de Aurora (nuevo)
 - **Consola → Carátulas de Aurora** muestra los juegos de la base de datos de Aurora y marca los que no tienen carátula.
 - Pon la de XboxUnity, una imagen tuya (carátula completa o solo la portada) o todas las que faltan de una vez.
+- **Variantes**: elige entre todas las carátulas de XboxUnity de cada juego (región, edición, Platinum Hits…). La elegida se usa en Aurora y en la app; en la biblioteca, menú del juego → **Cambiar carátula**.
+- Probado en la consola real: carátula de Red Dead Redemption puesta en Aurora y visible.
 - Se escribe en el formato de Aurora (.asset, 900×600). La textura sale byte a byte igual que con la herramienta de Aurora Asset Editor. Antes de cambiar una carátula, se guarda una copia de la anterior en el PC.
 
 ### Android
@@ -19,7 +21,7 @@
   - pestañas cortas;
   - sin botones repetidos en Juegos;
   - textos propios del móvil, como que la contraseña se guarda en el almacén seguro de Android.
-- Las carátulas de XboxUnity se descargan con la red de Android; ahora la prueba en el emulador lo comprueba.
+- **Carátulas de verdad en vez de iconos**: XboxUnity entrega cada carátula redirigiendo a una dirección http, y Android no sigue esa redirección. Ahora la app la sigue por https.
 
 ## 360 Companion 2.3.0
 

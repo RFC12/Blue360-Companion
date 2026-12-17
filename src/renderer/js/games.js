@@ -199,7 +199,8 @@
       { icon: 'info', label: t('games.details'), run: () => openGame(g) },
       { icon: 'folder', label: t('games.openFolder'), run: () => App.go('files', { path: g.dir }) },
       { icon: 'pkg', label: t('games.addTu'), run: () => App.go('install', { hint: g.titleId }) },
-    ]);
+      g.titleId ? { icon: 'image', label: t('cov.change'), run: async () => { if (await App.pickCoverVariant(g.titleId, title(g))) { App.toast(t('cov.changed')); App.go('games'); } } } : null,
+    ].filter(Boolean));
   }
 
   function openGame(g) {

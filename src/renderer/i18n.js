@@ -425,7 +425,7 @@ Object.assign(window.I18N.en, {
 Object.assign(window.I18N.es, {
   'nav.consola': 'Consola', 'cons.tInfo': 'Información', 'cons.tDash': 'DashLaunch', 'cons.tSkin': 'Skin de Aurora', 'cons.tCovers': 'Carátulas de Aurora',
   'cov.title': 'Carátulas de Aurora', 'cov.count': '{n} juegos en Aurora · {m} sin carátula', 'cov.has': 'Con carátula', 'cov.missing': 'Sin carátula',
-  'cov.pick': 'Elegir imagen…', 'cov.fillAll': 'Poner las que faltan', 'cov.none': 'Todos tus juegos ya tienen carátula',
+  'cov.pick': 'Elegir imagen…', 'cov.variants': 'Variantes', 'cov.variant': 'Variante', 'cov.official': 'Oficial', 'cov.community': 'Comunidad', 'cov.downloading': 'Descargando la carátula…', 'cov.variantsTitle': 'Carátulas de {name}', 'cov.variantsSub': 'Todas las de XboxUnity para este juego (región, edición, Platinum Hits…). La que elijas se usa en la app y, desde Carátulas de Aurora, también en Aurora.', 'cov.change': 'Cambiar carátula', 'cov.changed': 'Carátula cambiada', 'cov.fillAll': 'Poner las que faltan', 'cov.none': 'Todos tus juegos ya tienen carátula',
   'cov.progress': 'Poniendo carátulas: {i} de {n} · {name}', 'cov.bulkDone': 'Listo: {ok} carátulas puestas, {fail} sin carátula en XboxUnity.',
   'cov.done': 'Carátula puesta en Aurora: {name}', 'cov.noOnline': 'XboxUnity no tiene carátula para este juego: elige una imagen tuya.',
   'cov.badImage': 'No se pudo leer esa imagen', 'cov.empty': 'Aurora todavía no tiene juegos', 'cov.emptySub': 'Abre Aurora con tus rutas de juegos configuradas para que los añada a su base de datos.',
@@ -453,7 +453,7 @@ Object.assign(window.I18N.es, {
 Object.assign(window.I18N.en, {
   'nav.consola': 'Console', 'cons.tInfo': 'Info', 'cons.tDash': 'DashLaunch', 'cons.tSkin': 'Aurora skin', 'cons.tCovers': 'Aurora covers',
   'cov.title': 'Aurora covers', 'cov.count': '{n} games in Aurora · {m} without a cover', 'cov.has': 'Has cover', 'cov.missing': 'No cover',
-  'cov.pick': 'Choose image…', 'cov.fillAll': 'Add missing covers', 'cov.none': 'All your games already have a cover',
+  'cov.pick': 'Choose image…', 'cov.variants': 'Variants', 'cov.variant': 'Variant', 'cov.official': 'Official', 'cov.community': 'Community', 'cov.downloading': 'Downloading the cover…', 'cov.variantsTitle': 'Covers for {name}', 'cov.variantsSub': 'Every XboxUnity cover for this game (region, edition, Platinum Hits…). The one you pick is used in the app and, from Aurora covers, in Aurora too.', 'cov.change': 'Change cover', 'cov.changed': 'Cover changed', 'cov.fillAll': 'Add missing covers', 'cov.none': 'All your games already have a cover',
   'cov.progress': 'Adding covers: {i} of {n} · {name}', 'cov.bulkDone': 'Done: {ok} covers added, {fail} without a cover on XboxUnity.',
   'cov.done': 'Cover set in Aurora: {name}', 'cov.noOnline': 'XboxUnity has no cover for this game: choose your own image.',
   'cov.badImage': 'Could not read that image', 'cov.empty': 'Aurora has no games yet', 'cov.emptySub': 'Open Aurora with your game paths set so it adds them to its database.',

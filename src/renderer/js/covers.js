@@ -56,6 +56,40 @@
     });
   }
 
+  /**
+   * Elegir variante de XboxUnity: rejilla con todas las caratulas del juego (oficiales primero). Devuelve la elegida
+   * en grande (data: URL) y ya guardada como caratula del juego en la app, o null.
+   */
+  App.pickCoverVariant = (titleId, name) => new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    App.sheet((close) => {
+      const grid = h('div', { class: 'var-grid' }, App.loading());
+      const status = h('p', { class: 'muted small', style: 'min-height:18px' });
+      call(api.art.variants(titleId)).then((list) => {
+        if (!list.length) { grid.replaceChildren(h('div', { class: 'empty' }, icon('image'), h('p', {}, t('cov.noOnline')))); return; }
+        grid.replaceChildren(...list.map((v) => {
+          const box = h('button', { class: 'var-item', 'aria-label': `${t('cov.variant')} ${v.id}` }, h('div', { class: 'var-img' }, App.loading()),
+            h('span', { class: 'small' }, v.official ? t('cov.official') : (v.user || t('cov.community'))));
+          call(api.art.variant({ id: v.id, size: 'small' })).then((src) => box.firstChild.replaceChildren(h('img', { src, alt: '' }))).catch(() => box.firstChild.replaceChildren(icon('image')));
+          box.addEventListener('click', async () => {
+            grid.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+            status.textContent = t('cov.downloading');
+            try {
+              const large = await call(api.art.choose({ titleId, id: v.id }));
+              App.setArtCover(titleId, large);
+              finish({ id: v.id, cover: large });
+              close();
+            } catch (err) { status.textContent = err.message; grid.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+          });
+          return box;
+        }));
+      }).catch((err) => grid.replaceChildren(App.errorBox(err)));
+      return h('div', { class: 'var-sheet' }, h('h2', {}, t('cov.variantsTitle', { name })), h('p', { class: 'muted' }, t('cov.variantsSub')), grid, status,
+        h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel'))));
+    }, { onClose: () => finish(null) });
+  });
+
   async function setCover(game, src) {
     const img = await loadImage(src);
     const c = toCoverRgba(img);
@@ -93,6 +127,7 @@
             if (!a.cover) throw new Error(t('cov.noOnline'));
             await setCover(g, a.cover);
           }) }, icon('download'), 'XboxUnity'),
+          h('button', { class: 'btn', onclick: async () => { const v = await App.pickCoverVariant(g.titleId, g.name); if (v) run(() => setCover(g, v.cover)); } }, icon('grid'), t('cov.variants')),
           h('button', { class: 'btn ghost', onclick: async () => { const src = await pickFile(); if (src) run(() => setCover(g, src)); } }, icon('image'), t('cov.pick'))));
       return r;
     }

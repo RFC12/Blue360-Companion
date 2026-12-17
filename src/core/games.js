@@ -245,6 +245,31 @@ class Art {
     if (cover && cover.length > 100) out.cover = `data:${cover[0] === 0x89 ? 'image/png' : 'image/jpeg'};base64,${cover.toString('base64')}`;
     return out;
   }
+
+  /** Todas las caratulas de XboxUnity para un juego (variantes): oficiales primero, despues las mejor valoradas. */
+  async variants(tid) {
+    const info = await getJson(`https://xboxunity.net/Resources/Lib/CoverInfo.php?titleid=${tid}`, { timeout: 10000 });
+    return (info.Covers || []).slice()
+      .sort((a, b) => Number(b.Official) - Number(a.Official) || Number(b.Rating) - Number(a.Rating))
+      .map((c) => ({ id: String(c.CoverID), official: String(c.Official) === '1', rating: Number(c.Rating) || 0, user: c.Username || '' }));
+  }
+
+  /** Una variante como data: URL (size: small para elegir, large para usarla). */
+  async variant(cid, size = 'small') {
+    if (!/^\d+$/.test(String(cid))) throw new Error('Caratula no valida');
+    const buf = await getBuffer(`https://xboxunity.net/Resources/Lib/Cover.php?size=${size === 'large' ? 'large' : 'small'}&cid=${cid}`, { timeout: 20000, maxBytes: 12e6 });
+    return `data:${buf[0] === 0x89 ? 'image/png' : 'image/jpeg'};base64,${buf.toString('base64')}`;
+  }
+
+  /** Usa esa variante como caratula del juego en la app (sustituye la guardada). */
+  async choose(tid, cid) {
+    if (!/^\d+$/.test(String(cid))) throw new Error('Caratula no valida');
+    const buf = await getBuffer(`https://xboxunity.net/Resources/Lib/Cover.php?size=large&cid=${cid}`, { timeout: 20000, maxBytes: 12e6 });
+    await fs.mkdir(this.dir, { recursive: true });
+    await fs.writeFile(this.file(tid, 'cover_hd.jpg'), buf);
+    await fs.rm(this.file(tid, 'cover_hd.jpg') + '.none', { force: true });
+    return `data:${buf[0] === 0x89 ? 'image/png' : 'image/jpeg'};base64,${buf.toString('base64')}`;
+  }
 }
 
 module.exports = { scan, defaultRoots, Art, GAME_TYPES };

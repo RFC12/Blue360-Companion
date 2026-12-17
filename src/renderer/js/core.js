@@ -166,6 +166,11 @@
     if (!artCache.has(tid)) artCache.set(tid, App.call(api.art.get(tid)).catch(() => ({ icon: null, cover: null })));
     return artCache.get(tid);
   };
+  /** Tras elegir otra variante: se actualiza la caratula en todas las vistas. */
+  App.setArtCover = (tid, cover) => {
+    const cur = artCache.get(tid) || Promise.resolve({ icon: null, cover: null });
+    artCache.set(tid, cur.then((a) => ({ ...a, cover })));
+  };
   /* Caja de juego en 3D: cara frontal + lomo. Las portadas de XboxUnity son la funda completa
      (trasera, lomo y frontal): se muestra la mitad derecha, que es la frontal, y el centro en el lomo. */
   App.coverEl = (game, { big = false } = {}) => {

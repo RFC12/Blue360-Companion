@@ -65,12 +65,15 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   await page.exposeFunction('__toNode', (eventName, args) => { channel.emit(eventName, ...(args || [])); });
   await page.exposeFunction('__http', async (url) => {
     let m = /CoverInfo\.php\?titleid=([0-9A-F]+)/i.exec(url);
-    if (m) return { status: 200, data: b64({ Covers: [{ CoverID: m[1], Official: '1', Rating: '5' }] }) };
+    if (m) {
+      const gi = GAMES.findIndex((g) => g[1].toString(16).toUpperCase() === m[1].toUpperCase());
+      return { status: 200, headers: { 'Content-Type': 'text/html' }, data: b64({ Covers: [1, 2, 3].map((k) => ({ CoverID: String(k * 1000 + Math.max(gi, 0)), Official: k === 1 ? '1' : '0', Rating: String(5 - k), Username: `fan${k}` })) }) };
+    }
     // como XboxUnity: Cover.php redirige a http://assets.xboxunity.net (la app debe seguirla por https)
-    m = /Cover\.php\?size=large&cid=([0-9A-F]+)/i.exec(url);
-    if (m) return { status: 301, data: '', headers: { Location: `http://assets.xboxunity.net/web/Covers/${m[1]}/1/Cover.jpg` } };
-    m = /^https:\/\/assets\.xboxunity\.net\/web\/Covers\/([0-9A-F]+)\//i.exec(url);
-    if (m) { const i = GAMES.findIndex((g) => g[1].toString(16).toUpperCase() === m[1].toUpperCase()); return { status: 200, data: covers[(i < 0 ? 0 : i) % covers.length].toString('base64'), headers: { 'Content-Type': 'image/jpeg' } }; }
+    m = /Cover\.php\?size=(large|small)&cid=(\d+)/i.exec(url);
+    if (m) return { status: 301, data: '', headers: { Location: `http://assets.xboxunity.net/web/Covers/X/${m[2]}/Cover.jpg` } };
+    m = /^https:\/\/assets\.xboxunity\.net\/web\/Covers\/X\/(\d+)\//i.exec(url);
+    if (m) { const cid = Number(m[1]); const i = (cid % 1000) + Math.floor(cid / 1000) - 1; return { status: 200, data: covers[i % covers.length].toString('base64'), headers: { 'Content-Type': 'image/jpeg' } }; }
     if (/^http:/.test(url)) throw new Error('Android no permite http: ' + url);
     m = /TitleList\.php.*search=([0-9A-F]+)/i.exec(url);
     if (m) { const g = GAMES.find((x) => x[1].toString(16).toUpperCase() === m[1].toUpperCase()); return { status: 200, data: b64({ Items: g ? [{ TitleID: m[1], Name: g[0] }] : [] }) }; }
@@ -147,6 +150,18 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
     else console.log('caratula de Aurora OK:', fs.statSync(gc).size, 'bytes');
   }
   await shotFull('8c-caratula-puesta');
+  // variantes: elegir la tercera de Halo 3 (se usa en la app y en Aurora)
+  await page.evaluate(() => { const r = [...document.querySelectorAll('.cov-row')].find((x) => /4D5307E6/.test(x.textContent)); r.querySelectorAll('.cov-actions .btn')[1].click(); });
+  await page.waitForFunction(() => document.querySelectorAll('.var-item img').length >= 3, null, { timeout: 15000 }).catch(() => errors.push('no se ven las variantes'));
+  await sleep(500);
+  await page.screenshot({ path: path.join(outDir, '8d-variantes.png') });
+  await page.evaluate(() => document.querySelectorAll('.var-item')[2].click());
+  const gc2 = path.join(root, 'Hdd1/Aurora/Data/GameData/4D5307E6_00000004/GC4D5307E6.asset');
+  for (let i = 0; i < 30 && !fs.existsSync(gc2); i++) await sleep(500);
+  if (!fs.existsSync(gc2)) errors.push('la variante elegida no llego a Aurora');
+  else console.log('variante en Aurora OK');
+  await sleep(800);
+  await shotFull('8e-variante-puesta');
   // actualizacion dentro de la app
   await page.evaluate(() => App.checkUpdates({ silent: false }));
   await sleep(800);

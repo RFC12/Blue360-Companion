@@ -385,6 +385,10 @@ handle('library:scan', async () => {
   return { items, roots, cancelled: scanCancel };
 });
 handle('art:get', (tid) => art.get(tid));
+const okTid = (tid) => { if (!/^[0-9A-F]{8}$/i.test(tid || '')) throw new Error('TitleID no valido'); return tid.toUpperCase(); };
+handle('art:variants', (tid) => art.variants(okTid(tid)));
+handle('art:variant', ({ id, size }) => art.variant(id, size));
+handle('art:choose', ({ titleId, id }) => art.choose(okTid(titleId), id));
 
 /* ---------------- Catalogo (temas de Aurora, scripts y homebrew) ---------------- */
 handle('catalog:load', () => catalog.load());
