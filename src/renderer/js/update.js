@@ -66,7 +66,9 @@
             off();
             bar.firstChild.style.width = '100%';
             status.textContent = t('upd.restarting');
-            setTimeout(() => call(api.update.install()), 900);
+            setTimeout(async () => {
+              try { await call(api.update.install()); } catch (err) { status.textContent = err.message; go.disabled = false; later.disabled = false; }
+            }, 900);
           } else if (p.state === 'error') {
             off();
             status.textContent = p.error;

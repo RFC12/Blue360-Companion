@@ -17,6 +17,7 @@ window.I18N = {
     'connect.password': 'Contraseña FTP',
     'connect.savedPass': 'Guardada en este PC',
     'connect.remember': 'Recordar la contraseña en este PC (cifrada por Windows)',
+    'connect.remember@android': 'Recordar la contraseña en este móvil (cifrada en el almacén seguro de Android)',
     'connect.button': 'Conectar',
     'connect.connecting': 'Conectando…',
     'connect.saved': 'Usada antes',
@@ -158,6 +159,7 @@ window.I18N = {
     'connect.password': 'FTP password',
     'connect.savedPass': 'Saved on this PC',
     'connect.remember': 'Remember the password on this PC (encrypted by Windows)',
+    'connect.remember@android': 'Remember the password on this phone (encrypted in Android secure storage)',
     'connect.button': 'Connect',
     'connect.connecting': 'Connecting…',
     'connect.saved': 'Used before',
@@ -397,6 +399,7 @@ Object.assign(window.I18N.en, { 'connect.lede': 'Your games, files, themes and B
 Object.assign(window.I18N.es, {
   'upd.badge': 'Nueva versión {v}', 'upd.new': 'Actualización disponible', 'upd.from': 'Tienes la {cur}', 'upd.now': 'Actualizar y reiniciar', 'upd.download': 'Descargar', 'upd.later': 'Más tarde',
   'upd.downloading': 'Descargando…', 'upd.restarting': 'Instalando; la app se cerrará y volverá a abrirse sola…', 'upd.noNotes': 'Mejoras y correcciones.',
+  'upd.now@android': 'Descargar e instalar', 'upd.restarting@android': 'Abriendo el instalador de Android… Pulsa «Actualizar» en la ventana que aparece.',
   'upd.portable': 'Usas la versión portable: descarga la nueva y reemplaza el archivo. La versión instalada (Setup) se actualiza sola.', 'upd.manual': 'Descarga el instalador nuevo para actualizar.',
   'upd.upToDate': 'Tienes la última versión ({v})', 'upd.checkFail': 'No se pudo buscar actualizaciones: {err}', 'upd.title': 'Actualizaciones', 'upd.sub': 'Versión instalada: {v}. Cuando haya una nueva verás sus novedades y podrás instalarla sin salir de la app.',
   'upd.check': 'Buscar actualizaciones', 'upd.auto': 'Avisarme al abrir la app',
@@ -409,6 +412,7 @@ Object.assign(window.I18N.es, {
 Object.assign(window.I18N.en, {
   'upd.badge': 'New version {v}', 'upd.new': 'Update available', 'upd.from': 'You have {cur}', 'upd.now': 'Update and restart', 'upd.download': 'Download', 'upd.later': 'Later',
   'upd.downloading': 'Downloading…', 'upd.restarting': 'Installing; the app will close and open again by itself…', 'upd.noNotes': 'Improvements and fixes.',
+  'upd.now@android': 'Download and install', 'upd.restarting@android': 'Opening the Android installer… Tap «Update» in the window that appears.',
   'upd.portable': 'You are using the portable version: download the new one and replace the file. The installed (Setup) version updates itself.', 'upd.manual': 'Download the new installer to update.',
   'upd.upToDate': 'You have the latest version ({v})', 'upd.checkFail': 'Could not check for updates: {err}', 'upd.title': 'Updates', 'upd.sub': 'Installed version: {v}. When a new one is out you will see what changed and can install it without leaving the app.',
   'upd.check': 'Check for updates', 'upd.auto': 'Tell me when the app opens',
@@ -718,7 +722,7 @@ Object.assign(window.I18N.en, {
   'tr.noFtp': 'Installing cheats needs Aurora open (FTP closes inside games).',
 });
 Object.assign(window.I18N.es, {
-  'nav.perf': 'rendimiento', 'perf.title': '360 Performance', 'perf.sub': 'FPS y frame time del juego en tiempo real, con benchmark',
+  'nav.perf': 'rendimiento', 'nav.perf@android': 'FPS', 'perf.title': '360 Performance', 'perf.sub': 'FPS y frame time del juego en tiempo real, con benchmark',
   'perf.ft': 'Frame time', 'perf.avg': 'Media', 'perf.minmax': 'Mín–máx', 'perf.stutters': 'Tirones', 'perf.frames': 'Fotogramas',
   'perf.graph': 'Frame time en tiempo real', 'perf.graphSub': 'cada punto es un fotograma; líneas en 16,7 ms (60 FPS) y 33,3 ms (30 FPS); en rojo, tirones',
   'perf.sensors': 'Sensores', 'perf.cpuGpu': 'Uso CPU/GPU',
@@ -747,7 +751,7 @@ Object.assign(window.I18N.es, {
   'perf.credit': 'Medición con XenonFPS de Pooka (MIT). Mide fotogramas presentados (VdSwap): no distingue fotogramas repetidos ni los FPS internos del motor del juego.',
 });
 Object.assign(window.I18N.en, {
-  'nav.perf': 'performance', 'perf.title': '360 Performance', 'perf.sub': 'Live game FPS and frame time, with benchmarks',
+  'nav.perf': 'performance', 'nav.perf@android': 'FPS', 'perf.title': '360 Performance', 'perf.sub': 'Live game FPS and frame time, with benchmarks',
   'perf.ft': 'Frame time', 'perf.avg': 'Average', 'perf.minmax': 'Min–max', 'perf.stutters': 'Stutters', 'perf.frames': 'Frames',
   'perf.graph': 'Live frame time', 'perf.graphSub': 'each point is a frame; lines at 16.7 ms (60 FPS) and 33.3 ms (30 FPS); stutters in red',
   'perf.sensors': 'Sensors', 'perf.cpuGpu': 'CPU/GPU use',

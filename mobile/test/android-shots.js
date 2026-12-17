@@ -1,0 +1,127 @@
+'use strict';
+/*
+ * Capturas de la interfaz de Android (390x844, como un movil) con el puente simulado, una consola simulada con
+ * juegos de TitleID reales y portadas de prueba. Sirve para revisar el diseño movil:
+ *   xvfb-run -a node mobile/test/android-shots.js <carpeta-de-portadas-jpg> <carpeta-de-salida>
+ */
+const { _electron: electron } = require('playwright-core');
+const Module = require('module');
+const EventEmitter = require('events');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const net = require('net');
+const ROOT = path.resolve(__dirname, '..', '..');
+const { start, xexWithTitle } = require(path.join(ROOT, 'test', 'helpers', 'xboxserver'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const [coversDir, outDir] = process.argv.slice(2);
+fs.mkdirSync(outDir, { recursive: true });
+
+const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082b], ['Devil May Cry', 0x434307f8], ['Halo 3', 0x4d5307e6], ['Forza Motorsport 4', 0x4d530910], ['Bayonetta', 0x534507d6]];
+(async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'x360s-'));
+  const put = (p, d) => { const f = path.join(root, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, d); };
+  put('Hdd1/launch.ini', '[Paths]\r\nDefault = Hdd:\\Aurora\\Aurora.xex\r\n[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\n');
+  put('Hdd1/Aurora/Aurora.xex', xexWithTitle(0xffff0055));
+  for (const [n, t] of GAMES) put(`Hdd1/Games/${n}/default.xex`, xexWithTitle(t));
+  const { server, port } = await start(root);
+  let running = 'Hdd1:\\Games\\Gears of War 2\\default.xex';
+  const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => {
+    const c = d.toString();
+    if (/^xbeinfo running/.test(c)) s.write(`202- multiline response follows\r\nname="${running}"\r\n.\r\n`);
+    else if (/type=16 /.test(c)) s.write(`200- ${/aurora/i.test(running) ? '0' : '4D53082D'}\r\n`);
+    else if (/^dirlist/.test(c)) s.write('402- file not found\r\n');
+    else s.write('200- OK\r\n');
+  }); });
+  await new Promise((r) => xbdm.listen(0, '127.0.0.1', r));
+  process.env.BLUE360_XBDM_PORT = String(xbdm.address().port);
+
+  const channel = new EventEmitter();
+  let page = null;
+  channel.send = (eventName, ...args) => { if (page) page.evaluate((x) => window.__fromNode(x), { eventName, args }).catch(() => {}); };
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'android-data-'));
+  const orig = Module._resolveFilename;
+  Module._resolveFilename = function (req, ...rest) { return req === 'bridge' ? 'bridge' : orig.call(this, req, ...rest); };
+  require.cache.bridge = { id: 'bridge', filename: 'bridge', loaded: true, exports: { channel, getDataPath: () => dataDir } };
+  require(path.join(__dirname, '..', 'www', 'nodejs', 'main.js'));
+
+  const covers = fs.readdirSync(coversDir).filter((f) => /\.jpe?g$/i.test(f)).sort().map((f) => fs.readFileSync(path.join(coversDir, f)));
+  const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64');
+  const appE = await electron.launch({ args: [path.join(__dirname, 'harness-main.js'), '--no-sandbox', '--disable-gpu'] });
+  page = await appE.firstWindow();
+  const errors = [];
+  await page.exposeFunction('__toNode', (eventName, args) => { channel.emit(eventName, ...(args || [])); });
+  await page.exposeFunction('__http', async (url) => {
+    let m = /CoverInfo\.php\?titleid=([0-9A-F]+)/i.exec(url);
+    if (m) return { status: 200, data: b64({ Covers: [{ CoverID: m[1], Official: '1', Rating: '5' }] }) };
+    m = /Cover\.php\?size=large&cid=([0-9A-F]+)/i.exec(url);
+    if (m) { const i = GAMES.findIndex((g) => g[1].toString(16).toUpperCase() === m[1].toUpperCase()); return { status: 200, data: covers[(i < 0 ? 0 : i) % covers.length].toString('base64') }; }
+    m = /TitleList\.php.*search=([0-9A-F]+)/i.exec(url);
+    if (m) { const g = GAMES.find((x) => x[1].toString(16).toUpperCase() === m[1].toUpperCase()); return { status: 200, data: b64({ Items: g ? [{ TitleID: m[1], Name: g[0] }] : [] }) }; }
+    if (/api\.github\.com/.test(url)) return { status: 200, data: b64({ tag_name: 'v9.9.9', body: '## Novedades\n- Prueba', assets: [{ name: '360-Companion-9.9.9.apk', browser_download_url: 'https://github.com/RFC12/Blue360-Companion/releases/download/v9.9.9/360-Companion-9.9.9.apk' }] }) };
+    return { status: 404, data: '' };
+  });
+  await page.addInitScript(() => {
+    const L = {};
+    window.__fromNode = (msg) => (L[msg.eventName] || []).forEach((cb) => cb({ args: msg.args }));
+    const mem = {};
+    const base = {
+      registerPlugin: (name) => {
+        if (name === 'CapacitorNodeJS') return { addListener: (ev, cb) => { (L[ev] = L[ev] || []).push(cb); }, whenReady: async () => {}, send: ({ eventName, args }) => window.__toNode(eventName, args) };
+        if (name === 'CapacitorHttp') return { request: async ({ url }) => window.__http(url) };
+        if (name === 'SecureStorage') return { internalGetItem: async ({ prefixedKey }) => ({ data: mem[prefixedKey] || null }), internalSetItem: async ({ prefixedKey, data }) => { mem[prefixedKey] = data; } };
+        if (name === 'ApkUpdater') {
+          const PL = {};
+          return {
+            addListener: async (ev, cb) => { (PL[ev] = PL[ev] || []).push(cb); return { remove: () => { PL[ev] = []; } }; },
+            download: async () => { for (let i = 1; i <= 4; i++) { (PL.progress || []).forEach((cb) => cb({ transferred: i * 25e6, total: 100e6, bytesPerSecond: 8e6 })); await new Promise((r) => setTimeout(r, 120)); } window.__dl = true; return { size: 100e6 }; },
+            install: async () => { window.__installed = true; return { needsPermission: false }; },
+          };
+        }
+        return {};
+      },
+    };
+    const fake = new Proxy(base, { set: () => true, defineProperty: () => true });
+    Object.defineProperty(window, 'Capacitor', { get: () => fake, set: () => {}, configurable: false });
+  });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('file://' + path.join(__dirname, '..', 'www', 'index.html'));
+  await page.waitForSelector('#connect:not([hidden])', { timeout: 15000 });
+  await sleep(600);
+  await page.screenshot({ path: path.join(outDir, '0-conectar.png') });
+  const r = await page.evaluate((p) => window.companion.ftp.connect({ host: '127.0.0.1', port: p, user: 'xboxftp', password: 'secreto', remember: true }), port);
+  if (!r.ok) throw new Error('conexion: ' + JSON.stringify(r));
+  await page.evaluate(() => { App.state.conn = { host: '127.0.0.1', server: 'Aurora' }; App.showShell(); });
+  await page.waitForSelector('#shell:not([hidden])');
+  await page.evaluate(() => App.go('games', { scan: true }));
+  await page.waitForFunction((n) => document.querySelectorAll('.shelf .game').length >= n, GAMES.length, { timeout: 30000 });
+  await sleep(2500);
+  const closeSheets = () => page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  const shotFull = async (name) => {
+    await closeSheets();
+    await page.screenshot({ path: path.join(outDir, `${name}.png`) });
+    const h = await page.evaluate(() => { const v = document.querySelector('#view'); return v ? v.scrollHeight : 0; });
+    if (h > 900) { await page.evaluate(() => { const v = document.querySelector('#view'); v.scrollTop = v.scrollHeight; }); await sleep(400); await page.screenshot({ path: path.join(outDir, `${name}-abajo.png`) }); await page.evaluate(() => { document.querySelector('#view').scrollTop = 0; }); }
+  };
+  await shotFull('1-juegos');
+  for (const [i, v] of ['home', 'perf', 'files', 'consola', 'store', 'settings', 'blue360'].entries()) {
+    await page.evaluate((x) => App.go(x), v);
+    await sleep(1800);
+    await shotFull(`${i + 2}-${v}`);
+    const w = await page.evaluate(() => ({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth }));
+    if (w.doc > w.vw + 1) errors.push(`la pantalla ${v} es mas ancha que el movil (${w.doc} > ${w.vw})`);
+  }
+  // actualizacion dentro de la app
+  await page.evaluate(() => App.checkUpdates({ silent: false }));
+  await sleep(800);
+  await page.screenshot({ path: path.join(outDir, '9-actualizacion.png') });
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.update-sheet .btn.primary')].pop(); b.click(); });
+  await page.waitForFunction(() => window.__installed === true, null, { timeout: 8000 }).catch(() => errors.push('la actualizacion no llego al instalador de Android'));
+  await page.screenshot({ path: path.join(outDir, '9-actualizacion-instalando.png') });
+  await appE.close();
+  server.close(); xbdm.close();
+  if (errors.length) { console.error('ERRORES:', errors); process.exit(1); }
+  console.log('capturas en', outDir);
+  process.exit(0);
+})().catch((e) => { console.error('FALLO:', e); process.exit(1); });

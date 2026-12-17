@@ -1,6 +1,7 @@
 'use strict';
-// Parches al arrancar (patches:launchWith): el juego se pausa en cuanto su .xex esta en memoria, se comprueba la
-// version con el juego en pausa, se escribe y se reanuda; la segunda vez basta con los bytes originales guardados.
+// Parches al arrancar (patches:launchWith), SIN pausar nunca el juego (xbdm "stop" congelaba la consola):
+// un .xex de carpeta se comprueba con su archivo antes de abrirlo; un paquete, con la memoria la primera vez y
+// despues con los bytes originales guardados. Solo se escribe donde estan los bytes originales.
 const test = require('node:test');
 const assert = require('node:assert');
 const net = require('net');
@@ -8,7 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { makeImage } = require('./helpers/fakexex');
+const { makeImage, makeXex } = require('./helpers/fakexex');
 
 const BASE = 0x82000000;
 async function setup() {
@@ -16,7 +17,10 @@ async function setup() {
   const xi = require('../src/core/xeximage');
   const r = xi.codeRangeFromPe(img.subarray(0, 0x1000), BASE);
   const { hash } = await xi.memoryHashNoFile(img.subarray(r.start - BASE, r.end - BASE));
-  const toml = `title_name = "Prueba"\ntitle_id = "ABCD0001"\nhash = "${hash}"\n\n[[patch]]\n    name = "Unlock FPS"\n    is_enabled = false\n    [[patch.be32]]\n        address = 0x82010100\n        value = 0x38600001\n`;
+  const xex = makeXex(img, { titleId: 0xabcd0001 });
+  const ld = xi.loadImage(xex);
+  const fileHash = await xi.moduleHash(ld.header, ld.image, xex);
+  const toml = `title_name = "Prueba"\ntitle_id = "ABCD0001"\nhash = ["${hash}", "${fileHash}"]\n\n[[patch]]\n    name = "Unlock FPS"\n    is_enabled = false\n    [[patch.be32]]\n        address = 0x82010100\n        value = 0x38600001\n`;
   const web = http.createServer((q, s) => {
     if (q.url === '/pt/tree.json') return s.end(JSON.stringify({ tree: [{ type: 'blob', path: 'patches/ABCD0001 - Prueba.patch.toml' }] }));
     return s.end(toml);
@@ -31,23 +35,35 @@ async function setup() {
       for (const c of d.toString().split('\r\n').filter(Boolean)) {
         if (/^xbeinfo running/.test(c)) { s.write(`202- multiline response follows\r\nname="${st.running}"\r\n.\r\n`); continue; }
         if (/type=16 /.test(c)) { s.write(`200- ${inGame() ? 'ABCD0001' : '0'}\r\n`); continue; }
+        const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\7\/(\d+)\\([0-9A-F]+)\\"/);
+        if (k) {
+          const p = Buffer.from(k[2], 'hex').toString('latin1').replace(/\0$/, '');
+          st.log.push(`launch ${p}`); st.running = p; st.mem = null;
+          setTimeout(() => { st.mem = Buffer.from(img); }, 300);
+          s.write('200- buf_addr=00000002\r\n'); continue;
+        }
         if (/ord=421/.test(c)) {
           const m = /\\7\/\d+\\([0-9A-F]+)00\\/.exec(c);
           const p = Buffer.from(m[1], 'hex').toString('latin1').replace(/^\\Device\\Harddisk0\\Partition1/i, 'Hdd1:');
           st.log.push(`launch ${p}`);
-          if (/aurora/i.test(p)) { st.running = p; st.mem = null; } else { st.running = p; setTimeout(() => { st.mem = Buffer.from(img); }, 300); }
+          if (/aurora/i.test(p)) { st.running = p; st.mem = null; } else { st.running = p; setTimeout(() => { st.mem = Buffer.from(img); if (st.tamper) st.mem.writeUInt32BE(0x12345678, 0x10100); }, 300); }
           s.write('200- buf_addr=00000001\r\n'); continue;
         }
         if (/^modules/.test(c)) { s.write(`202- multiline response follows\r\nname="xboxkrnl.exe" base=0x80040000 size=0x1000\r\n${st.mem ? `name="default.xex" base=0x82000000 size=0x${img.length.toString(16)}\r\n` : ''}.\r\n`); continue; }
+        if (/^getfile name="Hdd1:\\Games\\Prueba\\default\.xex"/i.test(c)) {
+          const len = Buffer.alloc(4); len.writeUInt32LE(xex.length);
+          s.write(Buffer.concat([Buffer.from('203- binary response follows\r\n'), len, xex])); continue;
+        }
+        if (/^dirlist/.test(c)) { s.write('402- file not found\r\n'); continue; }
         if (/^getfile name="Hdd1:\\launch\.ini"/i.test(c)) {
           const ini = Buffer.from('[Paths]\r\nDefault = Hdd:\\Aurora\\Aurora.xex\r\n[Settings]\r\nlicpatch = false\r\n', 'latin1');
           const len = Buffer.alloc(4); len.writeUInt32LE(ini.length);
           s.write(Buffer.concat([Buffer.from('203- binary response follows\r\n'), len, ini])); continue;
         }
-        if (c === 'stop') { st.stopped = true; st.log.push('stop'); s.write('200- OK\r\n'); continue; }
-        if (c === 'go') { st.log.push('go'); s.write(st.stopped ? '200- OK\r\n' : '400- not stopped\r\n'); st.stopped = false; continue; }
+        if (c === 'stop' || c === 'go') { st.log.push(c); s.write('200- OK\r\n'); continue; }
         let m = /^getmemex addr=0x([0-9a-f]+) length=0x([0-9a-f]+)/i.exec(c);
         if (m) {
+          st.log.push('getmemex');
           const a = parseInt(m[1], 16) - BASE; const n = parseInt(m[2], 16);
           const parts = [Buffer.from('203- binary response follows\r\n')];
           for (let o = 0; o < n; o += 1024) { const len = Math.min(1024, n - o); const hd = Buffer.alloc(2); hd.writeUInt16LE(len); parts.push(hd, st.mem.subarray(a + o, a + o + len)); }
@@ -56,7 +72,7 @@ async function setup() {
         m = /^getmem addr=0x([0-9a-f]+) length=0x([0-9a-f]+)/i.exec(c);
         if (m) { const a = parseInt(m[1], 16) - BASE; const n = parseInt(m[2], 16); const hex = st.mem.subarray(a, a + n).toString('hex').toUpperCase().match(/.{1,256}/g).join('\r\n'); s.write(`202- memory data follows\r\n${hex}\r\n.\r\n`); continue; }
         m = /^setmem addr=0x([0-9a-f]+) data=([0-9a-f]+)/i.exec(c);
-        if (m) { if (!st.stopped) st.writesWhileRunning++; Buffer.from(m[2], 'hex').copy(st.mem, parseInt(m[1], 16) - BASE); st.log.push(`setmem ${m[1]}`); s.write('200- set\r\n'); continue; }
+        if (m) { Buffer.from(m[2], 'hex').copy(st.mem, parseInt(m[1], 16) - BASE); st.log.push(`setmem ${m[1]}`); s.write('200- set\r\n'); continue; }
         s.write('200- OK\r\n');
       }
     });
@@ -75,24 +91,50 @@ async function setup() {
   return { st, H, close: () => { xb.close(); web.close(); } };
 }
 
-test('parches al arrancar: pausa, comprueba, escribe en pausa y reanuda; la segunda vez, comprobacion rapida', async () => {
+test('xex de carpeta: se comprueba con el archivo antes de abrir y se escribe sin pausar el juego', async () => {
   const { st, H, close } = await setup();
   try {
     const file = 'patches/ABCD0001 - Prueba.patch.toml';
     const r = await H['patches:launchWith']({ path: '/Hdd1/Games/Prueba/default.xex', file, ids: [0], titleId: 'ABCD0001' });
     assert.strictEqual(r.writes, 1);
-    assert.strictEqual(r.paused, true);
-    assert.strictEqual(st.writesWhileRunning, 0, 'nunca se escribe con el juego en marcha');
+    assert.strictEqual(r.paused, false);
+    assert.ok(!st.log.includes('stop') && !st.log.includes('go'), `nunca se pausa el juego: ${st.log.join(', ')}`);
+    assert.ok(!st.log.includes('getmemex'), 'con el archivo no hace falta leer el codigo de la memoria');
     assert.strictEqual(st.mem.readUInt32BE(0x10100), 0x38600001);
-    const i = st.log.indexOf('stop'); const j = st.log.findIndex((l) => l.startsWith('setmem')); const k = st.log.lastIndexOf('go');
-    assert.ok(i >= 0 && i < j && j < k, `orden stop -> setmem -> go: ${st.log.join(', ')}`);
     // segunda vez con el juego abierto: vuelve a Aurora, espera a que el viejo salga y reabre (instancia limpia)
     st.log.length = 0;
     const r2 = await H['patches:launchWith']({ path: '/Hdd1/Games/Prueba/default.xex', file, ids: [0], titleId: 'ABCD0001' });
     assert.strictEqual(r2.writes, 1);
     assert.ok(st.log[0].startsWith('launch Hdd1:\\Aurora'), `primero a Aurora: ${st.log.join(', ')}`);
-    assert.ok(!st.log.some((l) => /getmemex/.test(l)));
-    assert.strictEqual(st.writesWhileRunning, 0);
+    assert.ok(!st.log.includes('stop'));
+  } finally { close(); }
+});
+
+test('paquete (GOD): primera vez hash leyendo la memoria con el juego en marcha, despues bytes guardados; sin pausar', async () => {
+  const { st, H, close } = await setup();
+  try {
+    const file = 'patches/ABCD0001 - Prueba.patch.toml';
+    const god = '/Hdd1/Content/0000000000000000/ABCD0001/00007000/ABCDEF0123456789';
+    const r = await H['patches:launchWith']({ path: god, file, ids: [0], titleId: 'ABCD0001' });
+    assert.strictEqual(r.writes, 1);
+    assert.ok(st.log.includes('getmemex'), 'la primera vez se comprueba en memoria');
+    assert.ok(!st.log.includes('stop'), `nunca se pausa: ${st.log.join(', ')}`);
+    st.log.length = 0;
+    const r2 = await H['patches:launchWith']({ path: god, file, ids: [0], titleId: 'ABCD0001' });
+    assert.strictEqual(r2.writes, 1);
+    assert.ok(!st.log.includes('getmemex'), 'la segunda vez bastan los bytes originales guardados');
+    assert.ok(!st.log.includes('stop'));
+    assert.strictEqual(st.mem.readUInt32BE(0x10100), 0x38600001);
+  } finally { close(); }
+});
+
+test('si el juego cambio ese codigo, no se escribe nada encima', async () => {
+  const { st, H, close } = await setup();
+  try {
+    const file = 'patches/ABCD0001 - Prueba.patch.toml';
+    st.tamper = true;
+    await assert.rejects(H['patches:launchWith']({ path: '/Hdd1/Games/Prueba/default.xex', file, ids: [0], titleId: 'ABCD0001' }), /cambió ese código/);
+    assert.ok(!st.log.some((l) => l.startsWith('setmem')), 'no se escribe sobre codigo distinto del original');
   } finally { close(); }
 });
 
