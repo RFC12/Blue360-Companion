@@ -1,0 +1,56 @@
+title_name = "Rage" # TU4
+title_id = "425307EC"
+hash = "1EE88C90050675C6" # default.xex (TU4, console hash, same with and without early patching)
+#media_id = "0A5883E2" # Disc 1 (Europe, Australia)
+
+# XPatch360 own patch file (bobber360 & Claude), copied by Convert-XeniaPatches.ps1 without the XP_ prefix.
+# No Xenia patch file exists for this game. g_fov is a cvar at 835E5068 (default "80", min 10, max 120).
+# Each FOV patch writes both the default used by the cvar constructor (early patching) and the live
+# value in the cvar (late patching). Use only one FOV patch.
+
+[[patch]]
+    name = "FOV 90 (console)"
+    desc = "Field of view 90 (default 80). Use only one FOV patch."
+    author = "bobber360 & Claude"
+    is_enabled = false
+
+    [[patch.be32]]
+        address = 0x8317ccdc
+        value = 0x3d008204 # g_fov ctor: lis r8,0x8205 -> lis r8,0x8204
+    [[patch.be32]]
+        address = 0x8317ccf4
+        value = 0x38a8bf34 # default "80" (0x82051ACC) -> "90" (0x8203BF34)
+    [[patch.be32]]
+        address = 0x835e5074
+        value = 0x39300000 # value string "90"
+    [[patch.be32]]
+        address = 0x835e5088
+        value = 0x0000005a # integer value 90
+    [[patch.be32]]
+        address = 0x835e508c
+        value = 0x42b40000 # float value 90.0
+
+[[patch]]
+    name = "FOV 100 (console)"
+    desc = "Field of view 100 (default 80). Use only one FOV patch."
+    author = "bobber360 & Claude"
+    is_enabled = false
+
+    [[patch.be32]]
+        address = 0x8317ccdc
+        value = 0x3d008208 # g_fov ctor: lis r8,0x8205 -> lis r8,0x8208
+    [[patch.be32]]
+        address = 0x8317ccf4
+        value = 0x38a8a9b4 # default "80" (0x82051ACC) -> "100" (0x8207A9B4)
+    [[patch.be32]]
+        address = 0x835e5068
+        value = 0x00000003 # value string length 3
+    [[patch.be32]]
+        address = 0x835e5074
+        value = 0x31303000 # value string "100"
+    [[patch.be32]]
+        address = 0x835e5088
+        value = 0x00000064 # integer value 100
+    [[patch.be32]]
+        address = 0x835e508c
+        value = 0x42c80000 # float value 100.0

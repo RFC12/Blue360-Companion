@@ -397,6 +397,16 @@ handle('art:get', (tid) => art.get(tid));
 const okTid = (tid) => { if (!/^[0-9A-F]{8}$/i.test(tid || '')) throw new Error('TitleID no valido'); return tid.toUpperCase(); };
 handle('art:variants', (tid) => art.variants(okTid(tid)));
 handle('art:variant', ({ id, size }) => art.variant(id, size));
+handle('art:search', (q) => { if (!q || String(q).trim().length < 2) return []; return art.search(String(q).trim()); });
+handle('art:setCustom', async ({ titleId, dataUrl }) => {
+  const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(dataUrl || ''));
+  if (!m) throw new Error('Imagen no valida');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 12e6) throw new Error('La imagen es demasiado grande (maximo 12 MB)');
+  await art.setCustom(okTid(titleId), buf);
+  linkData('art', { titleId: okTid(titleId) });
+  return true;
+});
 handle('art:choose', async ({ titleId, id }) => { const r = await art.choose(okTid(titleId), id); linkData('art', { titleId: okTid(titleId), coverId: String(id) }); return r; });
 
 /* ---------------- Catalogo (temas de Aurora, scripts y homebrew) ---------------- */
@@ -1228,7 +1238,8 @@ async function patchFilesFor(titleId) {
   for (const f of list) {
     try {
       if (!patchTextCache.has(f.path)) patchTextCache.set(f.path, await patchesLib.fetchFile(f.path));
-      out.push({ ...f, ...patchesLib.parsePatchFile(patchTextCache.get(f.path)) });
+      // con las correcciones para consola real (XPatch360) y avisos de riesgo por tipo de parche
+      out.push(require('../core/consolefixes').apply({ ...f, ...patchesLib.parsePatchFile(patchTextCache.get(f.path)) }));
     } catch (e) { ftp.log(`parches: no se pudo leer ${f.path}: ${e.message}`); }
   }
   return out;

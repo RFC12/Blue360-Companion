@@ -60,32 +60,79 @@
    * Elegir variante de XboxUnity: rejilla con todas las caratulas del juego (oficiales primero). Devuelve la elegida
    * en grande (data: URL) y ya guardada como caratula del juego en la app, o null.
    */
+  /** Imagen elegida por el usuario -> JPEG (como mucho 1400 px) para la app. */
+  async function normalizeImage(src) {
+    const img = await loadImage(src);
+    const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return { dataUrl: c.toDataURL('image/jpeg', 0.9), width: img.naturalWidth, height: img.naturalHeight };
+  }
+
+  /**
+   * Elegir caratula: las variantes de XboxUnity del juego (oficiales primero), un buscador por nombre (para homebrew,
+   * juegos sin caratula o con otro TitleID) y una imagen propia. Devuelve { cover } ya guardada en la app, o null.
+   */
   App.pickCoverVariant = (titleId, name) => new Promise((resolve) => {
     let done = false;
     const finish = (v) => { if (!done) { done = true; resolve(v); } };
     App.sheet((close) => {
       const grid = h('div', { class: 'var-grid' }, App.loading());
       const status = h('p', { class: 'muted small', style: 'min-height:18px' });
-      call(api.art.variants(titleId)).then((list) => {
-        if (!list.length) { grid.replaceChildren(h('div', { class: 'empty' }, icon('image'), h('p', {}, t('cov.noOnline')))); return; }
+      const titleLine = h('p', { class: 'muted small var-from' });
+      const lock = (on) => grid.querySelectorAll('button').forEach((b) => { b.disabled = on; });
+      const showVariants = async (tid, label) => {
+        grid.replaceChildren(App.loading());
+        titleLine.textContent = tid === titleId ? '' : t('cov.fromOther', { name: label });
+        const list = await call(api.art.variants(tid)).catch(() => []);
+        if (!list.length) { grid.replaceChildren(h('div', { class: 'var-empty' }, icon('image'), h('p', {}, t('cov.noOnlineSearch')))); return; }
         grid.replaceChildren(...list.map((v) => {
           const box = h('button', { class: 'var-item', 'aria-label': `${t('cov.variant')} ${v.id}` }, h('div', { class: 'var-img' }, App.loading()),
             h('span', { class: 'small' }, v.official ? t('cov.official') : (v.user || t('cov.community'))));
           call(api.art.variant({ id: v.id, size: 'small' })).then((src) => box.firstChild.replaceChildren(h('img', { src, alt: '' }))).catch(() => box.firstChild.replaceChildren(icon('image')));
           box.addEventListener('click', async () => {
-            grid.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-            status.textContent = t('cov.downloading');
+            lock(true); status.textContent = t('cov.downloading');
             try {
               const large = await call(api.art.choose({ titleId, id: v.id }));
               App.setArtCover(titleId, large);
-              finish({ id: v.id, cover: large });
-              close();
-            } catch (err) { status.textContent = err.message; grid.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+              finish({ id: v.id, cover: large }); close();
+            } catch (err) { status.textContent = err.message; lock(false); }
           });
           return box;
         }));
-      }).catch((err) => grid.replaceChildren(App.errorBox(err)));
-      return h('div', { class: 'var-sheet' }, h('h2', {}, t('cov.variantsTitle', { name })), h('p', { class: 'muted' }, t('cov.variantsSub')), grid, status,
+      };
+      // buscador por nombre en XboxUnity
+      const q = h('input', { type: 'search', value: name || '', placeholder: t('cov.searchPh') });
+      const results = h('div', { class: 'var-results' });
+      const doSearch = async () => {
+        const text = q.value.trim();
+        if (text.length < 2) return;
+        results.replaceChildren(App.loading());
+        try {
+          const found = await call(api.art.search(text));
+          results.replaceChildren(...(found.length ? found.map((r) => h('button', { class: 'chip', onclick: () => showVariants(r.titleId, r.name) }, `${r.name} · ${r.covers}`)) : [h('span', { class: 'muted small' }, t('cov.noResults'))]));
+        } catch (err) { results.replaceChildren(h('span', { class: 'form-error small' }, err.message)); }
+      };
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+      // imagen propia
+      const own = h('button', { class: 'btn' }, icon('image'), t('cov.ownImage'));
+      own.addEventListener('click', async () => {
+        const src = await pickFile();
+        if (!src) return;
+        lock(true); own.disabled = true; status.textContent = t('cov.saving');
+        try {
+          const n = await normalizeImage(src);
+          await call(api.art.setCustom({ titleId, dataUrl: n.dataUrl }));
+          App.setArtCover(titleId, n.dataUrl);
+          finish({ cover: n.dataUrl, custom: true, width: n.width, height: n.height }); close();
+        } catch (err) { status.textContent = err.message; lock(false); own.disabled = false; }
+      });
+      showVariants(titleId, name);
+      return h('div', { class: 'var-sheet' }, h('h2', {}, t('cov.variantsTitle', { name })), h('p', { class: 'muted' }, t('cov.variantsSub')),
+        h('div', { class: 'toolbar var-search' }, h('div', { class: 'search' }, icon('search'), q), h('button', { class: 'btn', onclick: doSearch }, t('cov.search')), own),
+        results, titleLine, grid, status,
+        h('details', { class: 'var-tips' }, h('summary', {}, t('cov.tipsTitle')), h('ul', {}, ...['cov.tip1', 'cov.tip2', 'cov.tip3', 'cov.tip4'].map((k) => h('li', {}, t(k))))),
         h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel'))));
     }, { onClose: () => finish(null) });
   });

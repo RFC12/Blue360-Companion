@@ -1,0 +1,83 @@
+title_name = "Forza Horizon" # TU4
+title_id = "4D5309C9" # MS-2505
+hash = [
+    "F97DC05EE80D1BA9", # TU4, console hash with early patching
+    "66B42C131CAD529A"  # TU4, console hash without early patching
+]
+#media_id = "2DC7007B" # Disc (USA): https://redump.info/disc/40611
+
+# XPatch360 own patch file (bobber360 & Claude), copied by Convert-XeniaPatches.ps1 without the XP_ prefix.
+# The Xenia TU4 file (hash 336A44DC03EC8782) doesn't match on a console: this game changes its code
+# section after start, so the console hash differs. The Xenia patches below hold the same code in a TU4
+# dump and are copied from it; "Disable hash checks" is left out (0x83610004 is data on a console).
+
+[[patch]]
+    name = "Disable Motion Blur"
+    author = "illusion"
+    is_enabled = false
+
+    [[patch.be32]]
+        address = 0x82e3a924
+        value = 0x60000000
+
+[[patch]]
+    name = "Disable Depth of Field"
+    author = "illusion"
+    is_enabled = false
+
+    [[patch.be32]]
+        address = 0x8248ab7c
+        value = 0x39600000
+    [[patch.be32]]
+        address = 0x82487b54
+        value = 0x39600000
+    [[patch.be32]]
+        address = 0x82487b84
+        value = 0x39600000
+
+[[patch]]
+    name = "Disable Shadows"
+    author = "illusion"
+    is_enabled = false
+
+    [[patch.be32]]
+        address = 0x824709b8
+        value = 0x39600000
+    [[patch.be32]]
+        address = 0x82472698
+        value = 0x39600000
+
+[[patch]]
+    name = "Unlock FPS (console)"
+    desc = "Removes the 30 FPS cap in the game world (about 35-45 FPS on a console). V-sync off, so there is screen tearing. Menus and the garage stay at 30 FPS."
+    author = "bobber360 & Claude"
+    is_enabled = false
+
+    [[patch.be32]]
+        address = 0x824abbfc
+        value = 0x39600000 # v-blank callback: mainthread30fps -> off (main thread every v-blank)
+    [[patch.be32]]
+        address = 0x824abc1c
+        value = 0x39600001 # v-blank callback: frontend30fps -> on (menus stay at 30)
+    [[patch.be8]]
+        address = 0x82aac6d3
+        value = 0x00 # D3D Present: interval 2 -> immediate (no v-sync)
+
+[[patch]]
+    name = "No Traffic (console)"
+    desc = "No traffic cars on the roads (can give a few extra FPS). Race rivals still appear."
+    author = "bobber360 & Claude"
+    is_enabled = false
+
+    [[patch.be32]]
+        address = 0x8269a3ec
+        value = 0x60000000 # traffic car count getter: always the default branch
+    [[patch.be32]]
+        address = 0x8269a3f0
+        value = 0x38600000 # default 16 cars -> 0
+    [[patch.be32]]
+        address = 0x8268cee4
+        value = 0x3b600000 # default 16 cars -> 0
+    [[patch.be32]]
+        address = 0x82695b74
+        value = 0x39200000 # numtrafficcars read -> 0

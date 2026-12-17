@@ -77,6 +77,7 @@
       h('div', { class: 'tiles' },
         tile({ tone: 'green', icon: 'tv', title: t('cm.title'), sub: t('cm.tileSub'), run: () => App.consoleMode() }),
         tile({ tone: 'green', icon: 'bolt', title: t('mnt.tile'), sub: t('mnt.tileSub'), run: () => App.maintenance() }),
+        tile({ tone: 'blue', icon: 'image', title: t('cov.tile'), sub: t('cov.tileSub'), run: () => App.go('consola', 'covers') }),
         tile({ tone: 'green', icon: 'download', title: t('home.tInstall'), sub: t('home.tInstallSub'), run: () => App.go('install') }),
         tile({ tone: 'blue', icon: 'folder', title: t('home.tFiles'), sub: t('home.tFilesSub'), run: () => App.go('files') }),
         tile({ tone: 'amber', icon: 'store', title: t('home.tStore'), sub: t('home.tStoreSub'), run: () => App.go('store') }),

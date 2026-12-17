@@ -102,10 +102,17 @@
       parts.push(h('div', { class: 'pt-ok' }, h('span', { class: 'pill ok' }, icon('check'), t('pt.compatible')), h('span', { class: 'muted mono small' }, `${match.name} · ${hash}`)));
       if (data.liveErr) parts.push(h('p', { class: 'muted small' }, t('pt.liveErr', { e: data.liveErr })));
       if (data.tu && data.kind === 'xex' && !data.liveHash) parts.push(h('div', { class: 'note' }, icon('pkg'), h('span', { class: 'small' }, t('pt.tuNote'))));
-      const list = h('div', { class: 'pt-list' }, match.patches.map((p) => {
+      if (match.skip) parts.push(h('div', { class: 'callout' }, icon('info'), h('div', {}, h('p', {}, t('pt.skipConsole', { why: match.skip.reason })))));
+      if (match.removed && match.removed.length) parts.push(h('div', { class: 'note' }, icon('shield'), h('span', { class: 'small' }, t('pt.removedConsole', { names: match.removed.map((r) => r.name).join(', ') }))));
+      // primero los probados en consola, despues los de Xenia sin riesgo conocido y al final los arriesgados
+      const order = (p) => (p.console ? 0 : p.lighter ? 1 : p.risk ? 3 : 2);
+      const list = h('div', { class: 'pt-list' }, match.patches.slice().sort((a, b) => order(a) - order(b)).map((p) => {
         const cb = h('input', { type: 'checkbox', checked: sel.has(p.id), onchange: () => { if (cb.checked) sel.add(p.id); else sel.delete(p.id); refreshButtons(); } });
-        return h('label', { class: 'pt-item' + (/fps|frame/i.test(p.name) ? ' hot' : '') }, cb,
-          h('div', {}, h('b', {}, p.name), p.desc ? h('p', { class: 'muted small' }, p.desc) : null, p.author ? h('span', { class: 'muted small pt-by' }, t('pt.by', { a: p.author })) : null));
+        return h('label', { class: 'pt-item' + (/fps|frame/i.test(p.name) ? ' hot' : '') + (p.risk ? ' risky' : '') }, cb,
+          h('div', {}, h('b', {}, p.name, p.console ? h('span', { class: 'pill ok pt-tag' }, t('pt.consoleTested')) : null, p.lighter ? h('span', { class: 'pill ok pt-tag' }, t('pt.lighterTag')) : null, p.risk ? h('span', { class: 'pill warn pt-tag' }, t('pt.riskTag')) : null),
+            p.desc ? h('p', { class: 'muted small' }, p.desc) : null,
+            p.risk ? h('p', { class: 'small pt-risk' }, t(`pt.risk.${p.risk}`)) : null,
+            p.author ? h('span', { class: 'muted small pt-by' }, t('pt.by', { a: p.author })) : null));
       }));
       const autoCb = h('input', { type: 'checkbox', checked: auto, onchange: () => { auto = autoCb.checked; savePrefs(match); } });
       // ruta del juego (para abrirlo o reiniciarlo con los parches): la de la ficha o la de la biblioteca

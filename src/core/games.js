@@ -246,6 +246,19 @@ class Art {
     return out;
   }
 
+  /** Buscar juegos por nombre en XboxUnity (para dar caratula a homebrew o a juegos sin TitleID conocido). */
+  async search(q) {
+    const r = await getJson(`https://xboxunity.net/Resources/Lib/TitleList.php?page=0&count=24&search=${encodeURIComponent(String(q).slice(0, 60))}&sort=3&direction=1&category=0&filter=0`, { timeout: 10000 });
+    return (r.Items || []).filter((i) => Number(i.Covers) > 0).map((i) => ({ titleId: String(i.TitleID).toUpperCase(), name: i.Name, covers: Number(i.Covers) || 0, type: i.TitleType }));
+  }
+
+  /** Caratula propia (imagen elegida por el usuario) para la app. */
+  async setCustom(tid, buf) {
+    await fs.mkdir(this.dir, { recursive: true });
+    await fs.writeFile(this.file(tid, 'cover_hd.jpg'), buf);
+    await fs.rm(this.file(tid, 'cover_hd.jpg') + '.none', { force: true });
+  }
+
   /** Todas las caratulas de XboxUnity para un juego (variantes): oficiales primero, despues las mejor valoradas. */
   async variants(tid) {
     const info = await getJson(`https://xboxunity.net/Resources/Lib/CoverInfo.php?titleid=${tid}`, { timeout: 10000 });

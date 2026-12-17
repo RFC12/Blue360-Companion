@@ -88,8 +88,9 @@ class AchievementWatcher {
         const listing = await xbdm.dirlist(host, p.folder).catch(() => []);
         const meta = listing.find((f) => f.name === p.file);
         const changed = !meta || meta.changed !== p.changed || meta.size !== p.size;
-        // se relee si el archivo cambio, al cambiar de juego, o cada 30 s por si la fecha no se actualiza
-        if (!(changed || titleChanged || Date.now() - p.readAt > 30000) && p.last && p.last.titleId === titleId) { result.push(p.last); continue; }
+        // se relee si el archivo cambio, al cambiar de juego, o cada 2 min por si la fecha no se actualiza
+        // (leer el perfil entero mientras se juega es lo unico que medimos que roza los FPS: un bajon de 30 a 25 en Bulletstorm)
+        if (!(changed || titleChanged || Date.now() - p.readAt > 120000) && p.last && p.last.titleId === titleId) { result.push(p.last); continue; }
         let pkg;
         try { pkg = new StfsReader(await xbdm.getFile(host, p.path, { timeout: 20000 })); } catch (e) {
           result.push({ xuid: p.xuid, gamertag: p.gamertag || p.xuid, titleId, error: e.message });

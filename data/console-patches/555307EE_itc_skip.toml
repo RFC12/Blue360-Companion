@@ -1,0 +1,6 @@
+# XPatch360 converter fix - Import Tuner Challenge (all versions)
+# skip = true: the converter does not convert any Xenia patch file of this title id.
+# Reason: the only Xenia patch ("Fix blackscreen after returning to menu") is a fix for fast PC CPUs,
+# not needed on a real console. No FPS patch possible: the game logic runs a fixed time step per frame.
+title_id = "555307EE"
+skip = true

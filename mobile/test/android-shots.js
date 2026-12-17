@@ -164,6 +164,27 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   else console.log('variante en Aurora OK');
   await sleep(800);
   await shotFull('8e-variante-puesta');
+  // selector sin variantes: buscador, "usar una imagen mia" y consejos de tamaño
+  await page.evaluate(() => { App.pickCoverVariant('1CED2911', 'GAMEBOY'); });
+  await page.waitForSelector('.var-search input', { timeout: 10000 }).catch(() => errors.push('el selector de caratulas no tiene buscador'));
+  await page.evaluate(() => { const d = document.querySelector('.var-tips'); if (d) d.open = true; });
+  await sleep(600);
+  await page.screenshot({ path: path.join(outDir, '8f-selector-buscar.png') });
+  const pick = await page.evaluate(() => ({ own: !!document.querySelector('#sheet [data-own], #sheet .var-own') || [...document.querySelectorAll('#sheet button')].some((b) => /imagen m/i.test(b.textContent)), w: document.querySelector('#sheet').scrollWidth, vw: innerWidth }));
+  if (!pick.own) errors.push('el selector no ofrece usar una imagen propia');
+  if (pick.w > pick.vw + 1) errors.push(`el selector es mas ancho que el movil (${pick.w})`);
+  await page.evaluate(() => document.querySelector('#sheet').close());
+  await sleep(400);
+  // ficha de un juego en el movil: nada se sale por la derecha
+  await page.evaluate(() => App.go('games'));
+  await sleep(1200);
+  await page.evaluate(() => { const c = document.querySelector('button.game'); if (c) c.click(); });
+  await sleep(1500);
+  await page.screenshot({ path: path.join(outDir, '8g-ficha-movil.png') });
+  const det = await page.evaluate(() => { const b = document.querySelector('#sheetBody'); return b ? { w: b.scrollWidth, cw: b.clientWidth } : null; });
+  if (!det) errors.push('no se abrio la ficha del juego');
+  else if (det.w > det.cw + 1) errors.push(`la ficha del juego se sale por la derecha (${det.w} > ${det.cw})`);
+  await page.evaluate(() => document.querySelector('#sheet').close());
   // modo consola (con teclado: flecha derecha, pestaña siguiente)
   await page.evaluate(() => App.go('games'));
   await sleep(1200);
