@@ -18,6 +18,8 @@ const os = require('os');
 
 const LINK_VERSION = 1;
 const PORT = Number(process.env.COMPANION_LINK_PORT) || 36360; // la variable solo la usan las pruebas
+const DISCOVERY_PORT = Number(process.env.COMPANION_LINK_DISCOVERY) || 36361;
+const DISCOVER_MSG = '360C-DISCOVER 1';
 const CODE_TTL = 5 * 60 * 1000;
 const MODES = ['independent', 'synced', 'mirror'];
 // que eventos de la interfaz se comparten en cada modo (los de datos siempre)
@@ -72,6 +74,7 @@ class LinkServer {
       this.wss.once('error', (e) => { this.wss = null; reject(e.code === 'EADDRINUSE' ? new Error(`El puerto ${this.port} ya esta en uso: cierra la otra copia de la app`) : e); });
     });
     this.wss.on('connection', (ws, req) => this._accept(ws, req));
+    await this._startDiscovery();
     this.log(`enlace: escuchando en ${lanAddresses().join(', ') || 'localhost'}:${this.port}`);
     return this.info();
   }
@@ -80,7 +83,29 @@ class LinkServer {
     for (const p of this.peers.values()) try { p.ws.close(1001, 'apagado'); } catch (_) { /* nada */ }
     this.peers.clear();
     this.wss.close(); this.wss = null;
+    if (this.udp) { try { this.udp.close(); } catch (_) { /* nada */ } this.udp = null; }
     this.onPeers(this.peerList());
+  }
+  /** Responde a los moviles que buscan PCs en la red local (difusion UDP). No revela nada que no sea necesario. */
+  _startDiscovery() {
+    if (this.udp) return Promise.resolve();
+    const dgram = require('dgram');
+    const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    sock.on('error', (e) => { this.log(`enlace: busqueda automatica no disponible (${e.message})`); try { sock.close(); } catch (_) { /* nada */ } if (this.udp === sock) this.udp = null; });
+    sock.on('message', (buf, rinfo) => {
+      if (!isLan(rinfo.address) || buf.toString('utf8').trim() !== DISCOVER_MSG) return;
+      const reply = JSON.stringify({ app: '360c', v: LINK_VERSION, id: this.id, name: this.name, port: this.port, addresses: lanAddresses() });
+      sock.send(reply, rinfo.port, rinfo.address);
+    });
+    this.udp = sock;
+    const port = process.env.COMPANION_LINK_DISCOVERY !== undefined ? Number(process.env.COMPANION_LINK_DISCOVERY) : DISCOVERY_PORT;
+    return new Promise((resolve) => { sock.once('listening', resolve); sock.once('error', resolve); sock.bind(port); });
+  }
+  /** Enlace para el codigo QR: direcciones, puerto, codigo y nombre del PC. */
+  pairUri() {
+    if (!this.code || Date.now() - this.codeAt >= CODE_TTL) this.newCode();
+    const q = new URLSearchParams({ h: (lanAddresses().length ? lanAddresses() : ['127.0.0.1']).join(','), p: String(this.port), c: this.code, n: this.name, i: this.id });
+    return `companion360://link?${q}`;
   }
   newCode() {
     this.code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
@@ -167,6 +192,41 @@ class LinkServer {
  * Cliente del movil. store: { get(): { host, token } | null, set(v) }. Reconecta solo con espera progresiva
  * (1, 2, 4... hasta 15 s) mientras haya vinculacion.
  */
+/** Busca PCs con 360 Companion en la red local (difusion UDP). Devuelve [{ id, name, port, host, addresses }]. */
+function discover({ timeout = 1500, port = DISCOVERY_PORT, targets = ['255.255.255.255'] } = {}) {
+  const dgram = require('dgram');
+  return new Promise((resolve) => {
+    const found = new Map();
+    const sock = dgram.createSocket('udp4');
+    const done = () => { try { sock.close(); } catch (_) { /* nada */ } resolve([...found.values()]); };
+    sock.on('error', done);
+    sock.on('message', (buf, rinfo) => {
+      try {
+        const r = JSON.parse(buf.toString('utf8'));
+        if (r.app !== '360c' || !isLan(rinfo.address)) return;
+        found.set(r.id, { id: r.id, name: r.name, port: r.port, v: r.v, host: rinfo.address.replace(/^::ffff:/, ''), addresses: r.addresses || [] });
+      } catch (_) { /* no es nuestro */ }
+    });
+    sock.bind(0, () => {
+      try { sock.setBroadcast(true); } catch (_) { /* nada */ }
+      const msg = Buffer.from(DISCOVER_MSG);
+      for (const t of targets) sock.send(msg, port, t, () => {});
+      setTimeout(done, timeout);
+    });
+  });
+}
+/** Lee el enlace del QR del PC: { hosts, port, code, name, id } o null. */
+function parsePairUri(uri) {
+  try {
+    const u = new URL(String(uri).trim());
+    if (u.protocol !== 'companion360:' || u.hostname !== 'link') return null;
+    const hosts = (u.searchParams.get('h') || '').split(',').filter((x) => isLan(x));
+    const code = u.searchParams.get('c') || '';
+    if (!hosts.length || !/^\d{6}$/.test(code)) return null;
+    return { hosts, port: Number(u.searchParams.get('p')) || PORT, code, name: u.searchParams.get('n') || 'PC', id: u.searchParams.get('i') || null };
+  } catch (_) { return null; }
+}
+
 class LinkClient {
   constructor({ id, name, store, onEvent = () => {}, onStatus = () => {}, port = PORT, log = () => {} }) {
     Object.assign(this, { id, name, store, onEvent, onStatus, port, log });
@@ -202,8 +262,8 @@ class LinkClient {
         if (!msg || msg.v !== LINK_VERSION) return;
         if (msg.type === 'welcome') {
           opened = true; this.retry = 0; this.peerName = msg.data.name; this.mode = msg.data.mode || this.mode;
-          if (msg.data.token) this.store.set({ host, token: msg.data.token });
-          else if (saved) this.store.set({ ...saved, host });
+          if (msg.data.token) this.store.set({ host, token: msg.data.token, serverId: msg.from });
+          else if (saved) this.store.set({ ...saved, host, serverId: msg.from });
           this._set('connected'); resolve();
           return;
         }
@@ -221,7 +281,16 @@ class LinkClient {
         if (s && s.token) {
           const wait = Math.min(15000, 1000 * 2 ** this.retry++);
           this._set('waiting', this.error);
-          this.timer = setTimeout(() => this._open({ host: s.host }).catch(() => {}), wait);
+          this.timer = setTimeout(async () => {
+            // si el PC cambio de direccion (DHCP), se busca en la red por su id y se sigue con la nueva
+            let host2 = s.host;
+            if (this.retry >= 2 && s.serverId) {
+              const pcs = await discover({ timeout: 1200 }).catch(() => []);
+              const me = pcs.find((p) => p.id === s.serverId);
+              if (me && me.host !== s.host) { host2 = me.host; this.store.set({ ...s, host: host2 }); this.log(`enlace: el PC ahora esta en ${host2}`); }
+            }
+            this._open({ host: host2 }).catch(() => {});
+          }, wait);
         } else this._set('off', this.error);
       });
       ws.on('error', (e) => { if (!this.error) this.error = e.code === 'ECONNREFUSED' ? 'El PC no responde: abre 360 Companion en el PC y activa el enlace' : e.message; });
@@ -237,4 +306,4 @@ class LinkClient {
   }
 }
 
-module.exports = { LinkServer, LinkClient, LINK_VERSION, PORT, MODES, sharedIn, isLan, lanAddresses, hashToken };
+module.exports = { discover, parsePairUri, DISCOVERY_PORT, LinkServer, LinkClient, LINK_VERSION, PORT, MODES, sharedIn, isLan, lanAddresses, hashToken };

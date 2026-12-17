@@ -36,6 +36,9 @@ class StfsReader {
     this.contentType = buf.readUInt32BE(0x344);
     this.titleId = buf.readUInt32BE(0x360).toString(16).toUpperCase().padStart(8, '0');
     this.displayName = utf16be(buf, 0x411, 0x80);
+    // miniatura de la cabecera: en un perfil es la imagen de jugador (gamerpic), PNG de 64x64
+    const thumbLen = buf.readUInt32BE(0x1712);
+    this.thumbnail = thumbLen > 8 && thumbLen <= 0x4000 ? buf.subarray(0x171a, 0x171a + thumbLen) : null;
     const sep = buf[0x37b];
     this.blockSeparation = sep;
     this.sex = (~sep) & 1; // 0 = female (tablas de 1 bloque), 1 = male (2 bloques)

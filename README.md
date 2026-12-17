@@ -28,13 +28,20 @@
 
 **360 Performance.** Página *rendimiento* con los FPS del juego en tiempo real, frame time, 1% y 0.1% low, percentiles y tirones; gráfica de cada fotograma, benchmark con CSV y ventana flotante siempre visible en PC. Los datos los mide [XenonFPS](https://github.com/pookatv/XenonFPS) (MIT) dentro de la consola —la app lo descarga, comprueba su SHA-256 y lo añade a DashLaunch— y se leen por xbdm. El contador en la tele tiene 4 modos (RS + cruceta). Cómo se mide: [docs/PERFORMANCE_PROTOCOL.md](docs/PERFORMANCE_PROTOCOL.md).
 
-**Parches de FPS y gráficos.** En la ficha de cada juego (filtro *Con parches*) y en *rendimiento*, los parches de [Xenia Canary](https://github.com/xenia-canary/game-patches): FPS desbloqueados, sin desenfoque de movimiento, mejor filtrado, etc. Antes de aplicar nada, la app comprueba que tu copia es exactamente la versión de cada parche: calcula el mismo hash de módulo que Xenia, descifrando y descomprimiendo el `.xex` ella misma, sin xextool. Hay dos formas:
-- **Aplicar en el juego**: escribe los parches en la memoria del juego en marcha por xbdm, sin tocar archivos. Vale para juegos de carpeta, GOD, Arcade y juegos con actualización, porque la versión se comprueba leyendo el código en memoria (unos 20 s). Puede repetirse sola cada vez que abres el juego.
-- **Crear copia con parches**: un `.xex` nuevo sin cifrar junto al original, como el que dejan xextool o Mod XEX. Solo en juegos de carpeta.
+**Parches de FPS y gráficos.** En la ficha de cada juego (filtro *Con parches*) y en *rendimiento*, los parches de [Xenia Canary](https://github.com/xenia-canary/game-patches): FPS desbloqueados, sin desenfoque de movimiento, mejor filtrado, etc. Antes de aplicar nada, la app comprueba que tu copia es exactamente la versión de cada parche: calcula el mismo hash de módulo que Xenia, descifrando y descomprimiendo el `.xex` ella misma, sin xextool.
+- **Jugar con parches** (recomendado). En juegos de carpeta abre una copia del juego con los parches ya escritos (`default parches.xex`, junto al original, que no se toca): funcionan desde el primer instante y la app no toca la memoria del juego. Probado en una consola real con Red Dead Redemption y Unlock FPS: 60 FPS estables. En GOD y Arcade los parches se escriben cuando el juego ya ha arrancado.
+- **Aplicar ya, sin reiniciar**: escribe los parches en la memoria del juego en marcha por xbdm. Algunos parches solo funcionan desde el arranque.
+- La app nunca pausa el juego ni le pregunta nada a la consola mientras un juego arranca: en las pruebas, eso llegaba a congelar la consola entera.
 
 Cómo funciona: [docs/PATCHES.md](docs/PATCHES.md).
 
 **Trucos (trainers).** Pestaña *Trucos* en la tienda y filtro *Con trucos* en Juegos, con los trainers del [Aurora JTAG/RGH Trainer Pack](https://github.com/StonedModder/Aurora-JTAG-RGH-Trainer-Pack-Repository) de StonedModder. Se descargan de su repositorio al instalarlos (no van en la app) y se copian a la carpeta de trainers de Aurora; en la consola se activan desde el menú de trainers de Aurora (Y sobre el juego). Úsalos solo sin conexión a Xbox Live.
+
+**Trucos para todos tus juegos.** Con un botón se instalan (o actualizan) los trucos de todos tus juegos que los tengan: los de tu biblioteca y los que Aurora tiene en su base de datos. Filtros: sin instalar, instalados y con versión nueva. Quedan desactivados hasta que los eliges en Aurora.
+
+**Carátulas de Aurora.** *Consola → Carátulas de Aurora* lista los juegos de la base de datos de Aurora y marca los que no tienen carátula. Pon la de XboxUnity, elige entre sus **variantes** (región, edición, Platinum Hits…), sube una imagen tuya o **pon todas las que faltan de una vez**. Se escriben en el formato de Aurora (`GC<TitleID>.asset`, DXT de 900×600, comprobado contra Aurora Asset Editor) y de cada archivo que se cambia queda copia en el PC. *Carátulas y trucos para todo* (en Inicio) hace las dos cosas en un paso. En Android las carátulas también se ven en toda la app.
+
+**Enlace en tiempo real PC ↔ móvil.** Vincula la app de Android con la del PC con un código de 6 cifras (*Ajustes → Enlace*). Tres modos: *independiente* (se comparten carátulas, biblioteca y trucos), *sincronizado* (además el juego elegido, la ficha, la categoría y la búsqueda) y *espejo* (además la sección y el desplazamiento, ajustado a cada pantalla). Solo funciona en tu red local; el PC guarda únicamente el hash del token de cada móvil.
 
 **Conexión automática.** Al abrirse, la app entra sola en tu consola guardada, aunque estés dentro de un juego. Se desactiva con una casilla.
 
@@ -58,7 +65,7 @@ Cada archivo se sube como `.part` y se renombra al terminar, así una copia cort
 
 **Blue360.** Mapa de memoria de los plugins de `launch.ini` (qué plugins chocan y cuál no arrancará), instalación del plugin con respaldo previo, registros con búsqueda y respaldos con restauración exacta.
 
-**Actualizaciones.** Al abrir, la app avisa si hay una versión nueva y muestra sus novedades. La versión instalada se descarga, se instala y se vuelve a abrir sola. La portable avisa y abre la descarga.
+**Actualizaciones.** Al abrir, la app avisa si hay una versión nueva y muestra sus novedades. La versión instalada se descarga, se instala y se vuelve a abrir sola. La portable avisa y abre la descarga. En Android el APK nuevo se descarga dentro de la app y se abre el instalador de Android.
 
 **Temas.** Xbox 360 (verde), NXE (claro), Medianoche, Blue360 y Alto contraste. Las animaciones y los efectos 3D se pueden apagar, y la app respeta el modo de movimiento reducido de Windows.
 
@@ -130,3 +137,14 @@ xvfb-run npm run e2e       # la app Electron real de punta a punta, con capturas
 - Trainers: [Aurora JTAG/RGH Trainer Pack](https://github.com/StonedModder/Aurora-JTAG-RGH-Trainer-Pack-Repository) de StonedModder y los autores de cada trainer. Se descargan de su repositorio, no se incluyen.
 - [basic-ftp](https://github.com/patrickjuchli/basic-ftp) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT), [Electron](https://www.electronjs.org/) (MIT) y la fuente [Selawik](https://github.com/microsoft/Selawik) (OFL 1.1).
 - Proyecto independiente, sin relación con Microsoft. Xbox y Xbox 360 son marcas de Microsoft.
+
+## English
+
+360 Companion manages an Xbox 360 RGH/JTAG from Windows and Android: game library with covers, one-tap game switching, live achievements, FTP file manager, installer for GOD/XEX/Title Updates/DLC, Aurora themes and homebrew store, FPS monitor (XenonFPS) and Xenia patches.
+
+New in 2.5:
+- **Play with patches** opens a copy of the game with the patches already written in (`default parches.xex`, next to the untouched original), so no memory is touched while the game boots. Tested on real hardware: Red Dead Redemption with Unlock FPS at a steady 60 FPS. The app no longer pauses the game or queries modules while a game is booting, which could freeze the whole console.
+- **Aurora covers**: list the games in Aurora's database, add the XboxUnity cover or one of its variants, your own image, or every missing cover at once. Covers are written as Aurora's own `GC<TitleID>.asset` (900×600 DXT, checked against Aurora Asset Editor), with a backup of every replaced file.
+- **Cheats for all your games** in one go (installed off; Aurora loads them only when you pick them).
+- **Real-time PC ↔ phone link**: pair with a 6-digit code; independent, synced and mirror modes; local network only.
+- Android: real covers everywhere, in-app updates from GitHub Releases, compact layout.

@@ -90,3 +90,24 @@ test('en modo independiente no se comparte la navegacion; desvincular corta la c
   assert.ok(await until(() => client.status().state !== 'connected'));
   client.close(); server.stop();
 });
+
+test('busqueda automatica (UDP) y enlace del QR', async () => {
+  const { discover, parsePairUri } = require('../src/core/link');
+  const { server, client } = pair();
+  process.env.COMPANION_LINK_DISCOVERY = '0';
+  await server.start();
+  const udpPort = server.udp && server.udp.address().port;
+  const found = await discover({ timeout: 600, port: udpPort, targets: ['127.0.0.1'] });
+  assert.strictEqual(found.length, 1, 'encuentra el PC');
+  assert.strictEqual(found[0].name, 'PC-prueba');
+  assert.strictEqual(found[0].port, server.port);
+  // QR: direcciones de red local, puerto y codigo de un solo uso
+  const uri = server.pairUri();
+  const q = parsePairUri(uri);
+  assert.ok(q && /^\d{6}$/.test(q.code) && q.port === server.port);
+  assert.strictEqual(parsePairUri('https://evil.example/?c=123456'), null);
+  assert.strictEqual(parsePairUri('companion360://link?h=8.8.8.8&c=123456'), null, 'solo direcciones de red local');
+  await client.pair('127.0.0.1', q.code);
+  assert.strictEqual(client.status().state, 'connected');
+  client.close(); server.stop();
+});

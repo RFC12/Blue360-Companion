@@ -57,9 +57,10 @@ contextBridge.exposeInMainWorld('companion', {
   perf: { start: () => call('perf:start'), stop: () => call('perf:stop'), reset: () => call('perf:reset'), benchStart: (o) => call('perf:benchStart', o), benchStop: () => call('perf:benchStop'), benchList: () => call('perf:benchList'), benchCsv: (id) => call('perf:benchCsv', id), install: () => call('perf:installXenonFps'), mini: () => call('perf:mini'), on: (f) => on('perf', f), onBench: (f) => on('perf:bench', f) },
   link: {
     status: () => call('link:status'), enable: (on) => call('link:enable', on), code: () => call('link:code'), pair: (o) => call('link:pair', o),
-    unpair: (d) => call('link:unpair', d), mode: (m) => call('link:mode', m), emit: (type, data) => call('link:emit', { type, data }),
+    unpair: (d) => call('link:unpair', d), discover: () => call('link:discover'), qr: () => call('link:qr'), pairUri: (u) => call('link:pairUri', u), mode: (m) => call('link:mode', m), emit: (type, data) => call('link:emit', { type, data }),
     onEvent: (f) => on('link:event', f), onStatus: (f) => on('link:status', f),
   },
+  profile: { list: () => call('profile:list'), game: (o) => call('profile:game', o) },
   trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t), loaded: (t) => call('trainers:loaded', t), installAll: (o) => call('trainers:installAll', o), cancelAll: () => call('trainers:cancelAll'), onBulk: (f) => on('trainersBulk', f) },
   achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },

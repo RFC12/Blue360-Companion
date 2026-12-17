@@ -55,7 +55,7 @@ public class MainActivity extends BridgeActivity {
 `);
 const manifestPath = path.join(APP, 'src', 'main', 'AndroidManifest.xml');
 let mf = fs.readFileSync(manifestPath, 'utf8');
-if (!mf.includes('REQUEST_INSTALL_PACKAGES')) mf = mf.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');
+if (!mf.includes('REQUEST_INSTALL_PACKAGES')) mf = mf.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />');
 if (!mf.includes('REQUEST_INSTALL_PACKAGES')) throw new Error('No se pudo anadir el permiso de instalar actualizaciones al manifiesto');
 fs.writeFileSync(manifestPath, mf);
 

@@ -10,7 +10,7 @@
  */
 const xbdm = require('./xbdm');
 const { StfsReader } = require('./stfsread');
-const { parseGpd, imageUri } = require('./gpd');
+const { parseGpd, parseTitles, imageUri } = require('./gpd');
 
 const PROFILE_DASH = 'FFFE07D1';
 const PROFILE_TYPE = '00010000';
@@ -140,4 +140,57 @@ class AchievementWatcher {
   }
 }
 
-module.exports = { AchievementWatcher, DASH_TITLES };
+/**
+ * Perfiles de la consola con su imagen de jugador, gamerscore y juegos jugados (solo lectura, por xbdm).
+ * Se cachea por fecha del archivo: si el perfil no cambio, no se vuelve a descargar.
+ */
+const profileCache = new Map();
+async function readProfiles(host, { drives = ['Hdd1'] } = {}) {
+  const w = new AchievementWatcher({ host: () => host, onUnlock: () => {}, drives });
+  const list = await w.findProfiles(host);
+  const out = [];
+  for (const p of list) {
+    const listing = await xbdm.dirlist(host, p.folder).catch(() => []);
+    const meta = listing.find((f) => f.name === p.file) || {};
+    const key = `${p.path}|${meta.changed}|${meta.size}`;
+    let pkg = profileCache.get(p.path);
+    if (!pkg || pkg.key !== key) {
+      try { pkg = { key, stfs: new StfsReader(await xbdm.getFile(host, p.path, { timeout: 30000 })) }; } catch (e) { out.push({ xuid: p.xuid, error: e.message }); continue; }
+      profileCache.set(p.path, pkg);
+    }
+    const st = pkg.stfs;
+    const dash = st.find(`${PROFILE_DASH}.gpd`);
+    let titles = [];
+    try { titles = dash ? parseTitles(st.read(dash)) : []; } catch (_) { titles = []; }
+    titles = titles.filter((t) => !DASH_TITLES.has(t.titleId));
+    out.push({
+      xuid: p.xuid, gamertag: st.displayName || p.xuid,
+      gamerpic: st.thumbnail ? imageUri(st.thumbnail) : null,
+      gamerscore: titles.reduce((n, t) => n + t.gamerscore, 0),
+      achievements: titles.reduce((n, t) => n + t.unlocked, 0),
+      titles: titles.map((t) => ({ ...t, lastPlayed: t.lastPlayed ? t.lastPlayed.toISOString() : null })),
+    });
+  }
+  return out;
+}
+/** Logros de un juego en un perfil, con sus iconos. */
+async function readGameAchievements(host, xuid) {
+  for (const [path, pkg] of profileCache) if (path.includes(xuid)) return pkg.stfs;
+  await readProfiles(host);
+  for (const [path, pkg] of profileCache) if (path.includes(xuid)) return pkg.stfs;
+  return null;
+}
+async function gameAchievements(host, xuid, titleId) {
+  const st = await readGameAchievements(host, xuid);
+  if (!st) throw new Error('No se encontró ese perfil en la consola');
+  const e = st.find(`${titleId}.gpd`);
+  if (!e) return { titleId, played: false, list: [] };
+  const g = parseGpd(st.read(e));
+  return {
+    titleId, played: true, titleName: g.titleName, unlockedCount: g.unlockedCount, total: g.total, gamerscore: g.gamerscore, gamerscoreTotal: g.gamerscoreTotal,
+    tile: imageUri(g.images.get(0x8000)),
+    list: g.achievements.map((a) => ({ id: a.id, name: a.name, description: a.unlocked ? a.description : a.lockedDescription, gamerscore: a.gamerscore, unlocked: a.unlocked, unlockedAt: a.unlockedAt ? a.unlockedAt.toISOString() : null, icon: imageUri(g.images.get(a.imageId)) })),
+  };
+}
+
+module.exports = { AchievementWatcher, DASH_TITLES, readProfiles, gameAchievements };

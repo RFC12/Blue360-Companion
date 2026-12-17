@@ -478,6 +478,10 @@ const watcher = new AchievementWatcher({
 });
 watcher.start();
 handle('achievements:get', () => watcher.state);
+const achLib = require('../core/achievements');
+/** Perfiles: gamertag, imagen de jugador, gamerscore y juegos jugados. */
+handle('profile:list', () => { if (!ftp.target) throw new Error('No hay consola conectada'); return achLib.readProfiles(ftp.target.host); });
+handle('profile:game', ({ xuid, titleId }) => { if (!ftp.target) throw new Error('No hay consola conectada'); return achLib.gameAchievements(ftp.target.host, String(xuid), String(titleId).toUpperCase()); });
 handle('achievements:refresh', () => watcher.tick());
 
 /** La consola volvio tras un reinicio o apagado: sesion FTP nueva y datos en cache olvidados. */
@@ -1163,6 +1167,31 @@ handle('link:pair', async ({ host, code }) => {
   if (!link.isLan(host) && !/^[\w-]+(\.local)?$/.test(host)) throw new Error('La dirección del PC debe ser de tu red local (192.168..., 10..., ...)');
   await linkSide().pair(host, code);
   return linkStatus();
+});
+/** Busqueda automatica de PCs en la red local (desde el movil). */
+handle('link:discover', async () => {
+  if (P.name !== 'android') throw new Error('La busqueda se hace desde el movil');
+  return link.discover({ timeout: 1800 });
+});
+/** Codigo QR para vincular (en el PC): un SVG con direcciones, puerto y codigo. */
+handle('link:qr', async () => {
+  if (P.name === 'android') throw new Error('El QR lo muestra el PC');
+  const st = loadSettings(); if (!st.linkEnabled) { st.linkEnabled = true; saveSettings(st); }
+  await linkSide().start();
+  const uri = linkSide().pairUri();
+  const svg = await require('qrcode').toString(uri, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
+  return { svg, ...linkStatus() };
+});
+/** Vincular con lo leido del QR (en el movil): prueba cada direccion del PC. */
+handle('link:pairUri', async (uri) => {
+  if (P.name !== 'android') throw new Error('Se vincula desde el movil');
+  const q = link.parsePairUri(uri);
+  if (!q) throw new Error('Ese código QR no es de 360 Companion');
+  let last = null;
+  for (const host of q.hosts) {
+    try { await linkSide().pair(host, q.code); return linkStatus(); } catch (e) { last = e; }
+  }
+  throw last || new Error('No se pudo conectar con el PC');
 });
 handle('link:unpair', (device) => { if (P.name === 'android') linkSide().unpair(); else linkSide().unpair(device); return linkStatus(); });
 handle('link:mode', (mode) => { if (!link.MODES.includes(mode)) throw new Error('Modo no valido'); linkSide().emit('mode', { mode }); send('link:status', linkStatus()); return linkStatus(); });

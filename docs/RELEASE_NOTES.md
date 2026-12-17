@@ -1,4 +1,25 @@
-## 360 Companion 2.4.0
+## 360 Companion 2.5.0
+
+### Carátulas y trucos para todos tus juegos
+- **Carátulas y trucos para todo** (en Inicio y en *Carátulas de Aurora*): enseña los datos reales de tu consola y, con un paso, pone las carátulas que faltan e instala o actualiza los trucos de todos tus juegos.
+- Las carátulas se escriben en DXT como las de Aurora (640 KB en vez de 2,3 MB). El codificador se comprobó con las pruebas de Aurora Asset Editor y leyendo carátulas reales de Aurora. Una carátula de 900×600 se codifica en unos 50 ms.
+- Probado en la consola real: de 201 juegos en Aurora (más 7 del sistema), 14 ya tenían carátula buena y se respetaron. Se pusieron 186 carátulas nuevas (159 oficiales), cada una comprobada leyéndola de vuelta. Una no tiene carátula en XboxUnity. No hubo errores.
+- **Trucos para todos mis juegos**: instala o actualiza los trainers de todos tus juegos que los tengan, contando también los que Aurora tiene en su base de datos. Filtros: sin instalar, instalados y con versión nueva. En la consola real: 61 de tus juegos tienen trucos y ya estaban todos instalados y al día.
+
+### Enlace en tiempo real entre el PC y el móvil
+- Vincula el móvil con el PC en *Ajustes → Enlace* con un código de 6 cifras. El código vale 5 minutos y un solo uso. El PC solo guarda el hash del token, y en el móvil el token va cifrado con el almacén seguro de Android. Solo acepta conexiones de la red local.
+- Modos:
+  - **Independiente**: se comparten carátulas, biblioteca y trucos.
+  - **Sincronizado**: además, el juego elegido, la ficha abierta, la categoría y la búsqueda.
+  - **Espejo**: además, la sección y el desplazamiento. El desplazamiento se envía como "qué juego está arriba y qué parte se ve", así encaja en pantallas de tamaños distintos.
+- Los eventos no rebotan entre dispositivos ni se aplican dos veces. Si se corta, se reconecta solo con espera progresiva, y mide la latencia.
+- Medido en pruebas con la interfaz de Android simulada y el PC en el mismo equipo: el espejo PC → móvil se aplicó en 56 ms y el móvil → PC en 115 ms. Con dos equipos reales aún no está medido.
+
+### Más fiable
+- Los ajustes y la biblioteca se guardan de forma atómica: un cierre a medias no deja el archivo cortado.
+- 360 Performance ya no pregunta por los módulos mientras un juego arranca.
+
+## 360 Companion 2.4.0 (no publicada; incluida en la 2.5.0)
 
 ### Parches sin cuelgues de la consola
 - **Jugar con parches** en juegos de carpeta (.xex) abre una copia del juego con los parches ya escritos (`default parches.xex`, junto al original, que no se toca). Como no hay que tocar la memoria del juego, los parches funcionan desde el primer instante. Probado en la consola real con Red Dead Redemption y Unlock FPS: **60 FPS estables**, sin cuelgues, y vuelta a Aurora sin problemas.

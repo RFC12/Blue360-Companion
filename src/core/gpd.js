@@ -81,6 +81,37 @@ function parseGpd(buf) {
   };
 }
 
+/**
+ * Juegos jugados del GPD del panel (FFFE07D1.gpd del perfil): entradas del espacio "title".
+ * Formato (Free60 / Velocity): TitleID, logros totales, conseguidos, gamerscore total, conseguido, ..., ultima vez
+ * jugado (FILETIME en 0x20) y nombre (UTF-16BE en 0x28).
+ */
+function parseTitles(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 0x18 || buf.readUInt32BE(0) !== 0x58444246) throw new Error('No es un GPD (XDBF)');
+  const tableLen = buf.readUInt32BE(8);
+  const count = buf.readUInt32BE(12);
+  const freeLen = buf.readUInt32BE(16);
+  const dataStart = 0x18 + tableLen * 0x12 + freeLen * 8;
+  const out = [];
+  for (let i = 0; i < Math.min(count, tableLen); i++) {
+    const o = 0x18 + i * 0x12;
+    if (buf.readUInt16BE(o) !== NS.title || buf.readUInt32BE(o + 2) !== 0) continue;
+    const at = dataStart + buf.readUInt32BE(o + 10);
+    const len = buf.readUInt32BE(o + 14);
+    if (len < 0x2a || at + len > buf.length) continue;
+    const name = wstr(buf, at + 0x28).s;
+    out.push({
+      titleId: buf.readUInt32BE(at).toString(16).toUpperCase().padStart(8, '0'),
+      total: buf.readUInt32BE(at + 4), unlocked: buf.readUInt32BE(at + 8),
+      gamerscoreTotal: buf.readUInt32BE(at + 12), gamerscore: buf.readUInt32BE(at + 16),
+      lastPlayed: filetime(buf.readUInt32BE(at + 0x20), buf.readUInt32BE(at + 0x24)),
+      name,
+    });
+  }
+  out.sort((a, b) => (b.lastPlayed ? b.lastPlayed.getTime() : 0) - (a.lastPlayed ? a.lastPlayed.getTime() : 0));
+  return out;
+}
+
 /** PNG o JPEG de una imagen del GPD como data URI (o null). */
 function imageUri(img) {
   if (!img || img.length < 8) return null;
@@ -89,4 +120,4 @@ function imageUri(img) {
   return null;
 }
 
-module.exports = { parseGpd, imageUri, NS, UNLOCKED, UNLOCKED_ONLINE };
+module.exports = { parseGpd, parseTitles, imageUri, NS, UNLOCKED, UNLOCKED_ONLINE };
