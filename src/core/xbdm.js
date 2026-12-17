@@ -552,7 +552,9 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
     // si la consola rechaza el paquete (licencia, no existe) no tiene sentido probar mas formas
     const hard = (e) => { if (e.code === 'LICENSE' || e.code === 'NOT_FOUND') throw e; };
     r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device').catch(hard), waitMs))
-      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000))
+      // dentro de un juego la forma "unidad" contesta "no encontrado" aunque el paquete exista (consola real, 17-12):
+      // no es definitivo, se sigue con el paso por Aurora
+      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive').catch((e) => { if (e.code === 'LICENSE' || (e.code === 'NOT_FOUND' && !inGame)) throw e; }), 8000))
       || (fellToPanel ? await attempt('jrpc-content-panel', () => contentLaunch(host, ftpPath, 'device'), waitMs) : null);
   } else if (!inGame) {
     r = await fromPanel();
@@ -569,6 +571,13 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
   // Se pasa por Aurora (lo mismo que hace uno con el mando): se espera a que Aurora termine de cargar y se abre desde ahi.
   if (!r && inGame && !fellToPanel && home && (before.jrpc || state.jrpc)) {
     try {
+      // un paquete que de verdad no esta no justifica cerrar el juego
+      if (isPackage(ftpPath)) {
+        const parent = toConsolePath(ftpPath).replace(/\\[^\\]+$/, '');
+        const name = ftpPath.split('/').pop().toLowerCase();
+        const list = await dirlist(host, parent).catch(() => null);
+        if (list && !list.some((f) => f.name.toLowerCase() === name)) { const e = new Error('La consola no encuentra el paquete.'); e.code = 'NOT_FOUND'; throw e; }
+      }
       const h = typeof home === 'function' ? await home() : home;
       if (h) {
         tries.push('via-aurora');

@@ -41,6 +41,12 @@ function fakeConsole({ jrpc = true, start = 'Hdd1:\\Aurora 0.7b.2\\Aurora.xex' }
         else start(txt.slice(0, -1));
       }
       const k = c.match(/ord=599 .*params="A\\0\\A\\2\\7\/(\d+)\\([0-9A-F]+)\\7\/(\d+)\\([0-9A-F]+)\\"/);
+      if (k && jrpc && inGame && state.pkgInGameFail) {
+        // consola real (17-12): dentro de un juego la ruta de dispositivo no hace nada y la de unidad dice "no encontrado"
+        const pth = Buffer.from(k[2], 'hex').toString('latin1');
+        s.write(/^Hdd1:/i.test(pth) ? '200- 2\r\n' : '200- 0\r\n');
+        return;
+      }
       if (k && jrpc) {
         const pth = Buffer.from(k[2], 'hex').toString('latin1');
         const xex = Buffer.from(k[4], 'hex').toString('latin1');
@@ -242,5 +248,16 @@ test('juego que no suelta el control: pasa por Aurora y abre el nuevo desde alli
     const r = await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/Batman Arkham City/Default.xex', { waitMs: 2500, home: '/Hdd1/Aurora 0.7b.2/Aurora.xex' });
     assert.ok(r.tries.includes('via-aurora'), JSON.stringify(r.tries));
     assert.match(state.running, /Batman Arkham City/);
+  } finally { srv.close(); }
+});
+
+test('Arcade desde dentro de otro paquete: "no encontrado" falso, pasa por Aurora y lo abre', async () => {
+  const { srv, state } = await fakeConsole({ start: '\\Device\\Package_066381C0\\default.xex' });
+  state.pkg = true; state.pkgInGameFail = true;
+  const x = fresh();
+  try {
+    const r = await x.smartLaunch('127.0.0.1', '/Hdd1/Content/0000000000000000/58410847/000D0000/9F2DAA064D494AA8', { waitMs: 2500, home: '/Hdd1/Aurora 0.7b.2/Aurora.xex' });
+    assert.ok(r.tries.includes('via-aurora'), JSON.stringify(r.tries));
+    assert.match(state.running, /58410847/);
   } finally { srv.close(); }
 });
