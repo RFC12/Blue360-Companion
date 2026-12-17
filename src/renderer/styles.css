@@ -1069,3 +1069,20 @@ html.mini, html.mini body { background: var(--bg-1, #0b0f0b); overflow: hidden; 
   .stat { padding: 10px 12px; }
   .stat b, .stat strong { font-size: 26px; }
 }
+
+/* Caratulas de Aurora */
+.cov-list { display: flex; flex-direction: column; gap: 8px; }
+.cov-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); }
+.cov-thumb { width: 96px; height: 64px; border-radius: 6px; overflow: hidden; background: var(--bg-2); display: grid; place-items: center; color: var(--muted); }
+.cov-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cov-thumb svg { width: 22px; height: 22px; }
+.cov-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+.cov-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.cov-name .mono { font-size: 12px; }
+.cov-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .cov-row { grid-template-columns: 84px minmax(0, 1fr); }
+  .cov-thumb { width: 84px; height: 56px; }
+  .cov-actions { grid-column: 1 / -1; justify-content: stretch; }
+  .cov-actions .btn { flex: 1; justify-content: center; }
+}

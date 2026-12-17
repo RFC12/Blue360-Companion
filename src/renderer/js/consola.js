@@ -3,7 +3,7 @@
 (() => {
   const { api, h, t, call, icon } = App;
   // El audio por entrada de linea o capturadora es solo del PC
-  const TABS = [['info', 'cons.tInfo'], ['dashlaunch', 'cons.tDash'], ['skin', 'cons.tSkin'], ['audio', 'cons.tAudio']].filter(([k]) => !(App.isAndroid && k === 'audio'));
+  const TABS = [['info', 'cons.tInfo'], ['dashlaunch', 'cons.tDash'], ['skin', 'cons.tSkin'], ['covers', 'cons.tCovers'], ['audio', 'cons.tAudio']].filter(([k]) => !(App.isAndroid && k === 'audio'));
   let tab = 'info';
 
   function row(label, value, mono) { return h('div', { class: 'status-row' }, h('span', { class: 'muted' }, label), h('span', { class: mono ? 'mono' : '' }, value === null || value === undefined || value === '' ? '—' : value)); }
@@ -367,7 +367,7 @@
       cards.length ? h('div', { class: 'skin-grid' }, cards) : h('div', { class: 'empty' }, icon('palette'), h('h3', {}, t('cons.noSkins')), h('p', {}, t('cons.noSkinsSub'))));
   }
 
-  const SUB = { info: infoView, dashlaunch: dashView, skin: skinView, audio: () => App.audioView() };
+  const SUB = { info: infoView, dashlaunch: dashView, skin: skinView, covers: () => App.coversView(), audio: () => App.audioView() };
   App.views.consola = async (arg) => {
     if (arg && SUB[arg]) tab = arg;
     App.dropTarget = null;

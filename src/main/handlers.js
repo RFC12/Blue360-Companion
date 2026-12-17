@@ -576,6 +576,67 @@ async function auroraDir() {
   const ini = await activeIni();
   return catalog.findAurora(ftp, ini ? [ini.text] : []);
 }
+/* ---------- Caratulas de Aurora (.asset en Data/GameData) ---------- */
+const auroraArt = require('../core/auroraart');
+const auroraSql = () => { const init = require('sql.js'); return init({ locateFile: (f) => require.resolve(`sql.js/dist/${f}`) }); };
+async function auroraGameData() {
+  const dir = await auroraDir();
+  if (!dir) throw new Error('No se encontró la carpeta de Aurora en la consola');
+  return { dir, gameData: `${dir}/Data/GameData`, contentDb: `${dir}/Data/DataBases/Content.db` };
+}
+/** Juegos de Aurora (Content.db) y si ya tienen caratula. */
+handle('aurora:covers', async () => {
+  const { dir, gameData, contentDb } = await auroraGameData();
+  let list;
+  try { list = await auroraArt.contentGames(auroraSql, await ftp.download(contentDb)); } catch (e) {
+    if (e.code === 'FTP_OFFLINE') throw e;
+    throw new Error(`No se pudo leer la base de datos de Aurora (${e.message}). Abre Aurora una vez para que la cree.`);
+  }
+  const folders = new Map((await ftp.list(gameData).catch(() => [])).filter((i) => i.isDir).map((i) => [i.name.toUpperCase(), i.name]));
+  const out = [];
+  for (const g of list) {
+    const real = folders.get(g.folder.toUpperCase());
+    let cover = null;
+    if (real) {
+      const files = await ftp.list(`${gameData}/${real}`).catch(() => []);
+      const f = files.find((i) => !i.isDir && i.name.toUpperCase() === auroraArt.assetName('cover', g.titleId).toUpperCase());
+      if (f) cover = { size: f.size };
+    }
+    out.push({ ...g, folder: real || g.folder, hasCover: !!(cover && cover.size > auroraArt.DATA_START) });
+  }
+  out.sort((a, b) => Number(a.hasCover) - Number(b.hasCover) || a.name.localeCompare(b.name));
+  return { dir, games: out };
+});
+/** Caratula de Aurora de un juego como RGBA (solo las guardadas sin comprimir; las DXT devuelven { compressed }). */
+handle('aurora:coverGet', async ({ titleId, folder }) => {
+  const { gameData } = await auroraGameData();
+  const buf = await ftp.download(`${gameData}/${folder}/${auroraArt.assetName('cover', titleId)}`).catch(() => null);
+  if (!buf || !auroraArt.hasCover(buf)) return null;
+  const d = auroraArt.decodeArgb(buf);
+  if (!d) return { compressed: true };
+  return { width: d.width, height: d.height, rgba: d.rgba.toString('base64') };
+});
+/**
+ * Pone la caratula de un juego en Aurora. La imagen llega ya en RGBA (la interfaz la decodifica y la ajusta a 900x600,
+ * el tamano de caratula de Aurora). Se guarda una copia de la anterior en el PC. Aurora la muestra al volver a cargar
+ * la lista de juegos (o al reiniciarla).
+ */
+handle('aurora:coverSet', async ({ titleId, folder, width, height, rgba }) => {
+  if (!/^[0-9A-F]{8}$/i.test(titleId || '') || !/^[0-9A-F]{8}_[0-9A-F]{8}$/i.test(folder || '')) throw new Error('Juego de Aurora no válido');
+  const px = Buffer.from(rgba, 'base64');
+  const asset = auroraArt.buildAsset({ cover: auroraArt.encodeArgb(px, width, height) });
+  const { gameData } = await auroraGameData();
+  const target = `${gameData}/${folder}/${auroraArt.assetName('cover', titleId)}`;
+  const old = await ftp.download(target).catch(() => null);
+  if (old && old.length) { newBackupSession(`caratula_${titleId}`); await backupFile(auroraArt.assetName('cover', titleId), old, target); }
+  await ftp.mkdir(`${gameData}/${folder}`).catch(() => {});
+  await ftp.upload(target, asset);
+  const check = (await ftp.list(`${gameData}/${folder}`)).find((i) => !i.isDir && i.name.toUpperCase() === auroraArt.assetName('cover', titleId).toUpperCase());
+  if (!check || check.size !== asset.length) throw new Error('La caratula no quedó completa en la consola; vuelve a intentarlo');
+  ftp.log(`aurora: caratula de ${titleId} (${width}x${height}, ${asset.length} bytes) en ${target}${old ? ' (copia de la anterior en el PC)' : ''}`);
+  return { size: asset.length, replaced: !!(old && old.length) };
+});
+
 /** Vista previa de una skin instalada: la imagen mas grande de su .xzp (se guarda en el PC). */
 handle('aurora:preview', async ({ name, size }) => {
   const key = `${name.replace(/[^\w.-]/g, '_')}_${size}`;
@@ -1004,15 +1065,19 @@ async function patchFilesFor(titleId) {
   return out;
 }
 /** Descarga el .xex (por FTP; dentro de un juego por xbdm), lo descifra y descomprime y calcula el hash de Xenia. */
-async function xexImage(ftpPath) {
+async function xexImage(ftpPath, { allowXbdm = false } = {}) {
   const c = xexCache.get(ftpPath);
   if (c && Date.now() - c.at < 30 * 60 * 1000) return c;
-  // Solo por FTP. Leer un .xex entero por xbdm (getfile) y abrir despues ese juego, o leerlo mientras se juega,
-  // congelo la consola entera en las pruebas con Red Dead Redemption (17-12): nunca se hace.
-  let buf;
+  // Por FTP; por xbdm (getfile) solo si se pide y la consola esta en Aurora. Nunca con un juego abierto: ahi el
+  // FTP esta cerrado y se comprueba la memoria.
+  let buf = null;
   try { buf = await ftp.download(ftpPath); } catch (e) {
-    if (e.code === 'FTP_OFFLINE') { const x = new Error('Para comprobar el archivo del juego hace falta el FTP de Aurora (dentro de un juego está cerrado). Sal a Aurora o usa «Comprobar desde el juego».'); x.code = 'FTP_OFFLINE'; throw x; }
-    throw e;
+    if (e.code !== 'FTP_OFFLINE') throw e;
+    if (allowXbdm && ftp.target) {
+      const run = await xbdm.running(ftp.target.host).catch(() => null);
+      if (run && run.isDash) buf = await xbdm.getFile(ftp.target.host, xbdm.toConsolePath(ftpPath), { timeout: 300000, maxBytes: 256 * 1024 * 1024 });
+    }
+    if (!buf) { const x = new Error('Para comprobar el archivo del juego hace falta el FTP de Aurora (dentro de un juego está cerrado). Sal a Aurora o usa «Comprobar desde el juego».'); x.code = 'FTP_OFFLINE'; throw x; }
   }
   const { header, image } = xi.loadImage(buf);
   const hash = await xi.moduleHash(header, image, buf);
@@ -1162,8 +1227,27 @@ async function startPatched(gamePath, { file: filePath, ids, titleId = null, aut
   const sleep = (ms) => new Promise((q) => setTimeout(q, ms));
   const pkg = xbdm.isPackage(gamePath);
 
-  // 1. version y cambios, antes de abrir nada
-  let tid = titleId ? String(titleId).toUpperCase() : null;
+  // juego de carpeta (sin TU): se cierra el que este abierto, se hace (o se reutiliza) la copia con los parches y se
+  // abre la copia. Nada toca la memoria del juego.
+  const tidHint = titleId ? String(titleId).toUpperCase() : null;
+  if (!pkg && !(tidHint && await tuInstalled(tidHint))) {
+    const before0 = await xbdm.running(host).catch(() => null);
+    if (before0 && !before0.isDash) {
+      const h = await home();
+      if (!h) throw new Error('No se pudo cerrar el juego abierto (no se sabe dónde está Aurora). Sal a Aurora y vuelve a intentarlo.');
+      await xbdm.smartLaunch(host, h, {});
+      await sleep(3000);
+    }
+    const copy = await makePatchedCopy(gamePath, filePath, ids, { allowXbdm: true });
+    const prefC = patchPrefs()[copy.titleId];
+    savePatchPrefs(copy.titleId, { ...(prefC || {}), file: filePath, ids, auto: !!(auto || (prefC && prefC.auto)), hash: copy.hash, copy: copy.path });
+    const r = await xbdm.smartLaunch(host, copy.path, { home });
+    ftp.log(`parches: ${copy.titleId} abierto desde la copia con parches ${copy.path}`);
+    return { ...r, titleId: copy.titleId, writes: copy.writes, skipped: 0, atStart: true, paused: false, copy: copy.path };
+  }
+
+  // 1. version y cambios, antes de abrir nada (GOD/Arcade, o carpeta con TU)
+  let tid = tidHint;
   let img = null;
   if (!pkg) {
     // con FTP (en Aurora) se comprueba el archivo; sin FTP, la memoria (nunca se lee el .xex por xbdm)
@@ -1308,13 +1392,19 @@ handle('patches:auto', async (titleId) => {
  * Copia del .xex con los parches ya escritos, sin cifrar ni comprimir (como xextool), en la misma carpeta: el
  * original no se toca y la copia se abre desde la app o desde el explorador de Aurora.
  */
-handle('patches:copy', async ({ path: xexPath, file: filePath, ids, name } = {}) => {
+/**
+ * Copia del .xex con los parches ya escritos (sin cifrar ni comprimir), junto al original, que no se toca. Es la
+ * forma fiable de jugar con parches en la consola: se abre como un juego normal, sin tocar su memoria (comprobado en
+ * Red Dead Redemption con Unlock FPS: 60 FPS estables, cuando escribir en memoria al arrancar lo colgaba).
+ */
+async function makePatchedCopy(xexPath, filePath, ids, { name = null, allowXbdm = false } = {}) {
   if (!xexPath || xbdm.isPackage(xexPath)) throw new Error('La copia con parches solo se puede hacer con juegos de carpeta (.xex). Para GOD y Arcade usa "Aplicar en el juego".');
-  const x = await xexImage(xexPath);
+  ids = (ids || []).map(Number);
+  const x = await xexImage(xexPath, { allowXbdm });
   const file = (await patchFilesFor(x.header.titleId)).find((f) => f.path === filePath);
   if (!file) throw new Error('No se encontro ese archivo de parches');
   if (!file.hashes.includes(x.hash)) { const e = new Error(`Este .xex es otra version (hash ${x.hash}); el archivo de parches es para ${file.hashes.join(', ')}.`); e.code = 'PATCH_HASH'; throw e; }
-  const writes = patchesLib.writesFor(file, (ids || []).map(Number));
+  const writes = patchesLib.writesFor(file, ids);
   if (!writes.length) throw new Error('Elige al menos un parche');
   const image = Buffer.from(x.image);
   xi.applyToImage(image, x.header.base, writes);
@@ -1323,13 +1413,14 @@ handle('patches:copy', async ({ path: xexPath, file: filePath, ids, name } = {})
   const fname = patchesLib.copyName(name || xexPath.split('/').pop());
   const dest = `${dir}/${fname}`;
   try { await ftp.upload(dest, out); } catch (e) {
-    // dentro de un juego el FTP de Aurora esta cerrado: se envia por xbdm
+    // sin FTP (dentro de un juego, o recien vuelta a Aurora): se envia por xbdm
     if (e.code !== 'FTP_OFFLINE' || !ftp.target) throw e;
     await xbdm.sendFile(ftp.target.host, xbdm.toConsolePath(dest), out);
   }
   ftp.log(`parches: copia ${dest} (${out.length} bytes) con ${file.patches.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ')}`);
-  return { path: dest, name: fname, bytes: out.length };
-});
+  return { path: dest, name: fname, bytes: out.length, titleId: x.header.titleId, hash: x.hash, writes: writes.length };
+}
+handle('patches:copy', ({ path: xexPath, file: filePath, ids, name } = {}) => makePatchedCopy(xexPath, filePath, ids, { name }));
 
 return { ftp, loadSettings, saveSettings, handle, send };
 }

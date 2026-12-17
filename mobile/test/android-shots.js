@@ -17,6 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const [coversDir, outDir] = process.argv.slice(2);
 fs.mkdirSync(outDir, { recursive: true });
 
+const GAMES_N = 6;
 const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082b], ['Devil May Cry', 0x434307f8], ['Halo 3', 0x4d5307e6], ['Forza Motorsport 4', 0x4d530910], ['Bayonetta', 0x534507d6]];
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'x360s-'));
@@ -24,6 +25,17 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   put('Hdd1/launch.ini', '[Paths]\r\nDefault = Hdd:\\Aurora\\Aurora.xex\r\n[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\n');
   put('Hdd1/Aurora/Aurora.xex', xexWithTitle(0xffff0055));
   for (const [n, t] of GAMES) put(`Hdd1/Games/${n}/default.xex`, xexWithTitle(t));
+  // base de datos de Aurora con los juegos; uno ya con caratula
+  {
+    const init = require(path.join(ROOT, 'node_modules', 'sql.js'));
+    const SQL = await init({ locateFile: (f) => path.join(ROOT, 'node_modules', 'sql.js', 'dist', f) });
+    const db = new SQL.Database();
+    db.run('CREATE TABLE ContentItems (Id INTEGER, TitleId INTEGER, TitleName TEXT, MediaId INTEGER, DiscNum INTEGER)');
+    GAMES.forEach(([n, t], i) => db.run('INSERT INTO ContentItems VALUES (?, ?, ?, 0, 1)', [i + 1, t, n]));
+    put('Hdd1/Aurora/Data/DataBases/Content.db', Buffer.from(db.export()));
+    const art = require(path.join(ROOT, 'src', 'core', 'auroraart'));
+    put('Hdd1/Aurora/Data/GameData/4D53082D_00000001/GC4D53082D.asset', art.buildAsset({ cover: art.encodeArgb(Buffer.alloc(900 * 600 * 4, 200), 900, 600) }));
+  }
   const { server, port } = await start(root);
   let running = 'Hdd1:\\Games\\Gears of War 2\\default.xex';
   const xbdm = net.createServer((s) => { s.on('error', () => {}); s.write('201- connected\r\n'); s.on('data', (d) => {
@@ -112,6 +124,25 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
     const w = await page.evaluate(() => ({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth }));
     if (w.doc > w.vw + 1) errors.push(`la pantalla ${v} es mas ancha que el movil (${w.doc} > ${w.vw})`);
   }
+  // caratulas de Aurora: la lista y poner la de XboxUnity a un juego que no tiene
+  await page.evaluate(() => App.go('consola', 'covers'));
+  await page.waitForSelector('.cov-row', { timeout: 20000 }).catch(() => errors.push('no aparecio la lista de caratulas de Aurora'));
+  await sleep(1500);
+  await shotFull('8b-caratulas');
+  const rows = await page.evaluate(() => document.querySelectorAll('.cov-row').length);
+  if (rows !== GAMES_N) errors.push(`caratulas: ${rows} juegos en la lista (esperados ${GAMES_N})`);
+  await page.evaluate(() => { const r = [...document.querySelectorAll('.cov-row')].find((x) => /5454082B/.test(x.textContent)); r.querySelector('.cov-actions .btn').click(); });
+  const gc = path.join(root, 'Hdd1/Aurora/Data/GameData/5454082B_00000002/GC5454082B.asset');
+  for (let i = 0; i < 30 && !fs.existsSync(gc); i++) await sleep(500);
+  await sleep(800);
+  if (!fs.existsSync(gc)) errors.push('la caratula no se subio a la consola');
+  else {
+    const art = require(path.join(ROOT, 'src', 'core', 'auroraart'));
+    const info = art.inspectAsset(fs.readFileSync(gc));
+    if (!info || !info[2] || info[2].width !== 900 || info[2].height !== 600) errors.push('la caratula subida no es un .asset 900x600: ' + JSON.stringify(info));
+    else console.log('caratula de Aurora OK:', fs.statSync(gc).size, 'bytes');
+  }
+  await shotFull('8c-caratula-puesta');
   // actualizacion dentro de la app
   await page.evaluate(() => App.checkUpdates({ silent: false }));
   await sleep(800);
