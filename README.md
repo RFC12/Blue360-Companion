@@ -41,7 +41,11 @@ Cómo funciona: [docs/PATCHES.md](docs/PATCHES.md).
 
 **Carátulas de Aurora.** *Consola → Carátulas de Aurora* lista los juegos de la base de datos de Aurora y marca los que no tienen carátula. Pon la de XboxUnity, elige entre sus **variantes** (región, edición, Platinum Hits…), sube una imagen tuya o **pon todas las que faltan de una vez**. Se escriben en el formato de Aurora (`GC<TitleID>.asset`, DXT de 900×600, comprobado contra Aurora Asset Editor) y de cada archivo que se cambia queda copia en el PC. *Carátulas y trucos para todo* (en Inicio) hace las dos cosas en un paso. En Android las carátulas también se ven en toda la app.
 
-**Enlace en tiempo real PC ↔ móvil.** Vincula la app de Android con la del PC con un código de 6 cifras (*Ajustes → Enlace*). Tres modos: *independiente* (se comparten carátulas, biblioteca y trucos), *sincronizado* (además el juego elegido, la ficha, la categoría y la búsqueda) y *espejo* (además la sección y el desplazamiento, ajustado a cada pantalla). Solo funciona en tu red local; el PC guarda únicamente el hash del token de cada móvil.
+**Modo consola.** Pantalla completa al estilo del panel de la Xbox 360 para usar con el mando (LB/RB, A, B, Y), con tus juegos, tus logros y acciones de la consola.
+
+**Perfil y logros.** Gamertag, imagen de jugador, gamerscore y los logros de cada juego con sus iconos, leídos del perfil de la consola (solo lectura). El perfil con la sesión iniciada lo bloquea la consola mientras está en uso.
+
+**Enlace en tiempo real PC ↔ móvil.** El móvil encuentra el PC solo en tu red; también se vincula escaneando el QR del PC o con la dirección y el código de 6 cifras (*Ajustes → Enlace*). Tres modos: *independiente* (se comparten carátulas, biblioteca y trucos), *sincronizado* (además el juego elegido, la ficha, la categoría y la búsqueda) y *espejo* (además la sección y el desplazamiento, ajustado a cada pantalla). Solo funciona en tu red local; el PC guarda únicamente el hash del token de cada móvil.
 
 **Conexión automática.** Al abrirse, la app entra sola en tu consola guardada, aunque estés dentro de un juego. Se desactiva con una casilla.
 
@@ -146,5 +150,6 @@ New in 2.5:
 - **Play with patches** opens a copy of the game with the patches already written in (`default parches.xex`, next to the untouched original), so no memory is touched while the game boots. Tested on real hardware: Red Dead Redemption with Unlock FPS at a steady 60 FPS. The app no longer pauses the game or queries modules while a game is booting, which could freeze the whole console.
 - **Aurora covers**: list the games in Aurora's database, add the XboxUnity cover or one of its variants, your own image, or every missing cover at once. Covers are written as Aurora's own `GC<TitleID>.asset` (900×600 DXT, checked against Aurora Asset Editor), with a backup of every replaced file.
 - **Cheats for all your games** in one go (installed off; Aurora loads them only when you pick them).
-- **Real-time PC ↔ phone link**: pair with a 6-digit code; independent, synced and mirror modes; local network only.
+- **Real-time PC ↔ phone link**: automatic discovery on the local network, QR code or manual pairing with a 6-digit code; independent, synced and mirror modes; local network only.
+- **Console mode**: full-screen, controller-driven view like the Xbox 360 dashboard. **Profile and achievements**: gamertag, gamerpic, gamerscore and every game's achievements with icons (read-only).
 - Android: real covers everywhere, in-app updates from GitHub Releases, compact layout.

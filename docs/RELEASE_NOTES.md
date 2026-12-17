@@ -6,7 +6,21 @@
 - Probado en la consola real: de 201 juegos en Aurora (más 7 del sistema), 14 ya tenían carátula buena y se respetaron. Se pusieron 186 carátulas nuevas (159 oficiales), cada una comprobada leyéndola de vuelta. Una no tiene carátula en XboxUnity. No hubo errores.
 - **Trucos para todos mis juegos**: instala o actualiza los trainers de todos tus juegos que los tengan, contando también los que Aurora tiene en su base de datos. Filtros: sin instalar, instalados y con versión nueva. En la consola real: 61 de tus juegos tienen trucos y ya estaban todos instalados y al día.
 
+### Modo consola, perfil y logros
+- **Modo consola**: botón de la tele, arriba, o el atajo de Inicio. Abre la app a pantalla completa al estilo del panel de la Xbox 360, para usarla con el mando del PC: LB/RB cambian de pestaña, la cruceta o el stick mueven, A abre, B sale e Y muestra la ficha. También funciona con teclado y pantalla táctil.
+  - Pestaña **Juegos**: tu biblioteca con el fondo de la carátula elegida.
+  - Pestaña **Logros**: tus juegos con su progreso.
+  - Pestaña **Consola**: volver a Aurora, FPS, perfil, carátulas y trucos, y reiniciar.
+- **Perfil y logros**: tu gamertag, la imagen de jugador, el gamerscore y los juegos jugados con su progreso. Al tocar un juego se ven todos sus logros con sus iconos.
+  - Se lee del perfil de la consola y es solo lectura.
+  - El gamertag sale del archivo Account del perfil, descifrado con la clave pública de los perfiles retail. No se usa nada de tu consola (ni KeyVault ni CPU key).
+  - Probado en la consola real: gamertag, imagen de jugador y 7 juegos leídos.
+  - Limitación: el perfil con la sesión iniciada lo tiene abierto la consola, que no deja leerlo mientras sigas dentro. La app lo explica.
+- Los avisos de logros en tiempo real ya estaban. No se puede dibujar el avatar 3D: lo genera el panel de la consola, y en el perfil solo están sus datos. Por eso se muestra la imagen de jugador.
+
 ### Enlace en tiempo real entre el PC y el móvil
+- **Búsqueda automática**: el móvil encuentra el PC en tu red local. También puedes **escanear el QR** que muestra el PC o escribir la dirección y el código **a mano**.
+- Si el PC cambia de dirección IP, el móvil lo vuelve a encontrar solo.
 - Vincula el móvil con el PC en *Ajustes → Enlace* con un código de 6 cifras. El código vale 5 minutos y un solo uso. El PC solo guarda el hash del token, y en el móvil el token va cifrado con el almacén seguro de Android. Solo acepta conexiones de la red local.
 - Modos:
   - **Independiente**: se comparten carátulas, biblioteca y trucos.
