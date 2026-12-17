@@ -261,3 +261,15 @@ test('Arcade desde dentro de otro paquete: "no encontrado" falso, pasa por Auror
     assert.match(state.running, /58410847/);
   } finally { srv.close(); }
 });
+
+test('lanzar va en un hilo del sistema para que la llamada termine y no llene la tabla del plugin', async () => {
+  const { srv, state } = await fakeConsole();
+  const x = fresh();
+  try {
+    await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/PROTOTYPE/default.xex', { waitMs: 3000 });
+    await x.smartLaunch('127.0.0.1', '/Hdd1/XPLAY 500/JUEGOSARCADE XBOX360/584108D1/000D0000/642E9DAF', { waitMs: 3000 });
+    const calls = state.cmds.filter((c) => /ord=(420|421|599) /.test(c));
+    assert.ok(calls.length >= 2);
+    assert.ok(calls.every((c) => / system module=/.test(c)), calls.join('\n'));
+  } finally { srv.close(); }
+});

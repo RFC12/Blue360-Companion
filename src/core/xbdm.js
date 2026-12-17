@@ -345,7 +345,7 @@ async function running(host) {
  */
 async function xamLaunch(host, ftpPath) {
   const dev = toDevicePath(ftpPath);
-  const cmd = `consolefeatures ver=2 type=0 module="xam.xex" ord=420 as=0 params="A\\0\\A\\2\\7/${dev.length + 1}\\${hexText(dev)}00\\1\\0\\"`;
+  const cmd = `consolefeatures ver=2 type=0 system module="xam.xex" ord=420 as=0 params="A\\0\\A\\2\\7/${dev.length + 1}\\${hexText(dev)}00\\1\\0\\"`;
   const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
     if (e.code === 'NO_XBDM') throw e;
     return { code: 200, text: 'cambiando' }; // al cerrarse el juego la respuesta puede no llegar
@@ -362,7 +362,7 @@ async function xamLaunch(host, ftpPath) {
 async function xamLaunchEx(host, ftpPath) {
   const dev = toDevicePath(ftpPath);
   const mnt = dev.replace(/\\[^\\]+$/, '');
-  const cmd = `consolefeatures ver=2 type=1 module="xam.xex" ord=421 as=0 params="A\\0\\A\\4\\7/${dev.length + 1}\\${hexText(dev)}00\\7/${mnt.length + 1}\\${hexText(mnt)}00\\1\\0\\1\\0\\"`;
+  const cmd = `consolefeatures ver=2 type=1 system module="xam.xex" ord=421 as=0 params="A\\0\\A\\4\\7/${dev.length + 1}\\${hexText(dev)}00\\7/${mnt.length + 1}\\${hexText(mnt)}00\\1\\0\\1\\0\\"`;
   const r = await command(host, cmd, { timeout: 5000 }).catch((e) => {
     if (e.code === 'NO_XBDM') throw e;
     return { code: 200, text: 'cambiando' };
@@ -457,7 +457,7 @@ async function waitLanded(host, before, ms, target) {
 async function contentLaunch(host, ftpPath, form = 'device') {
   const p = form === 'device' ? toDevicePath(ftpPath) : toConsolePath(ftpPath);
   const xex = 'default.xex';
-  const cmd = `consolefeatures ver=2 type=1 module="xam.xex" ord=599 as=0 params="A\\0\\A\\2\\7/${p.length + 1}\\${hexText(p)}00\\7/${xex.length + 1}\\${hexText(xex)}00\\"`;
+  const cmd = `consolefeatures ver=2 type=1 system module="xam.xex" ord=599 as=0 params="A\\0\\A\\2\\7/${p.length + 1}\\${hexText(p)}00\\7/${xex.length + 1}\\${hexText(xex)}00\\"`;
   // Se espera la respuesta de la funcion (codigo Win32): si el juego arranca, el titulo cambia y el testigo caduca
   const r = await rpcResult(host, cmd, { timeout: 4000 }).catch((e) => {
     if (e.code === 'NO_XBDM') throw e;
