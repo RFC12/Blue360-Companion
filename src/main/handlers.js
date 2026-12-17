@@ -1147,8 +1147,9 @@ async function applyLive(filePath, ids) {
  * 1. Antes de abrir, se comprueba la version. Un .xex de carpeta se comprueba con su archivo (hash de Xenia del
  *    ejecutable en el disco); un GOD/Arcade, o un .xex con actualizacion (TU), con la memoria la primera vez y despues
  *    con los bytes originales guardados.
- * 2. Se abre el juego (o se reinicia si ya estaba abierto) y en cuanto su ejecutable esta en memoria se escriben los
- *    cambios, solo donde la memoria tiene exactamente los bytes originales.
+ * 2. Se abre el juego (o se reinicia si ya estaba abierto) y, ya en marcha, se escriben los cambios, solo donde la
+ *    memoria tiene exactamente los bytes originales. Nada de xbdm durante el arranque salvo lo justo para saber que
+ *    arranco: "modules" o "stop" en pleno arranque congelaron la consola.
  * 3. Unos segundos despues se comprueba que siguen puestos (algunos juegos rehacen parte de su codigo al arrancar).
  */
 async function startPatched(gamePath, { file: filePath, ids, titleId = null, auto = false } = {}) {
@@ -1200,25 +1201,24 @@ async function startPatched(gamePath, { file: filePath, ids, titleId = null, aut
     const h = await home();
     if (!h) throw new Error('No se pudo cerrar el juego abierto para reiniciarlo (no se sabe dónde está Aurora). Sal a Aurora y vuelve a intentarlo.');
     await xbdm.smartLaunch(host, h, {});
+    await sleep(2500); // Aurora termina de cargar antes de preguntar nada
     let gone = false;
-    for (let i = 0; i < 60 && !gone; i++) {
+    for (let i = 0; i < 15 && !gone; i++) {
       gone = !(await xbdm.modules(host).catch(() => [])).some(isExe);
-      if (!gone) await sleep(250);
+      if (!gone) await sleep(1000);
     }
     if (!gone) throw new Error('El juego anterior no terminó de cerrarse. Vuelve a intentarlo en unos segundos.');
-    await sleep(1500); // Aurora termina de cargar antes de abrir otro juego
   }
 
-  // 3. abrir y esperar al ejecutable (cada 250 ms: mas rapido satura xbdm)
-  let launchErr = null;
-  const launching = xbdm.smartLaunch(host, gamePath, { home }).catch((e) => { launchErr = e; return null; });
+  // 3. abrir y, cuando la consola dice que el juego ya esta en marcha, buscar su ejecutable. Nunca se pregunta por los
+  // modulos mientras el juego carga: "modules" en pleno arranque (Red Dead, 17-12) congelo la consola entera.
+  const r = await xbdm.smartLaunch(host, gamePath, { home });
+  await sleep(3000);
   let mod = null;
-  for (let i = 0; i < 160 && !mod && !launchErr; i++) {
+  for (let i = 0; i < 20 && !mod; i++) {
     mod = (await xbdm.modules(host).catch(() => [])).find(isExe);
-    if (!mod) await sleep(250);
+    if (!mod) await sleep(1000);
   }
-  const r = await launching;
-  if (launchErr) throw launchErr;
   if (!mod) throw new Error('El juego no termino de cargar su ejecutable');
   liveVerify = null; liveApplied = [];
 
