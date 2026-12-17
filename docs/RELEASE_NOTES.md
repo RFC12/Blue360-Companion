@@ -1,3 +1,12 @@
+## 360 Companion 2.8.0
+
+### Más fluida en Android y en cualquier equipo
+- **Rendimiento según el equipo.** Al abrirse, la app mide tu móvil o PC (núcleos, memoria y fotogramas reales) y elige un nivel. En **Máxima fluidez** quita los efectos caros, acorta las transiciones y pone menos portadas a la vez. En **Equilibrado** quita los desenfoques y las animaciones de fondo. En **Máxima calidad** van todos los efectos. Se puede fijar en Ajustes → *Rendimiento de la app*.
+- Medido con una biblioteca de 210 juegos y la CPU 4 veces más lenta: el inicio pasa de 30 a 60 fps quieto y al desplazarse, y abrir la ficha de un juego ya no se traba (antes, hasta 383 ms).
+- Las listas largas solo dibujan lo que se ve y las portadas se cargan cuando hacen falta.
+- **Tabletas:** en vertical la barra superior cabe en una línea; en horizontal se usa el diseño del PC.
+- Conexión con la consola: una respuesta que llegaba tarde ya no se mezcla con la siguiente.
+
 ## 360 Companion 2.7.0
 
 ### Cambiar de juego sin bloqueos
