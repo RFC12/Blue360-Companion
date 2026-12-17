@@ -587,12 +587,16 @@ async function auroraGameData() {
 /** Juegos de Aurora (Content.db) y si ya tienen caratula. */
 handle('aurora:covers', async () => {
   const { dir, gameData, contentDb } = await auroraGameData();
+  const dirs = (await ftp.list(gameData).catch(() => [])).filter((i) => i.isDir && /^[0-9A-F]{8}_[0-9A-F]{8}$/i.test(i.name));
+  const folders = new Map(dirs.map((i) => [i.name.toUpperCase(), i.name]));
   let list;
   try { list = await auroraArt.contentGames(auroraSql, await ftp.download(contentDb)); } catch (e) {
     if (e.code === 'FTP_OFFLINE') throw e;
-    throw new Error(`No se pudo leer la base de datos de Aurora (${e.message}). Abre Aurora una vez para que la cree.`);
+    // sin Content.db (Aurora la tiene abierta o aun no existe): las carpetas de GameData, con el nombre de XboxUnity
+    list = dirs.map((d) => ({ titleId: d.name.slice(0, 8).toUpperCase(), dbId: d.name.slice(9).toUpperCase(), name: d.name.slice(0, 8).toUpperCase(), folder: d.name }));
   }
-  const folders = new Map((await ftp.list(gameData).catch(() => [])).filter((i) => i.isDir).map((i) => [i.name.toUpperCase(), i.name]));
+  list = list.filter((g) => !/^(00000000|FFFE07D1|FFFF011D|FFED)/.test(g.titleId));
+  for (const g of list) if (g.name === g.titleId) g.name = (await art.titleName(g.titleId).catch(() => null)) || g.titleId;
   const out = [];
   for (const g of list) {
     const real = folders.get(g.folder.toUpperCase());

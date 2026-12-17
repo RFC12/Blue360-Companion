@@ -66,11 +66,15 @@ const GAMES = [['Gears of War 2', 0x4d53082d], ['Red Dead Redemption', 0x5454082
   await page.exposeFunction('__http', async (url) => {
     let m = /CoverInfo\.php\?titleid=([0-9A-F]+)/i.exec(url);
     if (m) return { status: 200, data: b64({ Covers: [{ CoverID: m[1], Official: '1', Rating: '5' }] }) };
+    // como XboxUnity: Cover.php redirige a http://assets.xboxunity.net (la app debe seguirla por https)
     m = /Cover\.php\?size=large&cid=([0-9A-F]+)/i.exec(url);
-    if (m) { const i = GAMES.findIndex((g) => g[1].toString(16).toUpperCase() === m[1].toUpperCase()); return { status: 200, data: covers[(i < 0 ? 0 : i) % covers.length].toString('base64') }; }
+    if (m) return { status: 301, data: '', headers: { Location: `http://assets.xboxunity.net/web/Covers/${m[1]}/1/Cover.jpg` } };
+    m = /^https:\/\/assets\.xboxunity\.net\/web\/Covers\/([0-9A-F]+)\//i.exec(url);
+    if (m) { const i = GAMES.findIndex((g) => g[1].toString(16).toUpperCase() === m[1].toUpperCase()); return { status: 200, data: covers[(i < 0 ? 0 : i) % covers.length].toString('base64'), headers: { 'Content-Type': 'image/jpeg' } }; }
+    if (/^http:/.test(url)) throw new Error('Android no permite http: ' + url);
     m = /TitleList\.php.*search=([0-9A-F]+)/i.exec(url);
     if (m) { const g = GAMES.find((x) => x[1].toString(16).toUpperCase() === m[1].toUpperCase()); return { status: 200, data: b64({ Items: g ? [{ TitleID: m[1], Name: g[0] }] : [] }) }; }
-    if (/api\.github\.com/.test(url)) return { status: 200, data: b64({ tag_name: 'v9.9.9', body: '## Novedades\n- Prueba', assets: [{ name: '360-Companion-9.9.9.apk', browser_download_url: 'https://github.com/RFC12/Blue360-Companion/releases/download/v9.9.9/360-Companion-9.9.9.apk' }] }) };
+    if (/api\.github\.com/.test(url)) return { status: 200, headers: {}, data: b64({ tag_name: 'v9.9.9', body: '## Novedades\n- Prueba', assets: [{ name: '360-Companion-9.9.9.apk', browser_download_url: 'https://github.com/RFC12/Blue360-Companion/releases/download/v9.9.9/360-Companion-9.9.9.apk' }] }) };
     return { status: 404, data: '' };
   });
   await page.addInitScript(() => {

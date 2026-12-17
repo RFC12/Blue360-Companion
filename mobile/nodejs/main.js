@@ -18,12 +18,20 @@ fs.mkdirSync(DATA, { recursive: true });
 let httpSeq = 0;
 const httpWait = new Map();
 channel.addListener('httpReply', (m) => { const w = httpWait.get(m.id); if (w) { httpWait.delete(m.id); w(m); } });
-net.setTransport((url, opts = {}) => new Promise((resolve, reject) => {
+// Android no sigue redirecciones que cambian de protocolo (XboxUnity manda las portadas de https a
+// http://assets.xboxunity.net) y no permite http: se siguen aqui, pasando a https.
+const androidGet = (url, opts = {}, redirects = 5) => new Promise((resolve, reject) => {
   const id = ++httpSeq;
   const timer = setTimeout(() => { httpWait.delete(id); reject(new Error(`Sin respuesta de ${new URL(url).host}`)); }, (opts.timeout || 20000) + 5000);
   httpWait.set(id, (m) => {
     clearTimeout(timer);
     if (m.error) return reject(new Error(m.error));
+    if ([301, 302, 303, 307, 308].includes(m.status) && m.location) {
+      if (redirects <= 0) return reject(new Error('Demasiadas redirecciones'));
+      const next = new URL(m.location, url);
+      if (next.protocol === 'http:') next.protocol = 'https:';
+      return resolve(androidGet(next.toString(), opts, redirects - 1));
+    }
     if (m.status !== 200) { const e = new Error(`${new URL(url).host} respondio ${m.status}`); e.status = m.status; return reject(e); }
     const buf = Buffer.from(m.data || '', 'base64');
     if (opts.maxBytes && buf.length > opts.maxBytes) return reject(new Error('La descarga es mas grande de lo esperado'));
@@ -31,7 +39,8 @@ net.setTransport((url, opts = {}) => new Promise((resolve, reject) => {
     resolve(buf);
   });
   channel.send('http', { id, url, headers: opts.headers || {}, timeout: opts.timeout || 20000 });
-}));
+});
+net.setTransport((url, opts = {}) => androidGet(url, opts));
 
 /* Contrasena del FTP: AES-256-GCM con la clave del Keystore de Android */
 let key = null;

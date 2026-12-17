@@ -59,7 +59,8 @@
       if (data === null || data === undefined) data = '';
       if (typeof data !== 'string') data = b64(new TextEncoder().encode(JSON.stringify(data)));
       else if (isJson || r.status !== 200) data = b64(new TextEncoder().encode(data));
-      NodeJS.send({ eventName: 'httpReply', args: [{ id: req.id, status: r.status, data }] });
+      const loc = Object.entries(r.headers || {}).find(([k]) => k.toLowerCase() === 'location');
+      NodeJS.send({ eventName: 'httpReply', args: [{ id: req.id, status: r.status, data, location: loc ? loc[1] : null }] });
     } catch (err) {
       NodeJS.send({ eventName: 'httpReply', args: [{ id: req.id, error: String((err && err.message) || err) }] });
     }
