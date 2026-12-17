@@ -553,8 +553,8 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
     const hard = (e) => { if (e.code === 'LICENSE' || e.code === 'NOT_FOUND') throw e; };
     r = (await attempt('jrpc-content', () => contentLaunch(host, ftpPath, 'device').catch(hard), waitMs))
       // dentro de un juego la forma "unidad" contesta "no encontrado" aunque el paquete exista (consola real, 17-12):
-      // no es definitivo, se sigue con el paso por Aurora
-      || (await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive').catch((e) => { if (e.code === 'LICENSE' || (e.code === 'NOT_FOUND' && !inGame)) throw e; }), 8000))
+      // no se usa ahi; si la de dispositivo no cambia nada, se pasa por Aurora
+      || (inGame ? null : await attempt('jrpc-content-drive', () => contentLaunch(host, ftpPath, 'drive'), 8000))
       || (fellToPanel ? await attempt('jrpc-content-panel', () => contentLaunch(host, ftpPath, 'device'), waitMs) : null);
   } else if (!inGame) {
     r = await fromPanel();
