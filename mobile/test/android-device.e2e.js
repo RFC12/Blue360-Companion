@@ -95,6 +95,19 @@ const step = (m) => console.log(`paso: ${m}`);
   await until("document.querySelectorAll('.shelf .game').length >= 4", 60000, 'biblioteca');
   step('portadas');
   const cover = await until("[...document.querySelectorAll('.shelf .cover img')].some((i) => i.complete && i.naturalWidth > 100)", 45000, 'portada').then(() => true).catch(() => false);
+  if (!cover) {
+    // diagnostico: que devuelve la pila HTTP de Android para XboxUnity y que le llega a la app
+    const diag = await ev(`(async () => {
+      const H = window.Capacitor.Plugins.CapacitorHttp; const out = {};
+      for (const u of ['https://xboxunity.net/Resources/Lib/CoverInfo.php?titleid=4D53082D', 'https://xboxunity.net/Resources/Lib/Icon.php?tid=4D53082D']) {
+        try { const r = await H.request({ url: u, method: 'GET', headers: { Accept: 'application/json' }, responseType: 'arraybuffer' });
+          out[u.split('/').pop()] = { status: r.status, type: typeof r.data, ct: JSON.stringify(r.headers).slice(0, 300), sample: (typeof r.data === 'string' ? r.data : JSON.stringify(r.data)).slice(0, 200) };
+        } catch (e) { out[u] = String(e); }
+      }
+      const a = await App.art('4D53082D'); out.art = { cover: a.cover ? a.cover.length : 0, icon: a.icon ? a.icon.length : 0 };
+      return out; })()`);
+    console.log('DIAGNOSTICO PORTADAS:', JSON.stringify(diag));
+  }
   console.log(cover ? 'PORTADAS OK: la portada de XboxUnity se ve en Android' : 'PORTADAS: no llego ninguna portada (XboxUnity sin respuesta?)');
   await sleep(1500);
   await shot('juegos');
