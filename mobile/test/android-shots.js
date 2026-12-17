@@ -256,6 +256,22 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   await page.evaluate(() => document.querySelector('.tvn-icons').scrollIntoView({ block: 'center' }));
   await sleep(300);
   await page.screenshot({ path: path.join(outDir, '14b-aviso-tele-iconos.png') });
+  // posicion de los avisos (tele) y ajuste de una carátula completa (se detecta el lomo)
+  await page.evaluate(() => document.querySelector('.np-card').scrollIntoView());
+  await sleep(400);
+  await page.screenshot({ path: path.join(outDir, '16-posicion-avisos.png') });
+  const wrapFile = process.env.WRAP || '';
+  if (wrapFile && fs.existsSync(wrapFile)) {
+    const durl = 'data:image/jpeg;base64,' + fs.readFileSync(wrapFile).toString('base64');
+    await page.evaluate((u) => { App.fitCoverSheet(u).then((r) => { window.__fit = r ? r.width + 'x' + r.height : 'null'; }); }, durl);
+    await page.waitForSelector('.fit-out', { timeout: 8000 }).catch(() => errors.push('no se abrio el ajuste de caratula'));
+    await sleep(800);
+    await page.screenshot({ path: path.join(outDir, '17-ajuste-caratula.png') });
+    await page.evaluate(() => [...document.querySelectorAll('.fit-sheet .btn.primary')].pop().click());
+    await sleep(500);
+    const fit = await page.evaluate(() => window.__fit);
+    if (fit !== '900x600') errors.push('el ajuste de caratula no devolvio 900x600: ' + fit);
+  }
   // horizontal
   await appE.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setContentSize(844, 390); });
   await sleep(1200);
@@ -266,6 +282,15 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
     const w = await page.evaluate(() => ({ doc: document.querySelector('#shell').scrollWidth, vw: innerWidth }));
     if (w.doc > w.vw + 1) errors.push(`en horizontal la pantalla ${v} se sale (${w.doc} > ${w.vw})`);
   }
+  // PC: ajustes a 1920x1080 (dos columnas)
+  await appE.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setContentSize(1920, 1080); });
+  await sleep(1000);
+  await page.evaluate(() => App.go('settings'));
+  await sleep(1800);
+  await page.screenshot({ path: path.join(outDir, '18-ajustes-pc.png') });
+  await page.evaluate(() => document.querySelector('.about-card').scrollIntoView());
+  await sleep(400);
+  await page.screenshot({ path: path.join(outDir, '18b-acerca-pc.png') });
   // tableta en vertical y en horizontal
   for (const [w, hgt] of [[800, 1280], [1280, 800]]) {
     await appE.evaluate(({ BrowserWindow }, sz) => { BrowserWindow.getAllWindows()[0].setContentSize(sz[0], sz[1]); }, [w, hgt]);

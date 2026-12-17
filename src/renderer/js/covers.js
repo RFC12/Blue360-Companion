@@ -60,15 +60,108 @@
    * Elegir variante de XboxUnity: rejilla con todas las caratulas del juego (oficiales primero). Devuelve la elegida
    * en grande (data: URL) y ya guardada como caratula del juego en la app, o null.
    */
-  /** Imagen elegida por el usuario -> JPEG (como mucho 1400 px) para la app. */
-  async function normalizeImage(src) {
-    const img = await loadImage(src);
-    const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return { dataUrl: c.toDataURL('image/jpeg', 0.9), width: img.naturalWidth, height: img.naturalHeight };
+
+  /* ---------- Imagen propia: detectar trasera / lomo / portada y componer la carátula de Aurora ---------- */
+  /** Dibuja la region (sx,sy,sw,sh) de img en (dx,dy,dw,dh) reduciendo a mitades: mas nitido que un solo salto. */
+  function drawFine(g, img, sx, sy, sw, sh, dx, dy, dw, dh) {
+    let src = img; let x = sx; let y = sy; let w = sw; let hh = sh;
+    while (w / 2 >= dw && hh / 2 >= dh) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w / 2)); c.height = Math.max(1, Math.round(hh / 2));
+      const cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high';
+      cg.drawImage(src, x, y, w, hh, 0, 0, c.width, c.height);
+      src = c; x = 0; y = 0; w = c.width; hh = c.height;
+    }
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, x, y, w, hh, dx, dy, dw, dh);
   }
+  /** Rellena el destino como "cover" (sin deformar: recorta lo que sobra, centrado). */
+  function drawCover(g, img, r, dx, dy, dw, dh) {
+    const k = Math.max(dw / r.w, dh / r.h);
+    const cw = dw / k; const ch = dh / k;
+    drawFine(g, img, r.x + (r.w - cw) / 2, r.y + (r.h - ch) / 2, cw, ch, dx, dy, dw, dh);
+  }
+  /** Carátula de Aurora 900x600 a partir de la imagen y el análisis (con lo que el usuario haya corregido). */
+  function composeAurora(img, a) {
+    const A = window.CoverFit.AURORA;
+    const c = document.createElement('canvas'); c.width = A.width; c.height = A.height;
+    const g = c.getContext('2d');
+    const im = { width: img.naturalWidth || img.width, height: img.naturalHeight || img.height };
+    const R = window.CoverFit.regions(im, a);
+    const fx = A.spineX + A.spineW;
+    if (!R.back) {
+      // solo portada: trasera con la misma imagen difuminada y oscurecida, lomo con su color y la portada nitida
+      g.filter = 'blur(22px) brightness(0.42)';
+      drawCover(g, img, R.front, -40, -40, fx + 40, A.height + 80);
+      g.filter = 'none';
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(A.spineX, 0, A.spineW, A.height);
+    } else {
+      drawCover(g, img, R.back, 0, 0, A.spineX, A.height);
+      // el lomo se estira a lo alto y ancho del de Aurora (es texto vertical: no se recorta)
+      drawFine(g, img, R.spine.x, R.spine.y, R.spine.w, R.spine.h, A.spineX, 0, A.spineW, A.height);
+    }
+    drawCover(g, img, R.front, fx, 0, A.width - fx, A.height);
+    return c;
+  }
+  /**
+   * Hoja para ajustar una imagen propia: muestra lo que se detectó (trasera, lomo y portada), deja moverlo y
+   * ensanchar el lomo, o tratarla como solo portada, con la vista previa de cómo quedará en Aurora.
+   * Devuelve { dataUrl (JPEG 900x600), width, height } o null.
+   */
+  async function fitSheet(src) {
+    const img = await loadImage(src);
+    const W0 = img.naturalWidth; const H0 = img.naturalHeight;
+    // análisis sobre una copia pequeña (rápido) y vuelta a la escala real
+    const k = Math.min(1, 600 / W0);
+    const sc = document.createElement('canvas'); sc.width = Math.round(W0 * k); sc.height = Math.round(H0 * k);
+    const sg = sc.getContext('2d', { willReadFrequently: true }); sg.drawImage(img, 0, 0, sc.width, sc.height);
+    const found = window.CoverFit.analyze({ width: sc.width, height: sc.height, data: sg.getImageData(0, 0, sc.width, sc.height).data });
+    const a = found.kind === 'front' ? { kind: 'front', spine: null } : { kind: 'wrap', spine: { x: Math.round(found.spine.x / k), w: Math.max(4, Math.round(found.spine.w / k)) } };
+    const autoA = JSON.parse(JSON.stringify(a));
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      App.sheet((close) => {
+        const srcBox = h('div', { class: 'fit-src' }, h('img', { src, alt: '' }));
+        const marks = h('div', { class: 'fit-marks' });
+        srcBox.append(marks);
+        const out = h('canvas', { class: 'fit-out', width: 900, height: 600 });
+        const note = h('p', { class: 'muted small' });
+        const pos = h('input', { type: 'range', min: '20', max: '80', step: '0.1' });
+        const wid = h('input', { type: 'range', min: '1', max: '14', step: '0.1' });
+        const sliders = h('div', { class: 'fit-sliders' }, h('label', {}, h('span', {}, t('fit.spinePos')), pos), h('label', {}, h('span', {}, t('fit.spineW')), wid));
+        const mode = h('div', { class: 'seg' });
+        const paint = () => {
+          mode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === a.kind));
+          sliders.hidden = a.kind === 'front';
+          if (a.kind === 'wrap') {
+            pos.value = String(((a.spine.x + a.spine.w / 2) / W0) * 100);
+            wid.value = String((a.spine.w / W0) * 100);
+            const L = (a.spine.x / W0) * 100; const Wd = (a.spine.w / W0) * 100;
+            marks.replaceChildren(h('i', { class: 'fit-back', style: `left:0;width:${L}%` }, h('b', {}, t('fit.back'))),
+              h('i', { class: 'fit-spine', style: `left:${L}%;width:${Wd}%` }),
+              h('i', { class: 'fit-front', style: `left:${L + Wd}%;right:0` }, h('b', {}, t('fit.front'))));
+          } else marks.replaceChildren(h('i', { class: 'fit-front', style: 'left:0;right:0' }, h('b', {}, t('fit.front'))));
+          const c = composeAurora(img, a);
+          out.getContext('2d').drawImage(c, 0, 0);
+          const frontW = a.kind === 'front' ? W0 : W0 - a.spine.x - a.spine.w;
+          note.textContent = [found.kind === 'wrap' ? (found.confidence >= 0.3 ? t('fit.detected') : t('fit.guess')) : t('fit.frontOnly'),
+            frontW < 400 ? t('fit.small', { w: frontW }) : t('fit.size', { w: W0, h: H0 })].join(' ');
+        };
+        const setKind = (v) => { if (v === 'wrap' && !a.spine) { const w = Math.round(W0 * 0.045); a.spine = autoA.spine || { x: Math.round(W0 / 2 - w / 2), w }; } a.kind = v; paint(); };
+        mode.append(h('button', { 'data-v': 'wrap', onclick: () => setKind('wrap') }, t('fit.wrap')), h('button', { 'data-v': 'front', onclick: () => setKind('front') }, t('fit.frontBtn')));
+        const upd = () => { const w = Math.max(2, Math.round((Number(wid.value) / 100) * W0)); const cx = (Number(pos.value) / 100) * W0; a.spine = { x: Math.max(1, Math.round(cx - w / 2)), w }; paint(); };
+        pos.addEventListener('input', upd); wid.addEventListener('input', upd);
+        const reset = h('button', { class: 'btn ghost', onclick: () => { Object.assign(a, JSON.parse(JSON.stringify(autoA))); paint(); } }, icon('refresh'), t('fit.reset'));
+        const ok = h('button', { class: 'btn primary', onclick: () => { const c = composeAurora(img, a); finish({ dataUrl: c.toDataURL('image/jpeg', 0.92), width: 900, height: 600 }); close(); } }, icon('check'), t('fit.use'));
+        paint();
+        return h('div', { class: 'fit-sheet' }, h('h2', {}, t('fit.title')), h('p', { class: 'muted' }, t('fit.sub')),
+          mode, h('div', { class: 'fit-grid' }, h('div', {}, h('b', { class: 'small' }, t('fit.yours')), srcBox, sliders), h('div', {}, h('b', { class: 'small' }, t('fit.aurora')), out)),
+          note, h('div', { class: 'dialog-actions' }, reset, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel')), ok));
+      }, { onClose: () => finish(null) });
+    });
+  }
+  App.fitCoverSheet = fitSheet;
 
   /**
    * Elegir caratula: las variantes de XboxUnity del juego (oficiales primero), un buscador por nombre (para homebrew,
@@ -76,6 +169,7 @@
    */
   App.pickCoverVariant = (titleId, name) => new Promise((resolve) => {
     let done = false;
+    let handingOver = false;
     const finish = (v) => { if (!done) { done = true; resolve(v); } };
     App.sheet((close) => {
       const grid = h('div', { class: 'var-grid' }, App.loading());
@@ -120,13 +214,16 @@
       own.addEventListener('click', async () => {
         const src = await pickFile();
         if (!src) return;
-        lock(true); own.disabled = true; status.textContent = t('cov.saving');
+        // el ajuste usa su propia hoja: esta se cierra sin dar la elección por cancelada
+        handingOver = true; close();
         try {
-          const n = await normalizeImage(src);
+          const n = await fitSheet(src);
+          if (!n) { finish(null); return; }
           await call(api.art.setCustom({ titleId, dataUrl: n.dataUrl }));
           App.setArtCover(titleId, n.dataUrl);
-          finish({ cover: n.dataUrl, custom: true, width: n.width, height: n.height }); close();
-        } catch (err) { status.textContent = err.message; lock(false); own.disabled = false; }
+          App.toast(t('fit.saved'));
+          finish({ cover: n.dataUrl, custom: true, width: n.width, height: n.height });
+        } catch (err) { App.toast(err.message, true); finish(null); }
       });
       showVariants(titleId, name);
       return h('div', { class: 'var-sheet' }, h('h2', {}, t('cov.variantsTitle', { name })), h('p', { class: 'muted' }, t('cov.variantsSub')),
@@ -134,7 +231,7 @@
         results, titleLine, grid, status,
         h('details', { class: 'var-tips' }, h('summary', {}, t('cov.tipsTitle')), h('ul', {}, ...['cov.tip1', 'cov.tip2', 'cov.tip3', 'cov.tip4'].map((k) => h('li', {}, t(k))))),
         h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel'))));
-    }, { onClose: () => finish(null) });
+    }, { onClose: () => { if (!handingOver) finish(null); } });
   });
 
   async function setCover(game, src) {

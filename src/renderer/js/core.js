@@ -13,8 +13,10 @@
   App.t = function t(key, vars = {}) {
     const L = window.I18N[App.state.lang] || window.I18N.es;
     // en Android, un texto puede tener su variante "<clave>@android"
-    if (App.isAndroid && (L[`${key}@android`] !== undefined || window.I18N.es[`${key}@android`] !== undefined)) key = `${key}@android`;
-    const s = L[key] !== undefined ? L[key] : window.I18N.es[key] !== undefined ? window.I18N.es[key] : key;
+    if (App.isAndroid && (L[`${key}@android`] !== undefined || window.I18N.en[`${key}@android`] !== undefined || window.I18N.es[`${key}@android`] !== undefined)) key = `${key}@android`;
+    // idiomas que no tienen un texto: primero ingles y despues espanol
+    const B = App.state.lang !== 'es' && window.I18N.en ? window.I18N.en : window.I18N.es;
+    const s = L[key] !== undefined ? L[key] : B[key] !== undefined ? B[key] : window.I18N.es[key] !== undefined ? window.I18N.es[key] : key;
     return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
   };
   const t = App.t;
@@ -328,6 +330,7 @@
   let scaleTimer;
   addEventListener('resize', () => { clearTimeout(scaleTimer); scaleTimer = setTimeout(() => { App.applyScale(); placeGlow(); }, 120); });
 
+  App.PATREON = 'https://www.patreon.com/c/OWLG';
   /* ---------- Rendimiento segun el equipo ----------
    * Tres niveles: alto (todo: desenfoques, brillos, 3D y animaciones continuas), medio (sin desenfoques ni
    * animaciones de fondo) y bajo (sin efectos caros, transiciones cortas, menos portadas a la vez).

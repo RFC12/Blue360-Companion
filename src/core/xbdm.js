@@ -704,7 +704,7 @@ function getFileRaw(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 *
 async function modules(host) {
   const r = await command(host, 'modules', { timeout: 5000, quiet: true });
   if (r.code !== 202) throw new Error(`xbdm no listo los modulos (${r.code} ${r.text})`);
-  return r.lines.map((l) => { const kv = parseKv(l); return kv.name ? { name: kv.name, base: parseInt(kv.base, 16) >>> 0, size: parseInt(kv.size, 16) >>> 0 } : null; }).filter(Boolean);
+  return r.lines.map((l) => { const kv = parseKv(l); return kv.name ? { name: kv.name, base: parseInt(kv.base, 16) >>> 0, size: parseInt(kv.size, 16) >>> 0, check: kv.check || '', timestamp: kv.timestamp || '' } : null; }).filter(Boolean);
 }
 
 /**

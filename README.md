@@ -14,9 +14,12 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-23282f?style=flat-square" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/Android-7%2B%20(arm64)-23282f?style=flat-square" alt="Android 7 o superior">
   <img src="https://img.shields.io/badge/licencia-MIT-5dc21e?style=flat-square" alt="MIT">
+  <a href="https://www.patreon.com/c/OWLG"><img src="https://img.shields.io/badge/Patreon-Apoyar-f96854?style=flat-square&logo=patreon&logoColor=white" alt="Apoyar en Patreon"></a>
 </p>
 
 <p align="center"><img src="docs/img/inicio.png" width="900" alt="Inicio con el carrusel 3D de juegos"></p>
+
+> 360 Companion es un proyecto de **[RFC12](https://github.com/RFC12)**. Si te sirve, puedes apoyar su desarrollo en **[Patreon](https://www.patreon.com/c/OWLG)**.
 
 ## Qué hace
 

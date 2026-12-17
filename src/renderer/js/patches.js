@@ -15,6 +15,39 @@
   App.hasPatches = (tid) => !!(ids && tid && ids.has(String(tid).toUpperCase()));
 
   let progressFn = null;
+  /**
+   * Barra de progreso precisa: etapa, porcentaje, MB, velocidad y tiempo restante (con media movil, sin saltos).
+   * Mientras no hay total se muestra la etapa con un brillo quieto, sin la barra que va de un lado a otro.
+   */
+  App.smartProgress = () => {
+    const fill = h('i', { style: 'width:0%' });
+    const bar = h('div', { class: 'sp-bar' }, fill);
+    const label = h('b', { class: 'sp-label' });
+    const pct = h('span', { class: 'sp-pct mono' });
+    const meta = h('span', { class: 'sp-meta muted small mono' });
+    const el = h('div', { class: 'sp' }, h('div', { class: 'sp-top' }, label, pct), bar, meta);
+    let stage = null; let t0 = 0; let speed = 0; let lastT = 0; let lastD = 0;
+    const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
+    el.set = ({ stage: st = stage, done = 0, total = 0 } = {}) => {
+      const now = Date.now();
+      if (st !== stage) { stage = st; t0 = now; speed = 0; lastT = now; lastD = done; }
+      label.textContent = t(`pt.stage.${stage}`);
+      if (!total) { bar.classList.add('wait'); fill.style.width = '100%'; pct.textContent = ''; meta.textContent = ''; return; }
+      bar.classList.remove('wait');
+      const f = Math.max(0, Math.min(1, done / total));
+      fill.style.width = `${(f * 100).toFixed(1)}%`;
+      pct.textContent = `${Math.floor(f * 100)} %`;
+      if (now - lastT >= 400 && done > lastD) {
+        const inst = ((done - lastD) * 1000) / (now - lastT);
+        speed = speed ? speed * 0.7 + inst * 0.3 : inst;
+        lastT = now; lastD = done;
+      }
+      if (stage === 'hash') { meta.textContent = ''; return; }
+      const left = speed > 0 ? (total - done) / speed : 0;
+      meta.textContent = [`${mb(done)} / ${mb(total)}`, speed ? `${(speed / 1048576).toFixed(2)} MB/s` : '', speed && now - t0 > 1500 ? t('pt.eta', { s: left > 90 ? `${Math.round(left / 60)} min` : `${Math.max(1, Math.round(left))} s` }) : ''].filter(Boolean).join('  ·  ');
+    };
+    return el;
+  };
   api.patches.onProgress((p) => { if (progressFn) progressFn(p); });
 
   /**
@@ -41,15 +74,16 @@
 
     async function load(verify = false) {
       busy = true;
-      box.replaceChildren(head(), h('div', { class: 'pt-wait' }, App.loading(), h('span', { class: 'muted' }, opts.path && !verify ? t('pt.reading') : t('pt.verifying'))));
+      const sp = App.smartProgress();
+      sp.set({ stage: opts.path && !verify && !live ? 'start' : 'memory' });
+      box.replaceChildren(head(), h('div', { class: 'pt-wait' }, sp));
+      progressFn = (p) => sp.set(p);
       try {
         const q = live ? { live: true } : { path: opts.kind === 'package' ? null : opts.path, titleId: opts.titleId, live: true };
         data = await call(api.patches.forGame(q));
         const needLive = data.running && !data.liveHash && (verify || live || data.kind !== 'xex' || !data.files.some((f) => f.matches) || data.tu);
         if (needLive) {
-          const bar = h('div', { class: 'bar' }, h('i', { style: 'width:0%' }));
-          box.replaceChildren(head(), h('div', { class: 'pt-wait' }, h('span', { class: 'muted' }, t('pt.verifying')), bar));
-          progressFn = (p) => { bar.firstChild.style.width = `${Math.round((p.done / p.total) * 100)}%`; };
+          sp.set({ stage: 'memory' });
           try {
             const v = await call(api.patches.verifyLive());
             data.liveHash = v.liveHash; data.files = v.files;
@@ -185,10 +219,10 @@
       if (busy) return;
       if (data.running && !(await App.confirm(t('pt.restartQ'), t('pt.restartBody'), t('pt.restartWith')))) return;
       busy = true;
-      const bar = h('div', { class: 'bar' }, h('i', { style: 'width:0%' }));
       const status = h('span', { class: 'muted' }, t('pt.starting'));
-      box.replaceChildren(head(), h('div', { class: 'pt-wait' }, status, bar));
-      progressFn = (pg) => { status.textContent = t('pt.verifyingPaused'); bar.firstChild.style.width = `${Math.round((pg.done / pg.total) * 100)}%`; };
+      const sp = App.smartProgress(); sp.set({ stage: 'start' });
+      box.replaceChildren(head(), h('div', { class: 'pt-wait' }, status, sp));
+      progressFn = (pg) => sp.set(pg);
       try {
         const r = await call(api.patches.launchWith({ path: gamePath, file: match.path, ids: [...sel], auto, titleId: data.titleId }));
         App.toast(t('pt.startDone', { n: r.writes, name: match.name }));

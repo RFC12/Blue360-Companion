@@ -240,10 +240,11 @@ class XboxFtp {
   }
 
   /** Descarga a memoria. maxBytes corta la transferencia en cuanto hay suficiente (cabeceras). */
-  download(file, maxBytes = Infinity) {
+  download(file, maxBytes = Infinity, onProgress = null) {
     return this.run(async (c) => {
       const chunks = [];
       let total = 0;
+      if (onProgress) c.trackProgress((info) => onProgress(info.bytes));
       let aborted = false;
       const sink = new Writable({
         write(chunk, _enc, cb) {
@@ -255,7 +256,9 @@ class XboxFtp {
       try {
         await this._cd(c, posix.dirname(file));
         await c.downloadTo(sink, posix.basename(file));
+        if (onProgress) c.trackProgress();
       } catch (err) {
+        if (onProgress) c.trackProgress();
         if (!aborted) throw err;
         await this._reopen(); // se corto a proposito: se reconecta para seguir con un canal limpio
       }

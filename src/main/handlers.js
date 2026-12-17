@@ -1041,18 +1041,18 @@ handle('console:notify', (msg) => xbdm.notify(ftp.target.host, msg));
 
 /* Aviso en la tele al abrir un juego: diseño (texto), icono y si se muestra */
 const TV_TEMPLATES = {
-  playing: { es: 'Jugando ahora · {game}', en: 'Now playing · {game}' },
+  playing: { es: 'Jugando ahora · {game}', en: 'Now playing · {game}', pt: 'Jogando agora · {game}', fr: 'En cours · {game}' },
   clean: { es: '{game}', en: '{game}' },
-  welcome: { es: 'Bienvenido a {game}', en: 'Welcome to {game}' },
-  loading: { es: 'Cargando {game}...', en: 'Loading {game}...' },
+  welcome: { es: 'Bienvenido a {game}', en: 'Welcome to {game}', pt: 'Bem-vindo a {game}', fr: 'Bienvenue dans {game}' },
+  loading: { es: 'Cargando {game}...', en: 'Loading {game}...', pt: 'Carregando {game}...', fr: 'Chargement de {game}...' },
   brand: { es: '360 Companion · {game}', en: '360 Companion · {game}' },
   gamer: { es: '{gamertag} · {game}', en: '{gamertag} · {game}' },
 };
 const tvCfg = () => Object.assign({ enabled: true, icon: 27, template: 'playing', custom: '' }, loadSettings().tvNotify || {});
 function tvText(cfg, game) {
   const s = loadSettings();
-  const lang = s.lang === 'en' ? 'en' : 'es';
-  const base = cfg.template === 'custom' && cfg.custom ? cfg.custom : (TV_TEMPLATES[cfg.template] || TV_TEMPLATES.playing)[lang];
+  const lang = s.lang || 'es';
+  const base = cfg.template === 'custom' && cfg.custom ? cfg.custom : ((TV_TEMPLATES[cfg.template] || TV_TEMPLATES.playing)[lang] || (TV_TEMPLATES[cfg.template] || TV_TEMPLATES.playing).en);
   const gt = (watcher.state && watcher.state.profiles && (watcher.state.profiles.find((p) => p.gamertag) || {}).gamertag) || 'Player';
   return base.replace(/\{game\}/g, game || '').replace(/\{gamertag\}/g, gt).trim();
 }
@@ -1297,6 +1297,25 @@ let patchIndex = null;
 const patchIndexFile = () => path.join(dataDir(), 'parches-indice.json');
 const patchTextCache = new Map(); // ruta del repositorio -> texto
 const xexCache = new Map(); // ruta FTP del .xex -> { buf, header, image, hash, at }
+/**
+ * Hashes ya calculados, guardados en el PC: el de un .xex (por ruta, tamaño y fecha) y el del juego en memoria (por
+ * TitleID y la firma del modulo que da xbdm: tamaño, checksum y fecha de compilacion). Con eso, comprobar un juego
+ * otra vez es instantaneo en vez de leer ~20 MB (la consola da ~0,7 MB/s por xbdm, medido el 17-12).
+ */
+const hashCacheFile = () => path.join(dataDir(), 'hashes-parches.json');
+let hashCache = null;
+function hashCacheGet(key) {
+  if (!hashCache) { try { hashCache = JSON.parse(require('fs').readFileSync(hashCacheFile(), 'utf8')); } catch (_) { hashCache = {}; } }
+  return hashCache[key] || null;
+}
+function hashCacheSet(key, v) {
+  hashCacheGet(key);
+  hashCache[key] = { ...v, at: Date.now() };
+  const keys = Object.keys(hashCache);
+  if (keys.length > 400) keys.sort((a, b) => hashCache[a].at - hashCache[b].at).slice(0, keys.length - 400).forEach((k) => delete hashCache[k]);
+  fs.writeFile(hashCacheFile(), JSON.stringify(hashCache)).catch(() => {});
+}
+const patchStage = (stage, done = 0, total = 0) => send('patchProgress', { stage, done, total });
 let liveVerify = null; // { titleId, base, hash, at, originals: Map(addr -> Buffer) }
 let liveApplied = []; // [{ address, bytes (originales) }] escrito en vivo en el juego actual
 
@@ -1325,13 +1344,19 @@ async function patchFilesFor(titleId) {
   return out;
 }
 /** Descarga el .xex (por FTP; dentro de un juego por xbdm), lo descifra y descomprime y calcula el hash de Xenia. */
-async function xexImage(ftpPath, { allowXbdm = false } = {}) {
+async function xexImage(ftpPath, { allowXbdm = false, hashOnly = false } = {}) {
   const c = xexCache.get(ftpPath);
   if (c && Date.now() - c.at < 30 * 60 * 1000) return c;
   // Por FTP; por xbdm (getfile) solo si se pide y la consola esta en Aurora. Nunca con un juego abierto: ahi el
   // FTP esta cerrado y se comprueba la memoria.
+  // ¿ya se calculo antes el hash de este mismo archivo? (misma ruta, tamaño y fecha)
+  const st = await ftp.stat(ftpPath).catch(() => null);
+  const ckey = st && st.size ? `xex:${ftpPath}:${st.size}:${st.modified || ''}` : null;
+  const hit = ckey ? hashCacheGet(ckey) : null;
+  if (hashOnly && hit && hit.hash && hit.titleId) return { buf: null, header: { titleId: hit.titleId }, image: null, hash: hit.hash, at: Date.now(), cached: true };
   let buf = null;
-  try { buf = await ftp.download(ftpPath); } catch (e) {
+  patchStage('download', 0, st ? st.size : 0);
+  try { buf = await ftp.download(ftpPath, Infinity, (n) => patchStage('download', n, st ? st.size : 0)); } catch (e) {
     if (e.code !== 'FTP_OFFLINE') throw e;
     if (allowXbdm && ftp.target) {
       const run = await xbdm.running(ftp.target.host).catch(() => null);
@@ -1339,9 +1364,12 @@ async function xexImage(ftpPath, { allowXbdm = false } = {}) {
     }
     if (!buf) { const x = new Error('Para comprobar el archivo del juego hace falta el FTP de Aurora (dentro de un juego está cerrado). Sal a Aurora o usa «Comprobar desde el juego».'); x.code = 'FTP_OFFLINE'; throw x; }
   }
+  patchStage('hash', 0, 1);
   const { header, image } = xi.loadImage(buf);
   const hash = await xi.moduleHash(header, image, buf);
+  patchStage('hash', 1, 1);
   const r = { buf, header, image, hash, at: Date.now() };
+  if (ckey) hashCacheSet(ckey, { hash, titleId: header.titleId });
   xexCache.set(ftpPath, r);
   if (xexCache.size > 3) xexCache.delete(xexCache.keys().next().value);
   return r;
@@ -1387,10 +1415,19 @@ async function verifyRunning(onProgress) {
   const pe = (await xbdm.getmem(host, mod.base, 0x1000)).buf;
   const range = xi.codeRangeFromPe(pe, mod.base);
   if (!range) throw new Error('No se pudo leer la cabecera del ejecutable en memoria');
+  // misma version del juego que una comprobada antes: el hash se reutiliza (sin leer los ~20 MB de codigo)
+  const mkey = mod.check && mod.timestamp ? `mem:${titleId}:${mod.size}:${mod.check}:${mod.timestamp}:${range.start}:${range.end}` : null;
+  const known = mkey ? hashCacheGet(mkey) : null;
+  if (known && known.hash) {
+    liveVerify = { titleId, base: mod.base, size: mod.size, range, hash: known.hash, thunks: known.thunks, at: Date.now(), mem: null, cached: true };
+    ftp.log(`parches: ${titleId} ya comprobado antes (hash ${known.hash}), sin volver a leer la memoria`);
+    return liveVerify;
+  }
   const mem = await xbdm.readRange(host, range.start, range.end, { onProgress });
   for (const w of liveApplied) if (w.address >= range.start && w.address + w.bytes.length <= range.end) w.bytes.copy(mem, w.address - range.start);
   const { hash, thunks } = await xi.memoryHashNoFile(mem);
   liveVerify = { titleId, base: mod.base, size: mod.size, range, hash, thunks, at: Date.now(), mem };
+  if (mkey) hashCacheSet(mkey, { hash, thunks });
   ftp.log(`parches: ${titleId} en memoria, hash de Xenia ${hash} (${thunks} importaciones, ${((range.end - range.start) / 1048576).toFixed(1)} MB de codigo)`);
   return liveVerify;
 }
@@ -1411,7 +1448,7 @@ handle('patches:forGame', async ({ path: xexPath = null, titleId = null, live = 
   let kind = xexPath ? (xbdm.isPackage(xexPath) ? 'package' : 'xex') : 'running';
   let error = null;
   if (xexPath && kind === 'xex') {
-    try { const x = await xexImage(xexPath); fileHash = x.hash; tid = tid || x.header.titleId; } catch (e) { error = e.message; }
+    try { const x = await xexImage(xexPath, { hashOnly: true }); fileHash = x.hash; tid = tid || x.header.titleId; } catch (e) { error = e.message; }
   }
   let running = null;
   if (ftp.target) {
@@ -1434,14 +1471,14 @@ handle('patches:ids', async () => Object.keys((await getPatchIndex(false)).games
 
 /** Comprueba el juego en marcha leyendo su codigo de la memoria (unos 20 s). */
 handle('patches:verifyLive', async () => {
-  const v = await verifyRunning((done, total) => send('patchProgress', { done, total }));
+  const v = await verifyRunning((done, total) => patchStage('memory', done, total));
   const files = await patchFilesFor(v.titleId);
   return { titleId: v.titleId, liveHash: v.hash, files: describeFiles(files, [v.hash]) };
 });
 
 /** Escribe los parches elegidos en el juego en marcha. Antes comprueba que su codigo es la version del parche. */
 async function applyLive(filePath, ids) {
-  const v = await verifyRunning((done, total) => send('patchProgress', { done, total }));
+  const v = await verifyRunning((done, total) => patchStage('memory', done, total));
   const file = (await patchFilesFor(v.titleId)).find((f) => f.path === filePath);
   if (!file) throw new Error('No se encontro ese archivo de parches');
   if (!file.hashes.includes(v.hash)) { const e = new Error(`El juego en marcha es otra version (hash ${v.hash}); este archivo es para ${file.hashes.join(', ')}. No se aplica para no romper el juego.`); e.code = 'PATCH_HASH'; throw e; }
@@ -1455,7 +1492,7 @@ async function applyLive(filePath, ids) {
     if (!liveApplied.some((a) => a.address === w.address)) {
       // el original sale de la memoria leida al comprobar (sin lo ya escrito), o de la consola si cae fuera del codigo
       const inCode = w.address >= v.range.start && w.address + w.bytes.length <= v.range.end;
-      const orig = inCode ? Buffer.from(v.mem.subarray(w.address - v.range.start, w.address - v.range.start + w.bytes.length)) : (await xbdm.getmem(host, w.address, w.bytes.length)).buf;
+      const orig = inCode && v.mem ? Buffer.from(v.mem.subarray(w.address - v.range.start, w.address - v.range.start + w.bytes.length)) : (await xbdm.getmem(host, w.address, w.bytes.length)).buf;
       liveApplied.push({ address: w.address, bytes: orig, val: w.bytes });
     } else {
       liveApplied.find((a) => a.address === w.address).val = w.bytes;
@@ -1571,13 +1608,16 @@ async function startPatched(gamePath, { file: filePath, ids, titleId = null, aut
     const pe = (await xbdm.getmem(host, mod.base, 0x1000)).buf;
     const range = xi.codeRangeFromPe(pe, mod.base);
     if (!range) throw new Error('No se pudo leer la cabecera del ejecutable en memoria');
-    const mem = await xbdm.readRange(host, range.start, range.end, { onProgress: (done, total) => send('patchProgress', { done, total }) });
-    hash = (await xi.memoryHashNoFile(mem)).hash;
+    const mkey = mod.check && mod.timestamp ? `mem:${String(titleId || '').toUpperCase()}:${mod.size}:${mod.check}:${mod.timestamp}:${range.start}:${range.end}` : null;
+    const known = mkey && titleId ? hashCacheGet(mkey) : null;
+    // version ya comprobada: no hace falta leer todo el codigo, solo los bytes que se van a cambiar
+    const mem = known ? null : await xbdm.readRange(host, range.start, range.end, { onProgress: (done, total) => patchStage('memory', done, total) });
+    if (known) hash = known.hash; else { const mh = await xi.memoryHashNoFile(mem); hash = mh.hash; if (mkey && titleId) hashCacheSet(mkey, { hash, thunks: mh.thunks }); }
     if (!file.hashes.includes(hash)) { const e = new Error(`Este juego es otra version (hash ${hash}); el archivo de parches es para ${file.hashes.join(', ')}. No se aplica.`); e.code = 'PATCH_HASH'; throw e; }
     origs = [];
     for (const w of writes) {
       const inCode = w.address >= range.start && w.address + w.bytes.length <= range.end;
-      origs.push(inCode ? Buffer.from(mem.subarray(w.address - range.start, w.address - range.start + w.bytes.length)) : (await xbdm.getmem(host, w.address, w.bytes.length)).buf);
+      origs.push(inCode && mem ? Buffer.from(mem.subarray(w.address - range.start, w.address - range.start + w.bytes.length)) : (await xbdm.getmem(host, w.address, w.bytes.length)).buf);
     }
   }
 

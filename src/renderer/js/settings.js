@@ -40,7 +40,8 @@
       class: (App.state.scale || 'auto') === v ? 'on' : '',
       onclick: async (e) => { App.state.scale = v; App.applyScale(); scale.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); await call(api.settings.set('scale', v)); },
     }, l)));
-    const lang = h('div', { class: 'seg' }, ['es', 'en'].map((l) => h('button', { class: App.state.lang === l ? 'on' : '', onclick: async () => { App.state.lang = l; await call(api.settings.lang(l)); App.applyStatic(); App.go('settings'); } }, l === 'es' ? 'Español' : 'English')));
+    const LANGS = { es: 'Español', en: 'English', pt: 'Português', fr: 'Français' };
+    const lang = h('div', { class: 'seg' }, Object.keys(LANGS).map((l) => h('button', { class: App.state.lang === l ? 'on' : '', onclick: async () => { App.state.lang = l; await call(api.settings.lang(l)); App.applyStatic(); App.go('settings'); } }, LANGS[l])));
 
     const diag = h('div', { class: 'diag', hidden: true });
     const diagBtn = h('button', { class: 'btn ghost', onclick: async () => {
@@ -81,25 +82,34 @@
         h('div', { class: 'toolbar' }, diagBtn, h('button', { class: 'btn ghost pc-only', onclick: () => api.ftp.logOpen() }, icon('folder'), t('settings.diagOpen'))), diag),
       h('section', { class: 'card' }, h('h3', {}, t('settings.data')), h('p', { class: 'muted' }, t('settings.dataSub')), h('p', { class: 'mono' }, s.dataDir),
         h('div', { class: 'toolbar' }, h('button', { class: 'btn danger', onclick: async () => { for (const c of s.consoles) await call(api.settings.forget(c.host)); App.toast(t('settings.forgot')); } }, t('settings.forget')))),
-      h('section', { class: 'card' }, h('h3', {}, t('settings.about')), h('p', {}, t('settings.aboutBody', { v: info.version })),
-        h('p', {}, h('a', { href: '#', onclick: (e) => { e.preventDefault(); api.app.open('https://github.com/RFC12/Blue360-Companion'); } }, 'github.com/RFC12/Blue360-Companion')))));
+      h('section', { class: 'card about-card' },
+        h('div', { class: 'about-head' }, h('img', { src: 'assets/logo.svg', alt: '' }), h('div', {}, h('h3', {}, '360 Companion'), h('span', { class: 'ver-pill' }, `v${info.version}`))),
+        h('p', {}, t('settings.aboutBody', { v: info.version })),
+        h('div', { class: 'toolbar' },
+          h('button', { class: 'btn patreon', onclick: () => api.app.open(App.PATREON) }, icon('heart'), t('settings.patreon')),
+          h('button', { class: 'btn ghost', onclick: () => api.app.open('https://github.com/RFC12/Blue360-Companion') }, icon('link'), 'GitHub')),
+        h('p', { class: 'muted small' }, t('settings.patreonSub')),
+        h('p', { class: 'muted small' }, t('settings.credits')))));
   };
 
   /** Dónde salen los avisos de logros en la tele: para todos los juegos o solo para el que está abierto. */
   function notifyPosCard() {
-    const grid = h('div', { class: 'np-grid' });
+    const grid = h('div', { class: 'np-tv' });
     const scope = h('select', {}, h('option', { value: '' }, t('np.all')));
     const note = h('p', { class: 'muted small' });
     let st = null;
+    const caption = h('p', { class: 'np-caption' });
     const paint = () => {
       const tid = scope.value;
       const cur = (tid && st.games[tid]) || st.global;
-      grid.replaceChildren(...['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'].map((k) => h('button', {
-        class: 'np-cell' + (k === cur ? ' on' : ''), 'aria-pressed': String(k === cur), title: t(`np.${k}`),
+      grid.replaceChildren(h('div', { class: 'np-screen' }, ...['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'].map((k) => h('button', {
+        class: `np-spot at-${k}` + (k === cur ? ' on' : ''), 'aria-pressed': String(k === cur), 'aria-label': t(`np.${k}`), title: t(`np.${k}`),
         onclick: async () => {
           try { await call(api.notifyPos.set({ position: k, titleId: tid || null })); (tid ? st.games[tid] = k : st.global = k); paint(); App.toast(t('np.saved')); } catch (e) { App.toast(e.message, true); }
-        } }, h('i'), h('span', {}, t(`np.${k}`)))));
+        } }, k === cur ? h('span', { class: 'np-pill' }, h('i'), h('span', {}, t('np.sample'))) : h('span', { class: 'np-ghost' })))));
+      caption.textContent = t('np.current', { pos: t(`np.${cur}`) });
     };
+
     const load = async () => {
       try {
         st = await call(api.notifyPos.get());
@@ -114,7 +124,7 @@
     load();
     return h('section', { class: 'card np-card' }, h('h3', {}, t('np.title')), h('p', { class: 'muted' }, t('np.sub')),
       h('div', { class: 'toolbar' }, scope, h('button', { class: 'btn ghost', onclick: () => call(api.notifyPos.test()).then(() => App.toast(t('np.tested'))).catch((e) => App.toast(e.message, true)) }, icon('bolt'), t('np.test'))),
-      grid, note);
+      grid, caption, note);
   }
 
   /** Cómo se ven los avisos de logros en la app (PC y móvil): tono, efecto, sonido y posición. */
@@ -124,7 +134,7 @@
     const group = (label, key, values, labelOf, swatch) => {
       const row = h('div', { class: 'seg' });
       const paint = () => row.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === String(st[key])); b.setAttribute('aria-pressed', String(b.dataset.v === String(st[key]))); });
-      values.forEach((v) => row.append(h('button', { 'data-v': String(v), class: swatch ? `swatch sw-${v}` : '', title: labelOf(v),
+      values.forEach((v) => row.append(h('button', { 'data-v': String(v), class: swatch ? `tone-chip sw-${v}` : '', title: labelOf(v),
         onclick: async () => { st[key] = v; paint(); await save(); App.previewAchievement(); } }, swatch ? h('i') : null, h('span', {}, labelOf(v)))));
       paint();
       return h('div', { class: 'achs-row' }, h('b', {}, label), row);
@@ -151,6 +161,22 @@
       return (cfg.custom || t('tvn.customPh', { game: '{game}' })).replace(/\{game\}/g, vars.game).replace(/\{gamertag\}/g, vars.gamertag);
     };
     const save = async (patch) => { cfg = { ...cfg, ...(await call(api.tvNotify.set(patch))) }; paint(); };
+    /** Prueba: un solo toque; mientras se envia queda ocupado y, si la consola no contesta, se reintenta sola. */
+    const testBtn = () => {
+      const b = h('button', { class: 'btn primary' }, icon('tv'), h('span', {}, t('tvn.test')));
+      b.addEventListener('click', async () => {
+        if (b.disabled) return;
+        b.disabled = true; b.lastChild.textContent = t('tvn.sending');
+        let ok = false; let err = null;
+        for (let i = 0; i < 3 && !ok; i++) {
+          try { ok = !!(await call(api.tvNotify.preview(sample()))); } catch (e) { err = e; }
+          if (!ok) await new Promise((r) => setTimeout(r, 900));
+        }
+        b.disabled = false; b.lastChild.textContent = t('tvn.test');
+        if (ok) App.toast(t('tvn.sent')); else App.toast(err ? err.message : t('tvn.fail'), true);
+      });
+      return b;
+    };
     const toast = (tpl, ic) => h('div', { class: 'tvn-toast' }, h('span', { class: `tvn-ic ic-${ICON_NAMES[ic] || 'xbox'}` }), h('span', { class: 'tvn-txt' }, textOf(tpl)));
     function paint() {
       const on = h('input', { type: 'checkbox', checked: cfg.enabled });
@@ -167,7 +193,7 @@
         h('label', { class: 'check big' }, on, h('span', {}, h('b', {}, t('tvn.enable')), h('small', { class: 'muted' }, t('tvn.enableSub')))),
         h('div', { class: 'achs-row' }, h('b', {}, t('tvn.design')), designs, cfg.template === 'custom' ? h('div', { class: 'tvn-custom' }, custom, h('small', { class: 'muted' }, t('tvn.customHelp', { game: '{game}', gamertag: '{gamertag}' }))) : null),
         h('div', { class: 'achs-row' }, h('b', {}, t('tvn.icon')), icons),
-        h('div', { class: 'toolbar' }, h('button', { class: 'btn primary', onclick: () => call(api.tvNotify.preview(sample())).then(() => App.toast(t('tvn.sent'))).catch((e) => App.toast(e.message, true)) }, icon('tv'), t('tvn.test'))),
+        h('div', { class: 'toolbar' }, testBtn()),
         h('p', { class: 'muted small' }, t('tvn.limit')));
     }
     call(api.tvNotify.get()).then((c) => { cfg = c; paint(); }).catch((e) => box.replaceChildren(h('p', { class: 'muted' }, e.message)));

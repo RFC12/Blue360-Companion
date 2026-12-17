@@ -22,6 +22,8 @@
   $$('.piv').forEach((b) => b.addEventListener('click', () => App.go(b.dataset.view)));
   $('#refresh').addEventListener('click', () => { App.checkXbdm(); App.go(App.state.current); });
   $('#disconnect').addEventListener('click', () => App.powerSheet());
+  $('#patreonBtn').addEventListener('click', () => api.app.open(App.PATREON));
+  call(api.app.info()).then((i) => { const v = $('#appVersion'); if (v && i && i.version) v.textContent = `v${i.version}`; }).catch(() => {});
   $('#xbdmState').addEventListener('click', () => { if (!App.state.xbdm) App.explainXbdm(); });
   $('#dockCancel').addEventListener('click', () => api.transfer.cancel());
   api.transfer.on(App.onTransfer);
