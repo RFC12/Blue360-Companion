@@ -207,6 +207,23 @@
     }
     return a;
   };
+  // Android: si el WebView no puede abrir la portada como archivo (algunas tabletas), se pide la imagen entera
+  if (App.isAndroid) {
+    const tried = new Set();
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== 'IMG' || !/_capacitor_file_|^file:/.test(img.src || '')) return;
+      const box = img.closest('[data-tid]');
+      const tid = box && box.dataset.tid;
+      if (!tid || tried.has(tid)) return;
+      tried.add(tid);
+      App.call(api.art.get(tid, { inline: true })).then((a) => {
+        if (!a || !a.cover) return;
+        artCache.set(tid, Promise.resolve(a));
+        document.querySelectorAll(`[data-tid="${tid}"] img`).forEach((x) => { if (/_capacitor_file_|^file:/.test(x.src)) x.src = a.cover; });
+      }).catch(() => {});
+    }, true);
+  }
   /** Una portada cambio (p. ej. se leyo la de Aurora): se recarga en todas las vistas abiertas. */
   App.refreshArt = (tid) => {
     artVer = Date.now();

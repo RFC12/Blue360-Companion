@@ -12,6 +12,13 @@
   const { api, h, t, call, icon, $ } = App;
   const state = { status: null, applying: false, lastScroll: 0, scrollTimer: null };
   App.link = state;
+  // Android: el PC ve este movil o tableta por su modelo (del WebView), no como «Android»
+  if (App.isAndroid) {
+    const m = /Android [\d.]+; ([^;)]+?)(?: Build\/[^;)]*)?[;)]/.exec(navigator.userAgent || '');
+    const model = m && !/^(K|wv)$/.test(m[1].trim()) ? m[1].trim() : null;
+    const kind = Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+    call(api.link.identity({ name: model ? `${model}` : (kind === 'tablet' ? 'Tableta Android' : 'Teléfono Android'), kind })).catch(() => {});
+  }
 
   /** Envia un evento de la interfaz (no hace nada sin enlace o si lo que se hace viene del otro lado). */
   App.linkEmit = (type, data) => {
@@ -167,14 +174,36 @@
         const peers = s.peers || [];
         parts.push(h('div', { class: 'link-peers' }, (s.paired || []).length ? (s.paired || []).map((p) => {
           const live = peers.find((x) => x.device === p.device);
-          return h('div', { class: 'root-row' }, h('span', { class: `dot${live ? ' on' : ''}` }), h('span', {}, p.name, live && live.rtt != null ? h('span', { class: 'muted' }, ` · ${live.rtt} ms`) : null), h('span', { class: 'grow' }),
-            h('button', { class: 'btn ghost small', onclick: async () => { await call(api.link.unpair(p.device)); paint(); } }, t('link.unpair')));
+          const kind = p.icon || p.kind || 'phone';
+          const seen = p.seen ? new Date(p.seen).toLocaleString() : '—';
+          const rename = async () => {
+            const n = await App.prompt(t('link.renameQ'), p.alias || p.name, t('link.rename'));
+            if (n == null) return;
+            await call(api.link.alias({ device: p.device, name: n.trim() || null, icon: p.icon })); paint();
+          };
+          const setIcon = async () => { const next = kind === 'phone' ? 'tablet' : 'phone'; await call(api.link.alias({ device: p.device, name: p.alias, icon: next })); paint(); };
+          return h('div', { class: 'dev-row' + (live ? ' on' : '') },
+            h('button', { class: 'dev-ico', title: t('link.iconTip'), 'aria-label': t('link.iconTip'), onclick: setIcon }, icon(kind === 'tablet' ? 'tablet' : 'phone'), h('span', { class: `dot${live ? ' on' : ''}` })),
+            h('div', { class: 'dev-txt' }, h('b', {}, p.alias || p.name),
+              h('small', { class: 'muted' }, [p.alias && p.alias !== p.name ? p.name : null, t(kind === 'tablet' ? 'link.kTablet' : 'link.kPhone'), `ID ${String(p.device).slice(-6).toUpperCase()}`].filter(Boolean).join(' · ')),
+              h('small', { class: 'muted' }, live ? t('link.liveNow', { rtt: live.rtt != null ? `${live.rtt} ms` : '…' }) : t('link.lastSeen', { at: seen }))),
+            h('div', { class: 'dev-btns' }, h('button', { class: 'btn ghost small', onclick: rename }, icon('edit'), t('link.rename')),
+              h('button', { class: 'btn ghost small', onclick: async () => { await call(api.link.unpair(p.device)); paint(); } }, t('link.unpair'))));
         }) : h('p', { class: 'muted small' }, t('link.nonePaired'))));
       } else {
         const host = h('input', { placeholder: '192.168.0.10', value: s.host || '', inputmode: 'decimal', spellcheck: 'false' });
         const code = h('input', { placeholder: '123456', inputmode: 'numeric', maxlength: '6' });
         const st = s.state === 'connected' ? t('link.connectedTo', { name: s.peer || 'PC', rtt: s.rtt != null ? `${s.rtt} ms` : '…' }) : s.state === 'waiting' || s.state === 'connecting' ? t('link.reconnecting') : s.paired ? t('link.offline') : t('link.notPaired');
         parts.push(h('p', { class: `link-state ${s.state}` }, st), s.error ? h('p', { class: 'form-error small' }, s.error) : null);
+        const me = s.self || {};
+        parts.push(h('div', { class: 'dev-row self' }, h('span', { class: 'dev-ico' }, icon(me.kind === 'tablet' ? 'tablet' : 'phone')),
+          h('div', { class: 'dev-txt' }, h('b', {}, me.name || 'Android'), h('small', { class: 'muted' }, t('link.thisDevice'))),
+          h('div', { class: 'dev-btns' }, h('button', { class: 'btn ghost small', onclick: async () => {
+            const n = await App.prompt(t('link.renameSelfQ'), me.name || '', t('link.rename'));
+            if (!n || !n.trim()) return;
+            await call(api.link.identity({ name: n.trim(), kind: me.kind, user: true }));
+            App.toast(t('link.renamedSelf')); paint();
+          } }, icon('edit'), t('link.rename')))));
         if (!s.paired) {
           // 1. automatico: PCs con 360 Companion en la red (al abrir y con el boton)
           const found = h('div', { class: 'link-found' }, h('p', { class: 'muted small' }, t('link.searching')));

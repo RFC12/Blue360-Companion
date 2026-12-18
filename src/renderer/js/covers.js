@@ -111,7 +111,7 @@
    *   classic (franja blanca con brillo y orbe verde), green (todo verde), dark (negro con filo verde),
    *   silver (plata), custom (las imágenes de franja y lomo que guarde el usuario).
    */
-  const FRAMES = ['none', 'classic', 'green', 'dark', 'silver', 'custom'];
+  const FRAMES = ['none', 'classic', 'green', 'dark', 'silver', 'white', 'black', 'blue', 'platinum', 'classics', 'metal', 'gold', 'minimal', 'retro', 'arcade', 'digital', 'custom'];
   /** Color de la caja: el filo que Aurora muestra alrededor de la carátula (en las de Xbox 360 es verde). */
   const CASES = { none: null, green: ['#2f8f0c', '#6fd42a'], black: ['#0b0b0b', '#3a3a3a'], white: ['#c9cdd1', '#ffffff'], blue: ['#0b4fa8', '#3d8ef0'], red: ['#8f0e14', '#e23a3a'], purple: ['#4a1a8a', '#9b6bff'], gold: ['#8a6200', '#f2c033'] };
   /** Borde de caja alrededor de toda la carátula (trasera y portada), con un poco de relieve. */
@@ -146,6 +146,17 @@
     green: { band: ['#7ee03a', '#4fb515', '#3a9a0c', '#2b7a07'], text: '#ffffff', edge: '#1f5c05', spine: ['#2d8a0c', '#5fcb1f', '#2d8a0c'], spineText: '#ffffff' },
     dark: { band: ['#3a3a3a', '#1e1e1e', '#121212', '#0a0a0a'], text: '#ffffff', edge: '#5dc21e', spine: ['#0d0d0d', '#262626', '#0d0d0d'], spineText: '#7fe03a' },
     silver: { band: ['#fbfbfb', '#dcdfe2', '#b8bdc2', '#a3a9af'], text: '#2b2f33', edge: '#8b9096', spine: ['#8d939a', '#d4d8dc', '#8d939a'], spineText: '#24282c' },
+    white: { band: ['#ffffff', '#ffffff', '#f4f5f6', '#e9ebed'], text: '#2a2a2a', edge: '#d0d3d6', spine: ['#f2f3f4', '#ffffff', '#f2f3f4'], spineText: '#2a2a2a' },
+    black: { band: ['#1c1c1c', '#0f0f0f', '#080808', '#000000'], text: '#f2f2f2', edge: '#2a2a2a', spine: ['#000000', '#151515', '#000000'], spineText: '#f2f2f2' },
+    blue: { band: ['#4aa3ff', '#1f7fe0', '#1666bd', '#0d4a8f'], text: '#ffffff', edge: '#0a3566', spine: ['#0d4a8f', '#2e8cf0', '#0d4a8f'], spineText: '#ffffff' },
+    platinum: { band: ['#ffffff', '#eceef0', '#c9ced3', '#b3b9bf'], text: '#1f2327', edge: '#9aa1a8', spine: ['#aeb5bc', '#eef0f2', '#aeb5bc'], spineText: '#1f2327', stripe: '#8e959c' },
+    classics: { band: ['#2b2b2b', '#161616', '#0d0d0d', '#050505'], text: '#e8e8e8', edge: '#b9bec4', spine: ['#0a0a0a', '#1f1f1f', '#0a0a0a'], spineText: '#d6dade', stripe: '#c9ced3' },
+    metal: { band: ['#9aa3ab', '#6f7880', '#525a61', '#3d444a'], text: '#ffffff', edge: '#2b3136', spine: ['#3d444a', '#8c959d', '#3d444a'], spineText: '#ffffff' },
+    gold: { band: ['#fff2b8', '#f0cc5a', '#c99a1e', '#8f6a0a'], text: '#3a2a00', edge: '#6b4f00', spine: ['#8f6a0a', '#f0cc5a', '#8f6a0a'], spineText: '#2a1e00' },
+    minimal: { band: ['#111111', '#111111', '#111111', '#111111'], text: '#ffffff', edge: '#5dc21e', spine: ['#111111', '#1a1a1a', '#111111'], spineText: '#ffffff', thin: true },
+    retro: { band: ['#ffcf66', '#ff9d2e', '#e2651b', '#a83f0e'], text: '#2a1200', edge: '#5b1f05', spine: ['#a83f0e', '#ff9d2e', '#a83f0e'], spineText: '#fff4d6' },
+    arcade: { band: ['#ffb347', '#ff8a00', '#e57200', '#b35900'], text: '#ffffff', edge: '#6b3500', spine: ['#b35900', '#ff9d1f', '#b35900'], spineText: '#ffffff' },
+    digital: { band: ['#1a2a44', '#0f1d33', '#0a1526', '#050b16'], text: '#9fd4ff', edge: '#2e8cf0', spine: ['#050b16', '#14294a', '#050b16'], spineText: '#9fd4ff' },
   };
   /** Orbe verde con brillo (generico, sin el logo de la consola). */
   let ACC = '#5dc21e'; // color del marco en uso (orbe, filos y lomo)
@@ -185,8 +196,9 @@
       if (imgs.spine) { drawBand(g, A, tinted('classic'), fx, fw, bh); return; }
     }
     const S = tinted(style);
-    drawBand(g, A, S, fx, fw, bh);
-    drawSpine(g, A, S, sh);
+    drawBand(g, A, S, fx, fw, S.thin ? Math.round(bh * 0.45) : bh);
+    drawSpine(g, A, S, S.thin ? Math.round(sh * 0.6) : sh);
+    if (S.stripe) { g.fillStyle = S.stripe; g.fillRect(fx, Math.round(bh * 0.78), fw, Math.max(2, Math.round(bh * 0.06))); }
   }
   function drawBand(g, A, S, fx, fw, bh) {
     g.save();

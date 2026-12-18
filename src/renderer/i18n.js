@@ -995,6 +995,9 @@ Object.assign(window.I18N.es, {
   'nsk.replay': 'Ver otra vez', 'nsk.posHint': 'Dónde sale en la tele:', 'nsk.import': 'Importar un plugin de avisos (.xex)', 'nsk.importHint': 'Los que importes quedan en la app junto a los incluidos y se ponen igual (con copia de launch.ini).', 'nsk.imported': 'Plugin de avisos añadido',
   'lay.import': 'Importar un layout (.cfljson)', 'lay.imported': 'Layout añadido: cópialo a Aurora con su botón', 'lay.pickT': 'Elegir el layout que se usa',
   'lay.pickBody': 'El layout activo se elige en Aurora (Ajustes > Portadas > Layout). Aurora lo guarda con un identificador propio que la app no puede calcular sin riesgo de dejar Aurora sin layout, así que no lo cambia sola. Después de copiar, reinicia Aurora para que aparezcan en su lista.',
+  'link.renameQ': 'Nombre para este dispositivo', 'link.rename': 'Cambiar nombre', 'link.iconTip': 'Cambiar el icono (teléfono o tableta)', 'link.kTablet': 'Tableta', 'link.kPhone': 'Teléfono',
+  'link.liveNow': 'Conectado ahora · {rtt}', 'link.lastSeen': 'Visto por última vez: {at}', 'link.thisDevice': 'Este dispositivo (así lo verá el PC)', 'link.renameSelfQ': 'Nombre de este dispositivo', 'link.renamedSelf': 'Nombre cambiado: el PC lo verá al reconectar',
+  'fit.fr.white': 'Blanco', 'fit.fr.black': 'Negro', 'fit.fr.blue': 'Azul', 'fit.fr.platinum': 'Platino', 'fit.fr.classics': 'Clásicos', 'fit.fr.metal': 'Metálico', 'fit.fr.gold': 'Coleccionista', 'fit.fr.minimal': 'Minimalista', 'fit.fr.retro': 'Retro', 'fit.fr.arcade': 'Arcade', 'fit.fr.digital': 'Digital',
   'nav.more': 'Más', 'more.settingsSub': 'Tema, idioma, enlace y app', 'more.patreonSub': 'Apoya el proyecto',
   'back.again': 'Vuelve a tocar atrás para salir', 'back.busy': 'Hay una transferencia en curso: espera a que termine o cancélala',
 });
@@ -1004,6 +1007,9 @@ Object.assign(window.I18N.en, {
   'nsk.replay': 'Play again', 'nsk.posHint': 'Where it shows on the TV:', 'nsk.import': 'Import a notification plugin (.xex)', 'nsk.importHint': 'Imported ones stay in the app next to the included ones and are applied the same way (with a launch.ini backup).', 'nsk.imported': 'Notification plugin added',
   'lay.import': 'Import a layout (.cfljson)', 'lay.imported': 'Layout added: copy it to Aurora with its button', 'lay.pickT': 'Choosing the layout in use',
   'lay.pickBody': 'The active layout is picked in Aurora (Settings > Covers > Layout). Aurora stores it with its own identifier that the app cannot compute without risking leaving Aurora with no layout, so it does not change it. After copying, restart Aurora so they show in its list.',
+  'link.renameQ': 'Name for this device', 'link.rename': 'Rename', 'link.iconTip': 'Change the icon (phone or tablet)', 'link.kTablet': 'Tablet', 'link.kPhone': 'Phone',
+  'link.liveNow': 'Connected now · {rtt}', 'link.lastSeen': 'Last seen: {at}', 'link.thisDevice': 'This device (how the PC sees it)', 'link.renameSelfQ': 'Name of this device', 'link.renamedSelf': 'Renamed: the PC sees it after reconnecting',
+  'fit.fr.white': 'White', 'fit.fr.black': 'Black', 'fit.fr.blue': 'Blue', 'fit.fr.platinum': 'Platinum', 'fit.fr.classics': 'Classics', 'fit.fr.metal': 'Metallic', 'fit.fr.gold': 'Collector', 'fit.fr.minimal': 'Minimal', 'fit.fr.retro': 'Retro', 'fit.fr.arcade': 'Arcade', 'fit.fr.digital': 'Digital',
   'nav.more': 'More', 'more.settingsSub': 'Theme, language, link and app', 'more.patreonSub': 'Support the project',
   'back.again': 'Press back again to exit', 'back.busy': 'A transfer is running: wait for it to finish or cancel it',
 });

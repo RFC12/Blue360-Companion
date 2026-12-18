@@ -138,3 +138,13 @@
 .android .swatch { width: 32px; height: 32px; }
 .android #updateBadge { min-height: var(--touch); }
 .android .tabs button, .android .subpivot button { min-height: 40px; }
+
+/* dispositivos vinculados */
+.dev-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-card); border: 1px solid var(--line); margin: 6px 0; }
+.dev-row.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.dev-ico { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2, var(--surface)); color: var(--accent); cursor: pointer; }
+.dev-ico svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.dev-ico .dot { position: absolute; right: -3px; bottom: -3px; }
+.dev-txt { display: grid; min-width: 0; } .dev-txt b, .dev-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 560px) { .dev-row { grid-template-columns: auto minmax(0, 1fr); } .dev-btns { grid-column: 1 / -1; justify-content: flex-start; } }

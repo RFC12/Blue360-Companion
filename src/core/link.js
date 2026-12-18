@@ -115,7 +115,7 @@ class LinkServer {
   info() {
     return { running: !!this.wss, port: this.port, addresses: lanAddresses(), mode: this.mode, peers: this.peerList(),
       code: this.code && Date.now() - this.codeAt < CODE_TTL ? { code: this.code, expires: this.codeAt + CODE_TTL } : null,
-      paired: this.store.tokens().map((t) => ({ device: t.device, name: t.name, at: t.at })) };
+      paired: this.store.tokens().map((t) => ({ device: t.device, name: t.name, kind: t.kind || 'phone', at: t.at, seen: t.seen || t.at })) };
   }
   peerList() { return [...this.peers.values()].map((p) => ({ device: p.device, name: p.name, rtt: p.rtt, since: p.since })); }
   unpair(device) {
@@ -132,11 +132,18 @@ class LinkServer {
     const token = u.searchParams.get('token');
     const code = u.searchParams.get('code');
     const device = u.searchParams.get('device') || '';
-    if (token && this.store.tokens().some((t) => t.hash === hashToken(token) && t.device === device)) { info.req.linkAuth = { device, issued: null }; return cb(true); }
+    const kindQ = /^(phone|tablet|pc)$/.test(u.searchParams.get('kind') || '') ? u.searchParams.get('kind') : null;
+    if (token && this.store.tokens().some((t) => t.hash === hashToken(token) && t.device === device)) {
+      // el movil puede haber cambiado de nombre o de tipo desde que se vinculo: se guarda lo ultimo (y cuando se vio)
+      const nm = (u.searchParams.get('name') || '').slice(0, 60);
+      const list = this.store.tokens().map((t) => (t.device === device ? { ...t, name: nm || t.name, kind: kindQ || t.kind, seen: Date.now() } : t));
+      this.store.saveTokens(list);
+      info.req.linkAuth = { device, issued: null }; return cb(true);
+    }
     if (code && this.code && code === this.code && Date.now() - this.codeAt < CODE_TTL && /^[\w-]{8,64}$/.test(device)) {
       const issued = crypto.randomBytes(32).toString('base64url');
       const name = (u.searchParams.get('name') || 'Android').slice(0, 60);
-      this.store.saveTokens([...this.store.tokens().filter((t) => t.device !== device), { hash: hashToken(issued), device, name, at: Date.now() }]);
+      this.store.saveTokens([...this.store.tokens().filter((t) => t.device !== device), { hash: hashToken(issued), device, name, kind: kindQ || 'phone', at: Date.now(), seen: Date.now() }]);
       this.code = null; // un solo uso
       info.req.linkAuth = { device, issued };
       return cb(true);
@@ -245,7 +252,7 @@ class LinkClient {
   _open({ host, code = null }) {
     const WebSocket = require('ws');
     const saved = this.store.get();
-    const q = new URLSearchParams({ v: String(LINK_VERSION), device: this.id, name: this.name });
+    const q = new URLSearchParams({ v: String(LINK_VERSION), device: this.id, name: typeof this.name === 'function' ? this.name() : this.name, kind: (typeof this.kind === 'function' ? this.kind() : this.kind) || 'phone' });
     if (code) q.set('code', code); else if (saved && saved.token) q.set('token', saved.token);
     this._set('connecting');
     return new Promise((resolve, reject) => {

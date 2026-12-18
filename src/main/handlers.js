@@ -418,7 +418,7 @@ handle('library:scan', async () => {
   linkData('library', { count: items.length, at: l.scannedAt });
   return { items, roots, cancelled: scanCancel };
 });
-handle('art:get', (tid) => art.get(tid, { files: P.name === 'android' }));
+handle('art:get', (tid, opts = {}) => art.get(tid, { files: P.name === 'android' && !(opts && opts.inline) }));
 /* Ficha del juego: la que tiene Aurora (datos del Marketplace de Xbox: descripcion, nota de Xbox Live, genero, fecha) */
 handle('game:info', async ({ titleId = null } = {}) => {
   if (!/^[0-9A-F]{8}$/i.test(String(titleId || ''))) return null;
@@ -1828,7 +1828,7 @@ function linkSide() {
   if (linkPeer) return linkPeer;
   if (P.name === 'android') {
     linkPeer = new link.LinkClient({
-      id: deviceId(), name: 'Android', log: (l) => ftp.log(l),
+      id: deviceId(), name: () => (loadSettings().linkSelf || {}).name || 'Android', kind: () => (loadSettings().linkSelf || {}).kind || 'phone', log: (l) => ftp.log(l),
       store: {
         get: () => { const l = loadSettings().link; return l && l.host ? { host: l.host, token: l.token ? decrypt(l.token) : null } : null; },
         set: (v) => { const st = loadSettings(); st.link = v ? { host: v.host, token: v.token ? encrypt(v.token) : null } : null; saveSettings(st); },
@@ -1847,7 +1847,27 @@ function linkSide() {
   }
   return linkPeer;
 }
-const linkStatus = () => { const l = linkSide(); return P.name === 'android' ? { side: 'client', ...l.status() } : { side: 'server', enabled: !!loadSettings().linkEnabled, ...l.info() }; };
+const linkStatus = () => {
+  const l = linkSide(); const st = loadSettings();
+  if (P.name === 'android') return { side: 'client', self: st.linkSelf || null, ...l.status() };
+  const info = l.info(); const alias = st.linkAlias || {};
+  return { side: 'server', enabled: !!st.linkEnabled, ...info, paired: (info.paired || []).map((p) => ({ ...p, alias: (alias[p.device] || {}).name || null, icon: (alias[p.device] || {}).icon || null })) };
+};
+/** Este movil o tableta: nombre (modelo, o el que ponga el usuario) y tipo, para que el PC lo distinga. */
+handle('link:identity', ({ name, kind, user = false } = {}) => {
+  const s = loadSettings(); const cur = s.linkSelf || {};
+  if (cur.user && !user) { if (kind && kind !== cur.kind) { s.linkSelf = { ...cur, kind }; saveSettings(s); } return s.linkSelf; }
+  s.linkSelf = { name: String(name || cur.name || 'Android').slice(0, 40), kind: /^(phone|tablet)$/.test(kind) ? kind : cur.kind || 'phone', user: !!(user || cur.user) };
+  saveSettings(s);
+  return s.linkSelf;
+});
+/** En el PC: nombre e icono propios para un dispositivo vinculado. */
+handle('link:alias', ({ device, name = null, icon = null } = {}) => {
+  const s = loadSettings(); s.linkAlias = { ...(s.linkAlias || {}) };
+  if (!name && !icon) delete s.linkAlias[device]; else s.linkAlias[device] = { name: name ? String(name).slice(0, 40) : null, icon };
+  saveSettings(s);
+  return true;
+});
 /** Al abrir la app: el PC escucha si el enlace esta activado; el movil se conecta si esta vinculado. */
 async function linkAutostart() {
   try {
