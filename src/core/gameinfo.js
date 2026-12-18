@@ -49,14 +49,14 @@ async function findItem(name, lang) {
     }
   }
   if (!ids.length) return null;
-  const ents = await api({ action: 'wbgetentities', ids: ids.slice(0, 40).join('|'), props: 'claims|labels|sitelinks', languages: `${lang}|en` });
+  const ents = await api({ action: 'wbgetentities', ids: ids.slice(0, 40).join('|'), props: 'claims|labels|sitelinks', languages: `${lang}|en|mul` });
   const onX360 = (e) => (e.claims.P400 || []).some((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === XBOX360);
   const notGame = (e) => /series|serie\b|saga|franquicia|franchise|board game|juego de mesa|film|pel[ií]cula|novel|expansi/i.test(descOf[e.id] || '');
   const isGame = (e) => !notGame(e) && (onX360(e) || /video ?game|videojuego|jeu vid|videogame/i.test(descOf[e.id] || '') || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433'));
   const cands = ids.map((id) => ents.entities && ents.entities[id]).filter(Boolean).filter(isGame);
   if (!cands.length) return null;
   const labels = (e) => Object.values(e.labels).map((x) => norm(x.value));
-  const label = (e) => norm((e.labels[lang] || e.labels.en || {}).value);
+  const label = (e) => norm((e.labels[lang] || e.labels.en || e.labels.mul || {}).value);
   const exact = cands.find((e) => labels(e).includes(n) && onX360(e)) || cands.find((e) => labels(e).includes(n));
   if (exact) return exact;
   cands.sort((a, b) => Number(onX360(b)) - Number(onX360(a)) || Number(label(b).startsWith(n)) - Number(label(a).startsWith(n)) || label(a).length - label(b).length);
@@ -78,8 +78,8 @@ async function lookup(name, lang = 'es') {
   const revIds = (e.claims.P444 || []).map((c) => c.qualifiers && c.qualifiers.P447 && c.qualifiers.P447[0].datavalue && c.qualifiers.P447[0].datavalue.value.id).filter(Boolean);
   const all = [...new Set([...genreIds, ...devIds, ...pubIds, ...revIds])].slice(0, 45);
   if (all.length) {
-    const r = await api({ action: 'wbgetentities', ids: all.join('|'), props: 'labels', languages: `${lang}|en` });
-    for (const id of all) { const x = r.entities && r.entities[id]; labelsOf[id] = x ? ((x.labels[lang] || x.labels.en || {}).value || null) : null; }
+    const r = await api({ action: 'wbgetentities', ids: all.join('|'), props: 'labels', languages: `${lang}|en|mul` });
+    for (const id of all) { const x = r.entities && r.entities[id]; labelsOf[id] = x ? ((x.labels[lang] || x.labels.en || x.labels.mul || {}).value || null) : null; }
   }
   const scores = [];
   for (const c of e.claims.P444 || []) {
@@ -108,7 +108,7 @@ async function lookup(name, lang = 'es') {
   }
   return {
     id: e.id,
-    name: (e.labels[lang] || e.labels.en || {}).value || q,
+    name: (e.labels[lang] || e.labels.en || e.labels.mul || {}).value || q,
     genres: genreIds.map((id) => labelsOf[id]).filter(Boolean),
     developers: devIds.map((id) => labelsOf[id]).filter(Boolean),
     publishers: pubIds.map((id) => labelsOf[id]).filter(Boolean),
