@@ -582,6 +582,11 @@ handle('console:state', async () => {
   const key = inGame ? run.consolePath : null;
   if (key !== stateGameKey) { stateGameKey = key; stateGameSince = Date.now(); }
   if (inGame && Date.now() - stateGameSince > 15000 && pendingAurora().length && !applyingAurora) applyAuroraPending().catch((e) => ftp.log(`aurora: no se aplicaron los cambios: ${e.message}`));
+  // con un juego abierto la base de Aurora se puede leer: se guarda una copia reciente para analizar desde Aurora
+  else if (inGame && Date.now() - stateGameSince > 20000 && !applyingAurora && !refreshingAuroraDb && Date.now() - auroraDbCopyAt() > 10 * 60000) {
+    refreshingAuroraDb = true;
+    readAuroraDbs({ maxAge: 0 }).then((r) => { if (r.fresh) ftp.log('aurora: copia de su base actualizada'); }).catch(() => {}).finally(() => { refreshingAuroraDb = false; });
+  }
   return { connected: true, ftp: ftpUp, xbdm: !!run, running: run && { ...run, at: Date.now() }, auroraPending: pendingAurora().length };
 });
 
@@ -703,6 +708,8 @@ async function auroraDir() {
 const auroraDb = require('../core/auroradb');
 const APP_RE = /\/(apps?|tools?|homebrew|utilidades|aplicaciones)\//i;
 const AURORA_DBS = ['content.db', 'settings.db'];
+let refreshingAuroraDb = false;
+function auroraDbCopyAt() { try { return fss.statSync(path.join(auroraDbDir(), 'content.db')).mtimeMs; } catch (_) { return 0; } }
 let auroraDbMem = null; // { at, fresh, dir, content: Buffer, settings: Buffer }
 const auroraDbDir = () => path.join(dataDir(), 'aurora-db');
 function lastAuroraDir() { return loadSettings().auroraDirLast || '/Hdd1/Aurora 0.7b.2'; }
