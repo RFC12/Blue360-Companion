@@ -50,7 +50,8 @@ async function findItem(name, lang) {
     const ents = await api({ action: 'wbgetentities', ids: ids.join('|'), props: 'claims|labels|sitelinks', languages: `${lang}|en` });
     const onX360 = (e) => (e.claims.P400 || []).some((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === XBOX360);
     // videojuego (Q7889) o version de videojuego; los de Xbox 360 delante
-    const isGame = (e) => onX360(e) || /video ?game|videojuego|jeu vid|videogame/i.test(descOf[e.id] || '') || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433');
+    const notGame = (e) => /series|serie\b|saga|franquicia|franchise|board game|juego de mesa|film|pel[ií]cula|novel|expansi/i.test(descOf[e.id] || '');
+    const isGame = (e) => !notGame(e) && (onX360(e) || /video ?game|videojuego|jeu vid|videogame/i.test(descOf[e.id] || '') || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433'));
     const cands = ids.map((id) => ents.entities && ents.entities[id]).filter(Boolean).filter(isGame);
     if (!cands.length) continue;
     // el de nombre mas parecido
