@@ -3,7 +3,8 @@
 (() => {
   const { api, h, t, call, icon } = App;
   let items = [];
-  let mode = 'grid';
+  let mode = (() => { try { return localStorage.getItem('games.view') || 'grid'; } catch { return 'grid'; } })();
+  let sortBy = (() => { try { return localStorage.getItem('games.sort') || 'name'; } catch { return 'name'; } })();
   let filter = 'all';
   let query = '';
   let scanning = false;
@@ -13,6 +14,7 @@
   const title = (g) => g.officialName || g.name || g.titleId || '?';
   function visible() {
     const q = query.toLowerCase();
+    const rec = sortBy === 'recent' ? recent() : [];
     return items.filter((g) => {
       if (filter === 'apps' && !isApp(g)) return false;
       if (filter === 'xex' && (g.kind !== 'xex' || isApp(g))) return false;
@@ -22,7 +24,11 @@
       if (filter === 'cheats' && !(g.titleId && App.trainerIds && App.trainerIds.has(g.titleId.toUpperCase()))) return false;
       if (q && !(`${title(g)} ${g.titleId || ''} ${g.path}`.toLowerCase().includes(q))) return false;
       return true;
-    }).sort((a, b) => title(a).localeCompare(title(b), undefined, { numeric: true }));
+    }).sort((a, b) => {
+      if (sortBy === 'kind') { const k = String(a.kind).localeCompare(String(b.kind)); if (k) return k; }
+      if (sortBy === 'recent') { const ra = rec.indexOf(a.path); const rb = rec.indexOf(b.path); const d = (ra < 0 ? 1e6 : ra) - (rb < 0 ? 1e6 : rb); if (d) return d; }
+      return title(a).localeCompare(title(b), undefined, { numeric: true });
+    });
   }
 
   function card(g, i) {
@@ -215,7 +221,11 @@
     App.go('games');
   }
 
+  // abiertos hace poco (para ordenar por «Recientes»)
+  const recent = () => { try { return JSON.parse(localStorage.getItem('games.recent') || '[]'); } catch { return []; } };
+  const markRecent = (g) => { try { const r = recent().filter((p) => p !== g.path); r.unshift(g.path); localStorage.setItem('games.recent', JSON.stringify(r.slice(0, 60))); } catch {} };
   function openGame(g) {
+    markRecent(g);
     App.sheet((close) => {
       const cover = App.coverEl(g);
       // tocar la portada tambien abre el cambio de carátula
@@ -280,6 +290,7 @@
   }
 
   App.views.games = async (arg = {}) => {
+    try { mode = localStorage.getItem('games.view') || mode; sortBy = localStorage.getItem('games.sort') || sortBy; } catch {}
     App.dropTarget = null;
     if (!App.trainerIds) App.loadTrainerIds();
     if (!App._patchIdsLoaded) { App._patchIdsLoaded = true; App.loadPatchIds(); }
@@ -301,13 +312,15 @@
       open: (key) => { const g = items.find((x) => x.path === key); if (g) openGame(g); },
       select: (key) => { const el = root.querySelector(`.game[data-key="${CSS.escape(key)}"]`); if (el) { el.classList.add('remote-sel'); setTimeout(() => el.classList.remove('remote-sel'), 1600); el.scrollIntoView({ block: 'nearest', behavior: App.state.motion ? 'smooth' : 'auto' }); } },
     };
-    const seg = h('div', { class: 'seg' },
-      h('button', { class: mode === 'grid' ? 'on' : '', 'aria-label': t('games.grid'), onclick: (e) => { mode = 'grid'; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, icon('grid')),
-      h('button', { class: mode === 'flow' ? 'on' : '', 'aria-label': t('games.flow'), onclick: (e) => { mode = 'flow'; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, icon('flow')));
+    const VIEWS = [['grid', 'grid', t('games.grid')], ['compact', 'tiles', t('games.compact')], ['list', 'list', t('games.list')], ['flow', 'flow', t('games.flow')]];
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': t('games.view') }, VIEWS.map(([m, ic, label]) =>
+      h('button', { class: mode === m ? 'on' : '', 'aria-label': label, title: label, onclick: (e) => { mode = m; try { localStorage.setItem('games.view', m); } catch {} seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, icon(ic))));
+    const sortSel = h('select', { class: 'sort-sel', 'aria-label': t('games.sort'), title: t('games.sort'), onchange: (e) => { sortBy = e.target.value; try { localStorage.setItem('games.sort', sortBy); } catch {} paint(); } },
+      [['name', t('games.sortName')], ['kind', t('games.sortKind')], ['recent', t('games.sortRecent')]].map(([v, l]) => h('option', { value: v, selected: sortBy === v }, l)));
     const scanBtn = h('button', { class: 'btn primary', onclick: () => (scanning ? call(api.library.cancel()) : doScan()) }, icon('refresh'), t('games.scan'));
 
     const head = App.pageHead(t('games.title'), items.length ? t('games.count', { n: items.length }) : t('games.sub'),
-        h('div', { class: 'search' }, icon('search'), search), seg,
+        h('div', { class: 'search' }, icon('search'), search), seg, sortSel,
         h('button', { class: 'btn ghost', onclick: rootsSheet }, icon('folder'), t('games.roots')), scanBtn);
     playBox = h('div', { class: 'now-playing', hidden: true });
     clearInterval(pollTimer);
@@ -326,7 +339,7 @@
       }
       if (!list.length) { body.append(h('div', { class: 'empty' }, icon('search'), h('p', {}, t('games.noMatch')))); return; }
       if (mode === 'flow') body.append(App.coverflow(list, { onOpen: openGame }));
-      body.append(h('div', { class: 'shelf' }, list.map(card)));
+      body.append(h('div', { class: 'shelf' + (mode === 'list' ? ' list' : mode === 'compact' ? ' compact' : '') }, list.map(card)));
     }
 
     async function doScan() {

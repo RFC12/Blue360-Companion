@@ -306,6 +306,33 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   await page.evaluate(() => App.go('perf'));
   await sleep(1800);
   await page.screenshot({ path: path.join(outDir, '18c-rendimiento-pc.png') });
+  // inicio en PC: todo a la vista y buscador
+  await page.evaluate(() => App.go('home'));
+  await sleep(2200);
+  await page.evaluate(() => { document.querySelectorAll('*').forEach((el) => { if (el.scrollTop) el.scrollTop = 0; }); window.scrollTo(0, 0); });
+  await sleep(300);
+  console.log('inicio PC:', await page.evaluate(() => { const f = document.querySelector('.home .flow'); return JSON.stringify({ vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, flow: f && f.getBoundingClientRect().height, cls: f && f.parentElement.className, tiles: Math.round(document.querySelector('.mini-tiles').getBoundingClientRect().bottom) }); }));
+  await page.screenshot({ path: path.join(outDir, '19-inicio-pc.png') });
+  {
+    const below = await page.evaluate(() => { const m = document.querySelector('.mini-tiles'); return m ? Math.round(m.getBoundingClientRect().bottom) : -1; });
+    if (below < 0 || below > 1080) errors.push('en PC los accesos rapidos del inicio no caben sin bajar: ' + below);
+    await page.click('.home .pal-field input'); await page.keyboard.type('ap'); await sleep(600);
+    await page.screenshot({ path: path.join(outDir, '19b-buscador-pc.png') });
+    const rows = await page.evaluate(() => document.querySelectorAll('.home .pal-row').length);
+    if (!rows) errors.push('el buscador del inicio no da resultados');
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k'); await sleep(500);
+    if (!(await page.evaluate(() => !!document.querySelector('.pal-sheet')))) errors.push('Ctrl+K no abre el buscador');
+    await page.keyboard.type('jue'); await sleep(500);
+    await page.screenshot({ path: path.join(outDir, '19c-ctrlk-pc.png') });
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await sleep(400);
+  }
+  for (const m of ['compact', 'list']) {
+    await page.evaluate((x) => { localStorage.setItem('games.view', x); App.go('games'); }, m);
+    await sleep(1800);
+    await page.screenshot({ path: path.join(outDir, `19d-juegos-${m}-pc.png`) });
+  }
+  await page.evaluate(() => localStorage.setItem('games.view', 'grid'));
   // tableta en vertical y en horizontal
   for (const [w, hgt] of [[800, 1280], [1280, 800]]) {
     await appE.evaluate(({ BrowserWindow }, sz) => { BrowserWindow.getAllWindows()[0].setContentSize(sz[0], sz[1]); }, [w, hgt]);

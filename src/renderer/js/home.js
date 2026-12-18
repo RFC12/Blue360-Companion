@@ -3,19 +3,6 @@
 (() => {
   const { api, h, t, call, icon } = App;
 
-  function tile(opts) {
-    const el = h('button', { class: `tile tone-${opts.tone}`, onclick: opts.run },
-      h('span', { class: 'tile-glyph' }, icon(opts.icon)),
-      h('div', {}, h('div', { class: 't-title' }, opts.title), h('div', { class: 't-sub' }, opts.sub)),
-      icon(opts.icon, 'tile-ghost'));
-    App.tilt(el, el, 7);
-    return el;
-  }
-
-  function stat(n, label, tone, onclick) {
-    return h('button', { class: `stat tone-${tone}`, onclick }, h('b', {}, String(n)), h('span', {}, label));
-  }
-
   App.views.home = async () => {
     App.dropTarget = { text: t('installer.dropText'), onDrop: (paths) => App.go('install', { paths }) };
     const lib = await call(api.library.get()).catch(() => ({ items: [] }));
@@ -25,73 +12,85 @@
     const count = (k) => all.filter((g) => g.kind === k && !isApp(g)).length;
     const conn = App.state.conn || {};
 
-    // Portada de fondo: mosaico de portadas reales si hay biblioteca
-    const backdrop = h('div', { class: 'hero-backdrop', 'aria-hidden': 'true' });
-    games.slice(0, App.perfTier === 'low' ? 0 : App.perfTier === 'mid' ? 8 : 18).forEach((g, i) => {
-      const cell = h('div', { class: 'bd-cell', style: `animation-delay:${i * 90}ms` });
-      App.art(g.titleId).then((a) => { if (a.cover) cell.append(h('img', { src: a.cover, alt: '' })); });
-      backdrop.append(cell);
-    });
+    const playing = App.state.live && App.state.live.running && !App.state.live.running.isDash ? App.state.live.running : null;
+    const pick = playing ? (games.find((g) => (g.titleId || '').toUpperCase() === String(playing.titleId || '').toUpperCase()) || null) : null;
+    // destacado: el juego en marcha o uno al azar de la biblioteca (con portada si se puede)
+    const feat = pick || games[Math.floor(Math.random() * Math.max(1, games.length))] || null;
 
-    const chips = h('div', { class: 'hero-chips' },
-      h('span', { class: 'hchip on' }, h('i', { class: 'dot on' }), t('home2.ftpOn')),
-      h('span', { class: 'hchip' + (App.state.xbdm ? ' on' : '') }, h('i', { class: 'dot' + (App.state.xbdm ? ' on' : '') }), App.state.xbdm ? t('xbdm.on') : t('xbdm.off')),
-      h('span', { class: 'hchip', id: 'heroB360' }, h('i', { class: 'dot' }), 'Blue360 …'));
+    const dot = (on, label, id) => h('span', { class: 'hs' + (on ? ' on' : ''), id }, h('i'), label);
+    const status = h('div', { class: 'home-status' },
+      h('span', { class: 'mono hs-host' }, `${conn.host || ''} · ${conn.server || 'FTP'}`),
+      dot(true, t('home2.ftpOn')), dot(App.state.xbdm, App.state.xbdm ? t('xbdm.on') : t('xbdm.off')), dot(false, 'Blue360 …', 'heroB360'));
+    const act = (ic, label, run, cls = '') => h('button', { class: `qa ${cls}`, onclick: run }, icon(ic), h('span', {}, label));
+    const actions = h('div', { class: 'home-actions' },
+      games.length ? act('pad', t('home2.myGames'), () => App.go('games'), 'primary') : act('refresh', t('home2.scan'), () => App.go('games', { scan: true }), 'primary'),
+      act('flow', t('play.switchBtn'), () => { App.go('games'); setTimeout(() => App.quickSwitch && App.quickSwitch(), 400); }),
+      act('image', t('cov.tile'), () => App.go('consola', 'covers')),
+      act('bolt', t('mnt.tile'), () => App.maintenance()),
+      act('power', t('pw.short'), () => App.powerSheet()));
 
-    const hero = h('section', { class: 'hero' + (games.length ? ' with-art' : '') },
-      backdrop,
-      h('div', { class: 'hero-shade' }),
-      h('div', { class: 'hero-copy' },
-        h('div', { class: 'hero-kicker mono' }, `${conn.host || ''} · ${conn.server || 'FTP'}`),
+    const spot = h('div', { class: 'home-spot' });
+    if (feat) {
+      const bg = h('div', { class: 'spot-bg', 'aria-hidden': 'true' });
+      const cov = App.coverEl(feat);
+      spot.append(bg, h('button', { class: 'spot-cover', onclick: () => App.go('games', { open: feat.path }), 'aria-label': feat.officialName || feat.name }, cov),
+        h('div', { class: 'spot-copy' },
+          h('span', { class: 'spot-kicker' }, pick ? t('play.now') : t('home3.featured')),
+          h('b', {}, feat.officialName || feat.name || feat.titleId),
+          h('span', { class: 'muted small' }, [App.kindLabel(feat.kind), feat.titleId].filter(Boolean).join(' · ')),
+          h('div', { class: 'spot-btns' },
+            h('button', { class: 'btn primary small', onclick: () => App.go('games', { open: feat.path }) }, icon(pick ? 'chart' : 'play'), pick ? t('home3.details') : t('home3.open')))));
+      if (App.perfTier !== 'low') App.art(feat.titleId).then((a) => { if (a && a.cover) bg.style.backgroundImage = `url("${a.cover}")`; }).catch(() => {});
+    }
+
+    const top = h('section', { class: 'home-top' },
+      h('div', { class: 'home-main' },
+        status,
         h('h1', {}, games.length ? t('home2.titleGames', { n: games.length }) : t('home2.title')),
-        h('p', {}, games.length ? t('home2.subGames') : t('home2.sub')),
-        chips,
-        h('div', { class: 'hero-cta' },
-          games.length
-            ? h('button', { class: 'btn primary big', onclick: () => App.go('games') }, icon('pad'), t('home2.myGames'))
-            : h('button', { class: 'btn primary big', onclick: () => App.go('games', { scan: true }) }, icon('refresh'), t('home2.scan')),
-          h('button', { class: 'btn big glass', onclick: () => App.powerSheet() }, icon('power'), t('pw.short')))),
-      h('div', { class: 'hero-orb', 'aria-hidden': 'true' },
-        h('div', { class: 'orb big' }, h('div', { class: 'orb-ring' }, h('i'), h('i'), h('i'), h('i')), h('div', { class: 'orb-ring r2' }, h('i'), h('i'), h('i'), h('i')), h('img', { class: 'orb-logo', src: 'assets/logo.svg', alt: '' }))));
+        App.searchBox(),
+        actions),
+      spot);
 
-    const root = h('div', { class: 'home' }, hero);
+    const root = h('div', { class: 'home home3' }, top);
+
+    const mini = (tone, ic, title, sub, run) => h('button', { class: `mini-tile tone-${tone}`, onclick: run }, h('span', { class: 'mt-ico' }, icon(ic)), h('span', { class: 'mt-txt' }, h('b', {}, title), h('small', {}, sub)));
+    root.append(h('div', { class: 'mini-tiles' },
+        mini('green', 'tv', t('cm.title'), t('cm.tileSub'), () => App.consoleMode()),
+        mini('green', 'chart', t('nav.perf'), t('home3.perfSub'), () => App.go('perf')),
+        mini('blue', 'download', t('home.tInstall'), t('home.tInstallSub'), () => App.go('install')),
+        mini('blue', 'folder', t('home.tFiles'), t('home.tFilesSub'), () => App.go('files')),
+        mini('amber', 'store', t('home.tStore'), t('home.tStoreSub'), () => App.go('store')),
+        mini('teal', 'chip', 'Blue360', t('home2.tB360'), () => App.go('blue360')),
+        mini('violet', 'gear', 'DashLaunch', t('home3.dlSub'), () => App.go('consola', 'dashlaunch')),
+        mini('violet', 'palette', t('home.tThemes'), t('home.tThemesSub'), () => App.go('settings'))));
+
 
     if (games.length >= 3) {
-      root.append(h('div', { class: 'section-title' }, t('home2.library')));
+      root.append(h('div', { class: 'section-row' }, h('div', { class: 'section-title' }, t('home2.library')), h('button', { class: 'link-btn', onclick: () => App.go('games') }, t('home3.seeAll', { n: games.length }), icon('fwd'))));
       // cada vez una seleccion distinta de tu biblioteca
       const pool = games.slice();
-      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      for (let k = pool.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [pool[k], pool[r]] = [pool[r], pool[k]]; }
       const shown = pool.slice(0, App.perfTier === 'low' ? 12 : App.perfTier === 'mid' ? 20 : 40);
       root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), autoplay: App.perfTier === 'low' ? 5000 : 3200, onOpen: (g) => App.go('games', { open: g.path }) }));
     }
 
+    // cifras y perfil en una sola fila
+    const strip = h('div', { class: 'home-strip' });
     if (all.length) {
-      root.append(h('div', { class: 'stats' },
-        stat(games.length, t('home2.sGames'), 'green', () => App.go('games')),
-        stat(count('god'), 'GOD', 'lime', () => App.go('games')),
-        stat(count('xex'), 'XEX', 'blue', () => App.go('games')),
-        stat(count('xbla'), 'Arcade', 'amber', () => App.go('games')),
-        stat(all.filter(isApp).length, t('home2.sApps'), 'violet', () => App.go('games'))));
+      const pill = (n, label, tone) => h('button', { class: `sp-pill tone-${tone}`, onclick: () => App.go('games') }, h('b', {}, String(n)), h('span', {}, label));
+      strip.append(h('div', { class: 'sp-pills' },
+        pill(games.length, t('home2.sGames'), 'green'), pill(count('god'), 'GOD', 'lime'), pill(count('xex'), 'XEX', 'blue'),
+        pill(count('xbla'), 'Arcade', 'amber'), pill(all.filter(isApp).length, t('home2.sApps'), 'violet')));
     }
-
-    root.append(App.profileCard());
-    root.append(h('div', { class: 'section-title' }, t('home2.quick')),
-      h('div', { class: 'tiles' },
-        tile({ tone: 'green', icon: 'tv', title: t('cm.title'), sub: t('cm.tileSub'), run: () => App.consoleMode() }),
-        tile({ tone: 'green', icon: 'bolt', title: t('mnt.tile'), sub: t('mnt.tileSub'), run: () => App.maintenance() }),
-        tile({ tone: 'blue', icon: 'image', title: t('cov.tile'), sub: t('cov.tileSub'), run: () => App.go('consola', 'covers') }),
-        tile({ tone: 'green', icon: 'download', title: t('home.tInstall'), sub: t('home.tInstallSub'), run: () => App.go('install') }),
-        tile({ tone: 'blue', icon: 'folder', title: t('home.tFiles'), sub: t('home.tFilesSub'), run: () => App.go('files') }),
-        tile({ tone: 'amber', icon: 'store', title: t('home.tStore'), sub: t('home.tStoreSub'), run: () => App.go('store') }),
-        tile({ tone: 'teal', icon: 'chip', title: 'Blue360', sub: t('home2.tB360'), run: () => App.go('blue360') }),
-        tile({ tone: 'violet', icon: 'palette', title: t('home.tThemes'), sub: t('home.tThemesSub'), run: () => App.go('settings') })));
+    strip.append(App.profileCard());
+    root.append(strip);
 
     call(api.console.status()).then((st) => {
       const c = root.querySelector('#heroB360');
       if (!c) return;
       const ok = st.plugin && st.inLaunchIni === 'activo' && !st.conflicts.length;
-      c.className = 'hchip' + (ok ? ' on' : ' warn');
-      c.replaceChildren(h('i', { class: 'dot' + (ok ? ' on' : '') }), ok ? t('home2.b360ok') : st.plugin ? t('home2.b360check') : t('home2.b360none'));
+      c.className = 'hs' + (ok ? ' on' : ' warn');
+      c.replaceChildren(h('i'), ok ? t('home2.b360ok') : st.plugin ? t('home2.b360check') : t('home2.b360none'));
       c.style.cursor = 'pointer';
       c.addEventListener('click', () => App.go('blue360'));
     }).catch(() => {});
