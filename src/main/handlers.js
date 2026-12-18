@@ -313,7 +313,8 @@ handle('xbdm:launch', async (p, hint, opts = {}) => {
   // juego con "aplicar siempre": se abre ya con sus parches puestos al arrancar
   const tid = opts && opts.titleId ? String(opts.titleId).toUpperCase() : null;
   // la actualizacion activa en Aurora tambien cuando el juego se abre desde la app (si no, corre sin ella)
-  if (tid) await Promise.race([ensureActiveTuLive(tid).catch((e) => ftp.log(`tu: no se pudo poner la de ${tid}: ${e.message}`)), new Promise((r) => setTimeout(r, 45000))]);
+  // solo se espera si se sabe (por la ultima lectura de Aurora) que a este juego le falta poner su TU; si no, nada de FTP
+  if (tid && tuNeedsPlace.has(tid)) await Promise.race([ensureActiveTuLive(tid).catch((e) => ftp.log(`tu: no se pudo poner la de ${tid}: ${e.message}`)), new Promise((r) => setTimeout(r, 8000))]);
   const pref = tid ? patchPrefs()[tid] : null;
   if (pref && pref.auto && pref.file) {
     try { return await startPatched(p, { file: pref.file, ids: pref.ids, titleId: tid }); } catch (e) {
@@ -421,7 +422,7 @@ handle('art:get', (tid) => art.get(tid, { files: P.name === 'android' }));
 /* Ficha del juego: la que tiene Aurora (datos del Marketplace de Xbox: descripcion, nota de Xbox Live, genero, fecha) */
 handle('game:info', async ({ titleId = null } = {}) => {
   if (!/^[0-9A-F]{8}$/i.test(String(titleId || ''))) return null;
-  const { cdb } = await openAuroraDbs({ maxAge: 10 * 60000 }).catch(() => ({ cdb: null }));
+  const cdb = await quickContentDb();
   return cdb ? auroraDb.gameInfo(cdb, String(titleId).toUpperCase()) : null;
 });
 const okTid = (tid) => { if (!/^[0-9A-F]{8}$/i.test(tid || '')) throw new Error('TitleID no valido'); return tid.toUpperCase(); };
@@ -482,12 +483,18 @@ const toFtp = (p) => {
 
 /* Ultimo estado leido por FTP de cada consola: sirve cuando hay un juego abierto y el FTP de Aurora esta cerrado. */
 const ftpCache = new Map();
+let dashRefreshing = false;
 function rememberDash(def) {
   if (!ftp.target || !def) return;
   ftpCache.set(ftp.target.host, { ...(ftpCache.get(ftp.target.host) || {}), dashboard: def });
+  const s = loadSettings();
+  if ((s.dashLast || {})[ftp.target.host] !== def) { s.dashLast = { ...(s.dashLast || {}), [ftp.target.host]: def }; saveSettings(s); }
 }
 /** Ruta FTP del panel (Default de DashLaunch); si no se puede leer, la ultima conocida o el Aurora de la biblioteca. */
-async function dashPath() {
+async function dashPath({ fresh = false } = {}) {
+  // lo ya conocido se usa al momento (leer launch.ini por FTP puede esperar a otras transferencias); se refresca aparte
+  const known = ftp.target && ((ftpCache.get(ftp.target.host) || {}).dashboard || (loadSettings().dashLast || {})[ftp.target.host]);
+  if (known && !fresh) { if (!dashRefreshing) { dashRefreshing = true; dashPath({ fresh: true }).catch(() => {}).finally(() => { dashRefreshing = false; }); } return toFtp(known); }
   let def = null;
   try {
     const ini = await activeIni();
@@ -587,6 +594,7 @@ handle('console:state', async () => {
     refreshingAuroraDb = true;
     readAuroraDbs({ maxAge: 0 }).then((r) => { if (r.fresh) ftp.log('aurora: copia de su base actualizada'); }).catch(() => {}).finally(() => { refreshingAuroraDb = false; });
   }
+  if (ftpUp && !tuSyncedHost[ftp.target.host]) { tuSyncedHost[ftp.target.host] = true; setTimeout(() => syncActiveTus(), 8000); }
   return { connected: true, ftp: ftpUp, xbdm: !!run, running: run && { ...run, at: Date.now() }, auroraPending: pendingAurora().length };
 });
 
@@ -736,7 +744,27 @@ async function readAuroraDbs({ maxAge = 90000 } = {}) {
   }
   if (!out.content) { const e = new Error('No se pudo leer la base de datos de Aurora (ni por FTP ni por xbdm)'); e.code = 'NO_AURORA_DB'; throw e; }
   auroraDbMem = out;
+  if (out.fresh && !tuSyncing) setTimeout(() => syncActiveTus(), 2000);
   return out;
+}
+/**
+ * La base de juegos de Aurora al momento, sin red: la de memoria o la copia guardada en el equipo. Si es vieja (o no
+ * hay), se lee otra en segundo plano. Para fichas y datos que se muestran al instante (inicio, juego en marcha).
+ */
+let quickDb = null; // { buf, db }
+let quickReading = false;
+async function quickContentDb() {
+  let buf = auroraDbMem && auroraDbMem.content;
+  if (!buf) { try { buf = await fs.readFile(path.join(auroraDbDir(), 'content.db')); } catch (_) { buf = null; } }
+  const stale = !auroraDbMem || Date.now() - auroraDbMem.at > 10 * 60000;
+  if ((stale || !buf) && !quickReading && ftp.target) { quickReading = true; readAuroraDbs({ maxAge: 10 * 60000 }).catch(() => {}).finally(() => { quickReading = false; }); }
+  if (!buf && quickReading) { // primera vez: se espera un poco a la lectura
+    for (let i = 0; i < 40 && quickReading && !(auroraDbMem && auroraDbMem.content); i++) await new Promise((r) => setTimeout(r, 250));
+    buf = auroraDbMem && auroraDbMem.content;
+  }
+  if (!buf) return null;
+  if (!quickDb || quickDb.buf !== buf) { const SQL = await auroraSql(); quickDb = { buf, db: new SQL.Database(buf) }; }
+  return quickDb.db;
 }
 async function openAuroraDbs(opts) {
   const r = await readAuroraDbs(opts);
@@ -2004,6 +2032,23 @@ async function tuInstalled(titleId) {
   try { const { cdb, sdb } = await openAuroraDbs({ maxAge: 5 * 60000 }); return auroraDb.titleUpdates(cdb, sdb, titleId).some((t) => t.active); } catch (_) { return false; }
 }
 /** La TU activa en Aurora, puesta en su sitio para que la consola la cargue tambien al abrir el juego desde la app. */
+/**
+ * TU activas en Aurora que aun no estan en su sitio de la consola. Se revisa en segundo plano (al conectar y cada vez
+ * que se lee la base de Aurora) para que abrir un juego no tenga que esperar al FTP.
+ */
+const tuNeedsPlace = new Set();
+const tuSyncedHost = {};
+let tuSyncing = false;
+async function syncActiveTus() {
+  if (tuSyncing || !ftp.target) return;
+  tuSyncing = true;
+  try {
+    const list = await tusOf(null, 10 * 60000);
+    tuNeedsPlace.clear();
+    for (const t of list) if (t.active && !t.live) tuNeedsPlace.add(t.titleId);
+    for (const tid of [...tuNeedsPlace]) { await ensureActiveTuLive(tid).catch(() => {}); tuNeedsPlace.delete(tid); }
+  } catch (_) { /* sin base de Aurora todavia */ } finally { tuSyncing = false; }
+}
 async function ensureActiveTuLive(titleId) {
   const tid = String(titleId || '').toUpperCase();
   if (!/^[0-9A-F]{8}$/.test(tid) || !(await portOpen(ftp.target.host, ftp.target.port || 21, 1200))) return null;
@@ -2077,10 +2122,13 @@ async function verifyRunning(onProgress) {
   ftp.log(`parches: ${titleId} en memoria, hash de Xenia ${hash} (${thunks} importaciones, ${((range.end - range.start) / 1048576).toFixed(1)} MB de codigo)`);
   return liveVerify;
 }
-const describeFiles = (files, hashes) => files.map((f) => ({
-  path: f.path, name: f.name, hashes: f.hashes, matches: f.hashes.some((h) => hashes.includes(h)),
-  patches: f.patches.map((p) => ({ id: p.id, name: p.name, desc: p.desc, author: p.author, enabled: p.enabled, writes: p.writes.length })),
-}));
+const describeFiles = (files, hashes) => files.map((f) => {
+  const cf = patchesLib.conflicts(f);
+  return {
+    path: f.path, name: f.name, hashes: f.hashes, matches: f.hashes.some((h) => hashes.includes(h)),
+    patches: f.patches.map((p) => ({ id: p.id, name: p.name, desc: p.desc, author: p.author, enabled: p.enabled, writes: p.writes.length, conflicts: cf[p.id] || [] })),
+  };
+});
 function patchPrefs() { return loadSettings().patches || {}; }
 function savePatchPrefs(titleId, v) { const s = loadSettings(); s.patches = { ...(s.patches || {}), [titleId]: v }; saveSettings(s); }
 
@@ -2325,6 +2373,66 @@ handle('patches:undoLive', async () => {
   liveApplied = [];
   if (liveVerify) rememberLive(liveVerify);
   return { restored: n };
+});
+/**
+ * Parches uno a uno con el juego en marcha.
+ * - liveState: que parches de un archivo estan puestos ahora (se mira la memoria en sus direcciones).
+ * - toggleLive: pone o quita uno. Al quitarlo vuelven los bytes originales (los guardados al ponerlo, o los del
+ *   arranque); donde otro parche que sigue puesto escribe lo mismo, queda el de ese otro.
+ */
+async function liveFile(filePath) {
+  const host = ftp.target.host;
+  const titleId = await xbdm.titleNow(host);
+  if (!titleId || /^(00000000|FFFE07D1)$/.test(titleId)) { const e = new Error('No hay ningun juego abierto en la consola'); e.code = 'NO_GAME'; throw e; }
+  const file = (await patchFilesFor(titleId)).find((f) => f.path === filePath);
+  if (!file) throw new Error('No se encontro ese archivo de parches');
+  return { host, titleId, file };
+}
+async function patchesOn(host, file) {
+  const on = [];
+  for (const p of file.patches) {
+    let all = p.writes.length > 0;
+    for (const w of p.writes) {
+      const cur = await xbdm.getmem(host, w.address, w.bytes.length).catch(() => null);
+      if (!cur || !cur.buf.equals(w.bytes)) { all = false; break; }
+    }
+    if (all) on.push(p.id);
+  }
+  return on;
+}
+handle('patches:liveState', async ({ file: filePath } = {}) => {
+  const { host, titleId, file } = await liveFile(filePath);
+  return { titleId, on: await patchesOn(host, file), conflicts: patchesLib.conflicts(file) };
+});
+handle('patches:toggleLive', async ({ file: filePath, id, on } = {}) => {
+  id = Number(id);
+  const { host, titleId, file } = await liveFile(filePath);
+  const p = file.patches.find((x) => x.id === id);
+  if (!p) throw new Error('Ese parche no esta en el archivo');
+  const nowOn = await patchesOn(host, file);
+  if (on) {
+    const clash = (patchesLib.conflicts(file)[id] || []).filter((x) => nowOn.includes(x));
+    if (clash.length) { const e = new Error(`No se puede junto con: ${clash.map((x) => (file.patches.find((q) => q.id === x) || {}).name).join(', ')}. Quítalo primero.`); e.code = 'PATCH_CONFLICT'; throw e; }
+    const r = await applyLive(filePath, [id]);
+    return { ...r, on: await patchesOn(host, file) };
+  }
+  // quitar: originales de lo escrito en vivo, o de los guardados al arrancar con parches
+  const keep = new Map(patchesLib.writesFor(file, nowOn.filter((x) => x !== id)).map((w) => [w.address, w.bytes]));
+  const pref = patchPrefs()[titleId];
+  const prefOrig = new Map(((pref && pref.orig) || []).map((o) => [o.address, Buffer.from(o.orig, 'hex')]));
+  let restored = 0; let unknown = 0;
+  for (const w of p.writes) {
+    const a = liveApplied.find((x) => x.address === w.address);
+    if (keep.has(w.address)) { await xbdm.setmem(host, w.address, keep.get(w.address)); restored++; continue; }
+    const orig = a ? a.bytes : prefOrig.get(w.address);
+    if (!orig || orig.length !== w.bytes.length) { unknown++; continue; }
+    if (await xbdm.setmem(host, w.address, orig)) restored++;
+    if (a) liveApplied = liveApplied.filter((x) => x !== a);
+  }
+  if (liveVerify) rememberLive(liveVerify);
+  ftp.log(`parches: quitado en vivo «${p.name}» en ${titleId} (${restored} restaurados${unknown ? `, ${unknown} sin original` : ''})`);
+  if (unknown && !restored) { const e = new Error('Este parche va dentro de la copia del juego que se abrió con parches: para quitarlo, abre el juego sin parches.'); e.code = 'PATCH_IN_COPY'; throw e; }
+  return { restored, unknown, on: await patchesOn(host, file) };
 });
 handle('patches:savePrefs', ({ titleId, file, ids, auto }) => {
   const tid = String(titleId || '').toUpperCase();

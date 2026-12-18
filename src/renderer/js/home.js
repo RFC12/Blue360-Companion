@@ -48,7 +48,7 @@
    */
   App.spotlight = (games, playing) => {
     const spot = h('div', { class: 'home-spot' });
-    if (!games.length) return spot;
+    if (!games.length && !playing) return spot;
     const bg = h('div', { class: 'spot-bg', 'aria-hidden': 'true' });
     const coverBox = h('button', { class: 'spot-cover' });
     const kicker = h('span', { class: 'spot-kicker' });
@@ -84,6 +84,7 @@
           if (my !== token) return;
           summary.classList.remove('loading');
           if (!info) { summary.textContent = ''; return; }
+          if (info.name && !g.officialName && (g.name === g.titleId || !g.name || /^[0-9A-F]{8}$/i.test(g.name))) name.textContent = info.name;
           const [chips, sum] = App.infoChips(info);
           meta.append(...chips.childNodes);
           summary.textContent = sum ? sum.textContent : '';
@@ -112,12 +113,15 @@
     if (!old || !App.libraryIndex) return;
     const games = App.libraryIndex().filter((g) => !App.isApp(g));
     const r = e.detail.running;
-    const pick = r ? (games.find((g) => g.path.toLowerCase() === String(r.path || '').toLowerCase()) || games.find((g) => (g.titleId || '').toUpperCase() === String(r.titleId || '').toUpperCase()) || null) : null;
+    let pick = r ? (games.find((g) => g.path.toLowerCase() === String(r.path || '').toLowerCase()) || games.find((g) => (g.titleId || '').toUpperCase() === String(r.titleId || '').toUpperCase()) || null) : null;
+    // un juego que la biblioteca aun no tiene: se muestra igual, con los datos de Aurora por su TitleID
+    if (r && !pick && r.titleId) pick = { path: r.path || '', titleId: r.titleId, name: (r.path || '').split('/').slice(-2, -1)[0] || r.titleId, kind: /\.xex$/i.test(r.path || '') ? 'xex' : 'god' };
     old.replaceWith(App.spotlight(games, pick));
   });
   App.views.home = async () => {
     App.dropTarget = { text: t('installer.dropText'), onDrop: (paths) => App.go('install', { paths }) };
     const lib = await call(api.library.get()).catch(() => ({ items: [] }));
+    App.libCache = lib.items || [];
     const all = lib.items || [];
     const isApp = (g) => App.isApp(g);
     const games = all.filter((g) => !isApp(g));

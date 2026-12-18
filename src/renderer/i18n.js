@@ -988,3 +988,16 @@ Object.assign(window.I18N.en, {
   'tu.st.on': 'Active and on the console', 'tu.st.aurora': 'Active in Aurora (placed when the game opens)', 'tu.st.live': 'On the console, not marked in Aurora', 'tu.st.off': 'Stored in Aurora',
   'tu.viewTitle': 'Title updates', 'tu.viewSub': 'The TUs Aurora has stored (downloaded from XboxUnity or copied by you). Tap one to activate or deactivate it.', 'tu.summary': '{n} games with updates · {a} active', 'tu.noneAll': 'Aurora has no stored updates',
 });
+/* v3: navegacion movil */
+Object.assign(window.I18N.es, {
+  'pt.liveTip': 'Poner o quitar este parche ahora, con el juego en marcha', 'pt.liveOn': 'Puesto', 'pt.liveOff': 'Quitado', 'pt.restartOnly': 'Al reiniciar', 'pt.restartOnlyTip': 'Este parche solo se puede poner o quitar al abrir el juego: cambiarlo en marcha puede dejar el juego parado.',
+  'pt.clash': 'No se puede junto con: {list}', 'pt.liveDoneOn': '«{name}» puesto en el juego', 'pt.liveDoneOff': '«{name}» quitado del juego',
+  'nav.more': 'Más', 'more.settingsSub': 'Tema, idioma, enlace y app', 'more.patreonSub': 'Apoya el proyecto',
+  'back.again': 'Vuelve a tocar atrás para salir', 'back.busy': 'Hay una transferencia en curso: espera a que termine o cancélala',
+});
+Object.assign(window.I18N.en, {
+  'pt.liveTip': 'Turn this patch on or off now, while the game runs', 'pt.liveOn': 'On', 'pt.liveOff': 'Off', 'pt.restartOnly': 'On restart', 'pt.restartOnlyTip': 'This patch can only be turned on or off when the game starts: changing it while running can freeze the game.',
+  'pt.clash': 'Cannot be used with: {list}', 'pt.liveDoneOn': '«{name}» turned on in the game', 'pt.liveDoneOff': '«{name}» turned off in the game',
+  'nav.more': 'More', 'more.settingsSub': 'Theme, language, link and app', 'more.patreonSub': 'Support the project',
+  'back.again': 'Press back again to exit', 'back.busy': 'A transfer is running: wait for it to finish or cancel it',
+});

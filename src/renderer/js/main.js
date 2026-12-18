@@ -19,7 +19,7 @@
   App.applyStatic();
   App.initConnect();
 
-  $$('.piv').forEach((b) => b.addEventListener('click', () => App.go(b.dataset.view)));
+  $$('.piv').forEach((b) => b.addEventListener('click', () => (b.dataset.view === 'more' ? App.moreSheet() : App.go(b.dataset.view))));
   $('#refresh').addEventListener('click', () => { App.checkXbdm(); App.go(App.state.current); });
   $('#disconnect').addEventListener('click', () => App.powerSheet());
   $('#patreonBtn').addEventListener('click', () => api.app.open(App.PATREON));

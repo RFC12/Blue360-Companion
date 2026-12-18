@@ -310,6 +310,36 @@
   App.lastTransfer = () => lastP;
 
   /* ---------- Navegacion entre pivotes ---------- */
+  // en el telefono, estas secciones van en «Mas» (barra de abajo con 5)
+  App.MORE_VIEWS = ['perf', 'install', 'blue360', 'store', 'settings', 'profile'];
+  App.moreSheet = () => App.sheet((close) => {
+    const go = (fn) => () => { close(); fn(); };
+    const item = (ic, title, sub, fn, on = false) => h('button', { class: 'more-item' + (on ? ' on' : ''), onclick: go(fn) }, App.icon(ic), h('span', {}, title), h('small', {}, sub));
+    const cur = App.state.current;
+    return h('div', { class: 'more-sheet' }, h('h2', {}, t('nav.more')),
+      h('div', { class: 'more-grid' },
+        item('chart', t('nav.perf'), t('home3.perfSub'), () => App.go('perf'), cur === 'perf'),
+        item('tv', t('cm.title'), t('cm.tileSub'), () => App.consoleMode()),
+        item('bolt', t('nav.blue360'), t('home2.tB360'), () => App.go('blue360'), cur === 'blue360'),
+        item('store', t('nav.store'), t('home.tStoreSub'), () => App.go('store'), cur === 'store'),
+        App.isAndroid ? null : item('download', t('nav.installer'), t('home.tInstallSub'), () => App.go('install'), cur === 'install'),
+        item('gear', t('nav.settings'), t('more.settingsSub'), () => App.go('settings'), cur === 'settings'),
+        item('heart', 'Patreon', t('more.patreonSub'), () => App.api.app.open(App.PATREON))));
+  });
+  /** Atras (boton o gesto de Android, Esc en el PC): teclado, menu, ventana, seccion anterior, inicio. Devuelve false si no habia nada que cerrar. */
+  App.back = () => {
+    const ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && App.isAndroid) { ae.blur(); return true; }
+    const ctx = $('#ctx'); if (ctx && !ctx.hidden) { ctx.hidden = true; return true; }
+    const open = [...document.querySelectorAll('dialog[open]')].pop();
+    if (open) { if (open.dataset.sticky === '1') return true; const ev = new Event('cancel', { cancelable: true }); open.dispatchEvent(ev); if (!ev.defaultPrevented) open.close(); return true; }
+    if ($('#shell').hidden) return false;
+    if (App.state.current === 'files' && App.state.backHandler && App.state.backHandler()) return true; // p. ej. carpeta anterior en Archivos
+    const stack = App.state.navStack || [];
+    if (stack.length) { App.state.navBack = true; App.go(stack.pop()); App.state.navStack = stack; return true; }
+    if (App.state.current !== 'home') { App.state.navBack = true; App.go('home'); return true; }
+    return false;
+  };
   const ORDER = ['home', 'games', 'perf', 'files', 'install', 'consola', 'blue360', 'store', 'settings'];
   function placeGlow() {
     const a = $('.piv.active');
@@ -337,7 +367,9 @@
     const prev = App.state.current;
     App.state.current = name;
     const seq = ++navSeq;
-    $$('.piv').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+    $$('.piv').forEach((b) => b.classList.toggle('active', b.dataset.view === name || (b.dataset.view === 'more' && App.MORE_VIEWS.includes(name))));
+    if (prev && prev !== name && !App.state.navBack) { App.state.navStack = [...(App.state.navStack || []), prev].slice(-30); }
+    App.state.navBack = false;
     placeGlow();
     const v = $('#view');
     const dir = ORDER.indexOf(name) >= ORDER.indexOf(prev) ? '34px' : '-34px';

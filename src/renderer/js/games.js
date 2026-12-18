@@ -122,6 +122,8 @@
   const sameGame = (cur, g) => { const f = findGame(cur); return f ? f === g : norm(cur.path) === norm(g.path); };
   const nameOf = (cur) => { const f = findGame(cur); if (f) return title(f); const parts = (cur.path || cur.consolePath || '').split(/[\\/]/).filter(Boolean); return parts.length > 1 ? parts[parts.length - 2] : (cur.titleId || '?'); };
 
+  // juego abierto o cerrado: la tarjeta «Jugando ahora» de Juegos cambia al momento
+  document.addEventListener('game-change', (e) => { playing = e.detail.running ? { ...e.detail.running, at: Date.now() } : null; paintPlaying(); });
   async function refreshPlaying() {
     if (!App.state.xbdm) { playing = null; paintPlaying(); return; }
     try { playing = await call(api.consola.running()); } catch (_) { playing = null; }
@@ -196,7 +198,7 @@
   document.addEventListener('ach-state', () => paintPlaying());
   document.addEventListener('live-state', (e) => { if (playBox && playBox.isConnected) { playing = e.detail.running; paintPlaying(); } });
 
-  App.libraryIndex = () => items;
+  App.libraryIndex = () => (items.length ? items : App.libCache || []);
   App.launchXex = (path, name) => launch({ kind: 'xex', path, name });
   App.launchGame = (g) => launch(g);
 

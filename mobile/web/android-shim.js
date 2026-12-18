@@ -129,9 +129,27 @@
   // Enlaces externos (paginas, APK de una actualizacion): los abre Android fuera de la app
   ipcRenderer.on('open-url', (_e, url) => { if (/^https:\/\//.test(url)) window.location.href = url; });
 
-  // Boton atras de Android: cierra dialogos antes de salir
-  document.addEventListener('backbutton', () => {
-    const open = document.querySelector('dialog[open]');
-    if (open) open.close();
+  // Boton y gesto atras de Android (@capacitor/app): teclado, menu, ventana, seccion anterior, inicio; en el inicio,
+  // un segundo toque en 2 s sale (asi no se cierra por accidente, ni durante una transferencia).
+  let lastBack = 0;
+  const onBack = () => {
+    const A = window.App;
+    if (A && A.back && A.back()) return;
+    const busy = document.querySelector('#dock:not([hidden])');
+    if (busy) { A && A.toast && A.toast(A.t ? A.t('back.busy') : 'Hay una transferencia en curso'); return; }
+    if (Date.now() - lastBack < 2000) { try { window.Capacitor.Plugins.App.exitApp(); } catch (_) { /* sin plugin */ } return; }
+    lastBack = Date.now();
+    if (A && A.toast) A.toast(A.t ? A.t('back.again') : 'Vuelve a tocar atrás para salir');
+  };
+  try {
+    const CapApp = window.Capacitor && window.Capacitor.registerPlugin && window.Capacitor.registerPlugin('App');
+    if (CapApp && CapApp.addListener) CapApp.addListener('backButton', onBack);
+  } catch (_) { /* version sin @capacitor/app */ }
+  document.addEventListener('backbutton', onBack);
+  window.__companionBack = onBack;
+  // teclado: el campo con el foco queda a la vista al abrirse
+  window.addEventListener('focusin', (e) => {
+    if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    setTimeout(() => { try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { /* viejo */ } }, 350);
   });
 })();

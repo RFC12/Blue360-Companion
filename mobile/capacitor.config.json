@@ -8,7 +8,16 @@
     "captureInput": true
   },
   "plugins": {
-    "CapacitorNodeJS": { "nodeDir": "nodejs", "startMode": "auto" },
-    "CapacitorHttp": { "enabled": false }
+    "CapacitorNodeJS": {
+      "nodeDir": "nodejs",
+      "startMode": "auto"
+    },
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
+    }
   }
 }

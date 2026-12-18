@@ -145,12 +145,19 @@
       const order = (p) => (p.console ? 0 : p.lighter ? 1 : p.risk ? 3 : 2);
       const list = h('div', { class: 'pt-list' }, match.patches.slice().sort((a, b) => order(a) - order(b)).map((p) => {
         const cb = h('input', { type: 'checkbox', checked: sel.has(p.id), onchange: () => { if (cb.checked) sel.add(p.id); else sel.delete(p.id); refreshButtons(); } });
+        const nameOf = (id) => (match.patches.find((x) => x.id === id) || {}).name || id;
+        // FPS y similares solo al arrancar: escritos con el juego en marcha lo han dejado parado (Red Dead)
+        const needsRestart = p.risk === 'fps' || /unlock\s*fps|fps\s*unlock|framerate|frame\s*rate/i.test(p.name);
+        const live = data.running && needsRestart ? h('span', { class: 'pt-live restart', title: t('pt.restartOnlyTip') }, t('pt.restartOnly')) : data.running ? h('button', { class: 'pt-live', role: 'switch', 'aria-checked': 'false', 'data-id': p.id, title: t('pt.liveTip'),
+          onclick: (e) => { e.preventDefault(); e.stopPropagation(); toggleOne(match, p, live); } }, h('i'), h('span', {}, t('pt.liveOff'))) : null;
         return h('label', { class: 'pt-item' + (/fps|frame/i.test(p.name) ? ' hot' : '') + (p.risk ? ' risky' : '') }, cb,
           h('div', {}, h('b', {}, p.name, p.console ? h('span', { class: 'pill ok pt-tag' }, t('pt.consoleTested')) : null, p.lighter ? h('span', { class: 'pill ok pt-tag' }, t('pt.lighterTag')) : null, p.risk ? h('span', { class: 'pill warn pt-tag' }, t('pt.riskTag')) : null),
             p.desc ? h('p', { class: 'muted small' }, p.desc) : null,
             p.risk ? h('p', { class: 'small pt-risk' }, t(`pt.risk.${p.risk}`)) : null,
-            p.author ? h('span', { class: 'muted small pt-by' }, t('pt.by', { a: p.author })) : null));
+            (p.conflicts || []).length ? h('p', { class: 'small pt-clash' }, icon('warn'), t('pt.clash', { list: p.conflicts.map(nameOf).join(', ') })) : null,
+            p.author ? h('span', { class: 'muted small pt-by' }, t('pt.by', { a: p.author })) : null), live);
       }));
+      if (data.running) paintLive(match, list);
       const autoCb = h('input', { type: 'checkbox', checked: auto, onchange: () => { auto = autoCb.checked; savePrefs(match); } });
       // ruta del juego (para abrirlo o reiniciarlo con los parches): la de la ficha o la de la biblioteca
       const lib = App.libraryIndex ? App.libraryIndex().find((x) => (x.titleId || '').toUpperCase() === String(data.titleId).toUpperCase()) : null;
@@ -232,6 +239,32 @@
         data.running = true; data.applied = r.writes;
       } catch (err) { App.toast(err.message, true); } finally { busy = false; progressFn = null; }
       paint();
+    }
+
+    /** Interruptores en vivo: se lee de la memoria que parches estan puestos ahora. */
+    async function paintLive(match, list) {
+      try {
+        const st = await call(api.patches.liveState({ file: match.path }));
+        setLive(list, st.on);
+      } catch (_) { list.querySelectorAll('.pt-live').forEach((b) => { b.disabled = true; }); }
+    }
+    function setLive(list, on) {
+      list.querySelectorAll('.pt-live').forEach((b) => {
+        const v = on.includes(Number(b.dataset.id));
+        b.setAttribute('aria-checked', String(v)); b.classList.toggle('on', v);
+        b.lastChild.textContent = t(v ? 'pt.liveOn' : 'pt.liveOff');
+      });
+      data.applied = on.length;
+    }
+    async function toggleOne(match, p, btn) {
+      if (btn.disabled) return;
+      const want = btn.getAttribute('aria-checked') !== 'true';
+      btn.disabled = true;
+      try {
+        const r = await call(api.patches.toggleLive({ file: match.path, id: p.id, on: want }));
+        setLive(btn.closest('.pt-list'), r.on || []);
+        App.toast(t(want ? 'pt.liveDoneOn' : 'pt.liveDoneOff', { name: p.name }));
+      } catch (err) { App.toast(err.message, true); } finally { btn.disabled = false; }
     }
 
     async function undo() {

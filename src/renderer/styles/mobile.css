@@ -1,0 +1,112 @@
+/*
+ * 360 Design System — capa adaptable (telefono, plegable, tableta). Se carga despues de styles.css.
+ * Clases de ancho (como las de Android): compacta < 600, mediana 600-839, expandida 840-1199, grande 1200+.
+ *  - Telefono (compacta, y ventanas estrechas del PC hasta 760): barra de abajo con 5 secciones e «Inicio,
+ *    Juegos, Archivos, Consola, Mas»; cabecera de una fila.
+ *  - Android desde 600 (tabletas, plegables abiertos, telefonos en horizontal): barra lateral con todas las secciones.
+ * Areas seguras: Capacitor 8 (SystemBars) inyecta --safe-area-inset-* en WebView antiguos; si no, env().
+ */
+:root {
+  --sa-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sa-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  /* escala de espacios y tamanos tactiles */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 40px; --s9: 48px;
+  --touch: 44px;
+  --r-btn: 12px; --r-card: 16px; --r-sheet: 24px;
+}
+
+/* avisos: nunca mas estrechos que su texto (con left:50% el ancho disponible era solo media pantalla) */
+.toast { width: max-content; max-width: min(560px, calc(100vw - 24px)); }
+
+.piv-more { display: none; }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s2); margin-top: var(--s3); }
+.more-item { display: grid; justify-items: start; gap: 6px; min-height: 76px; padding: var(--s3); border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; }
+.more-item svg { width: 24px; height: 24px; color: var(--accent); }
+.more-item small { color: var(--muted); font-weight: 500; font-size: 12px; line-height: 1.3; }
+.more-item.on { border-color: var(--accent); }
+.more-sheet h2 { margin: 0; font-weight: 400; }
+
+/* ================= telefono: barra de abajo con 5 secciones ================= */
+@media (max-width: 760px) {
+  .piv-x { display: none !important; }
+  .piv-more { display: flex; }
+  .piv { min-height: 56px; justify-content: center; font-size: 11.5px !important; }
+  .piv span { font-size: 11.5px !important; }
+  .piv-ico { width: 24px !important; height: 24px !important; }
+  .pivot { padding: 4px calc(6px + var(--sa-right)) calc(4px + var(--sa-bottom)) calc(6px + var(--sa-left)) !important; }
+
+  /* cabecera en una fila: logo, consola y acciones */
+  .masthead { flex-wrap: nowrap !important; gap: var(--s2) !important; padding: calc(8px + var(--sa-top)) calc(12px + var(--sa-right)) 8px calc(12px + var(--sa-left)) !important; }
+  .masthead .brand > span:not(.ver-chip) { display: none; }
+  .masthead .ver-chip { display: none; }
+  .masthead .console-chip { order: 0 !important; flex: 1 1 0 !important; min-width: 0; }
+  .masthead .mast-right { margin-left: 0 !important; flex: none; gap: 2px !important; }
+  #consoleModeBtn, #patreonBtn { display: none !important; }
+  .mast-right .icon-btn, #disconnect, #updateBadge { width: var(--touch) !important; height: var(--touch) !important; }
+
+  .view { padding: var(--s3) calc(var(--s4) + var(--sa-right)) var(--s7) calc(var(--s4) + var(--sa-left)) !important; }
+
+  /* avisos y transferencias a todo lo ancho, encima de la barra */
+  .toast { left: calc(12px + var(--sa-left)); right: calc(12px + var(--sa-right)); width: auto; max-width: none; transform: none; bottom: calc(76px + var(--sa-bottom)) !important; animation: toastUp 0.3s var(--ease); }
+
+  /* opciones de consola: los grupos no se encogen (se desplaza la fila) */
+  .opt-group { flex: none; }
+
+  /* ventanas: dentro de la zona visible, con desplazamiento propio */
+  .modal, .modal.wide { max-height: calc(100dvh - var(--sa-top) - 12px) !important; overflow-y: auto; overscroll-behavior: contain; }
+}
+@keyframes toastUp { from { opacity: 0; transform: translateY(12px); } }
+
+/* ================= Android: tamanos tactiles ================= */
+.android .chip { min-height: 40px; padding: 8px 15px; display: inline-flex; align-items: center; }
+.android .btn.small { min-height: 40px; }
+.android .icon-btn { min-width: 40px; min-height: 40px; }
+.android .icon-btn.small { width: 40px; height: 40px; }
+.android .seg button { min-height: 40px; min-width: 44px; }
+.android .chip-g[onclick], .android button.chip-g { min-height: 36px; padding: 6px 12px; }
+.android input, .android select { min-height: var(--touch); font-size: 16px; } /* 16px: el WebView no hace zoom al escribir */
+
+/* ================= Android desde 600: barra lateral ================= */
+@media (min-width: 600px) {
+  .android .shell { grid-template-columns: calc(92px + var(--sa-left)) minmax(0, 1fr) !important; grid-template-rows: auto 1fr !important; }
+  .android .masthead { grid-column: 2; grid-row: 1; padding: calc(10px + var(--sa-top)) calc(20px + var(--sa-right)) 8px 20px !important; flex-wrap: nowrap !important; }
+  .android .masthead .console-chip { order: 0 !important; flex: 1 1 auto !important; width: auto; min-width: 0; }
+  .android .view { grid-column: 2; grid-row: 2; padding: var(--s4) calc(var(--s6) + var(--sa-right)) calc(var(--s7) + var(--sa-bottom)) var(--s6) !important; }
+  .android .pivot { grid-column: 1; grid-row: 1 / span 2; flex-direction: column; align-items: stretch; gap: 4px !important; overflow-y: auto; overflow-x: hidden;
+    padding: calc(12px + var(--sa-top)) 8px calc(12px + var(--sa-bottom)) calc(8px + var(--sa-left)) !important; border-top: 0 !important; border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 70%, transparent); }
+  .android .piv { flex: none !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; padding: 8px 2px !important;
+    font-size: 12px !important; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 0.75; border-radius: 16px; }
+  .android .piv span { font-size: 12px !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .android .piv-ico { display: block !important; width: 24px; height: 24px; stroke: currentColor; }
+  .android .piv.active { color: var(--accent); opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .android .piv-x { display: flex !important; }
+  .android .piv-more, .android .piv-glow { display: none !important; }
+  .android .toast { bottom: calc(20px + var(--sa-bottom)) !important; }
+  .android #consoleModeBtn { display: inline-grid !important; }
+}
+
+/* Android: botones a 44 px como minimo (48 dp es lo ideal; 44 deja leer listas largas sin bajar tanto) */
+.android .btn, .android .qa, .android .opt-tab, .android .drive, .android .seg button,
+.android .mast-right .icon-btn, .android #disconnect, .android #updateBadge { min-height: var(--touch); }
+.android .mast-right .icon-btn { min-width: var(--touch); }
+.android .link-btn { min-height: var(--touch); padding: 0 6px; display: inline-flex; align-items: center; }
+.android .pathbar button, .android .fm-head button { min-height: 40px; }
+/* etiquetas de la barra en minuscula solo en el PC (en el movil, como cualquier app) */
+@media (max-width: 760px) { .piv { text-transform: none !important; } }
+@media (min-width: 600px) { .android .piv { text-transform: none !important; } }
+
+/* parches: interruptor en vivo de cada uno */
+.pt-item { position: relative; }
+.pt-live { display: inline-flex; align-items: center; gap: 8px; align-self: center; min-height: 40px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.pt-live i { position: relative; width: 34px; height: 20px; border-radius: 999px; background: color-mix(in srgb, var(--text) 18%, transparent); transition: background .15s; }
+.pt-live i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.pt-live.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.pt-live.on i { background: var(--accent); }
+.pt-live.on i::after { transform: translateX(14px); }
+.pt-live:disabled { opacity: .5; cursor: progress; }
+.pt-clash { display: flex; align-items: center; gap: 6px; color: var(--warn); }
+.pt-clash svg { width: 14px; height: 14px; flex: none; }
+.pt-item > div { flex: 1; min-width: 0; }

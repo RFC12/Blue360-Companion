@@ -134,6 +134,12 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   await page.waitForSelector('#shell:not([hidden])');
   await page.evaluate(() => App.go('games', { scan: true }));
   await page.waitForFunction((n) => document.querySelectorAll('.shelf .game').length >= n, Math.min(GAMES.length, PERF ? 40 : GAMES.length), { timeout: 60000 });
+  if (process.env.AUDIT) {
+    await require('./responsive-audit')({ page, appE, outDir, errors, sleep });
+    server.close(); xbdm.close();
+    if (errors.length) { console.error('ERRORES:', errors); process.exit(1); }
+    process.exit(0);
+  }
   if (PERF) {
     await sleep(4000);
     const cdp = await page.context().newCDPSession(page);

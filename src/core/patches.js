@@ -84,6 +84,24 @@ function writesFor(file, ids) {
   return file.patches.filter((p) => want.has(p.id)).flatMap((p) => p.writes);
 }
 
+/**
+ * Parches de un archivo que no se pueden poner a la vez: escriben en la misma direccion (o en bytes que se pisan).
+ * Devuelve { id: [ids incompatibles] }.
+ */
+function conflicts(file) {
+  const spans = file.patches.map((p) => ({ id: p.id, r: p.writes.map((w) => [w.address, w.address + w.bytes.length]) }));
+  const out = {};
+  for (let i = 0; i < spans.length; i++) {
+    for (let j = i + 1; j < spans.length; j++) {
+      const hit = spans[i].r.some(([a0, a1]) => spans[j].r.some(([b0, b1]) => a0 < b1 && b0 < a1));
+      if (!hit) continue;
+      (out[spans[i].id] = out[spans[i].id] || []).push(spans[j].id);
+      (out[spans[j].id] = out[spans[j].id] || []).push(spans[i].id);
+    }
+  }
+  return out;
+}
+
 /** Nombre del archivo de la copia (FATX: 42 caracteres como maximo, sin caracteres raros). */
 function copyName(base, label = 'parches') {
   const stem = String(base).replace(/\.xex$/i, '').replace(/[^\w .()-]/g, '').trim() || 'default';
@@ -91,4 +109,4 @@ function copyName(base, label = 'parches') {
   return (stem.slice(0, 42 - tail.length) + tail).replace(/\s+/g, ' ');
 }
 
-module.exports = { REPO, HOME, fetchIndex, fetchFile, parsePatchFile, writesFor, bytesOf, copyName, rawUrl };
+module.exports = { conflicts, REPO, HOME, fetchIndex, fetchFile, parsePatchFile, writesFor, bytesOf, copyName, rawUrl };

@@ -93,3 +93,10 @@ test('aurora: juegos repetidos (fila doble, copia en otra carpeta, discos no)', 
   ]).map((x) => [x.kind, x.keep, x.drop.join()]);
   assert.deepStrictEqual(g, [['entry', 538, '534'], ['copy', 631, '747'], ['copy', 756, '719']]);
 });
+
+test('parches: incompatibles cuando escriben en los mismos bytes', () => {
+  const { conflicts } = require('../src/core/patches');
+  const w = (address, n) => ({ address, bytes: Buffer.alloc(n) });
+  assert.deepStrictEqual(conflicts({ patches: [{ id: 1, writes: [w(100, 4)] }, { id: 2, writes: [w(102, 4)] }, { id: 3, writes: [w(200, 4)] }, { id: 4, writes: [w(104, 4)] }] }),
+    { 1: [2], 2: [1, 4], 4: [2] });
+});

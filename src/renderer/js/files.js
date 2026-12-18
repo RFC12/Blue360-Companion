@@ -121,6 +121,8 @@
   }
 
   App.views.files = async (arg) => {
+    // atras de Android: primero la carpeta anterior
+    App.state.backHandler = () => { if (App.state.current !== 'files' || !back.length) return false; fwd.push(cwd); cwd = back.pop(); App.state.navBack = true; App.go('files'); return true; };
     if (arg && arg.path) { if (arg.path !== cwd) back.push(cwd); cwd = arg.path; }
     if (arg && arg.pick) pickMode = { onPick: arg.pick };
     App.state.lastArg = null;

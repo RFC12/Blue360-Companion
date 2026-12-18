@@ -144,10 +144,12 @@
   // Al volver a la app (Android en segundo plano, ventana minimizada) se mira la consola al momento
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); });
   App.state.live = { ftp: true, running: null };
+  let liveBusy = false;
   App.refreshLive = async () => {
-    if (!App.state.conn) return;
+    if (!App.state.conn || liveBusy) return;
     let s;
-    try { s = await call(api.consola.state()); } catch (_) { return; }
+    liveBusy = true;
+    try { s = await call(api.consola.state()); } catch (_) { return; } finally { liveBusy = false; }
     if (!s.connected) return;
     const wasFtp = App.state.live.ftp;
     // Consola perdida (reinicio, apagado, fuera de la red): ni FTP ni xbdm contestan dos veces seguidas
@@ -243,7 +245,7 @@
 
   App.showShell = () => {
     clearInterval(stateTimer);
-    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, App.state.lost ? 2000 : 3000);
+    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 2000);
     setTimeout(App.refreshLive, 1500);
     setTimeout(() => App.auroraAuto && App.auroraAuto(), 6000);
     $('#connect').hidden = true;
