@@ -1,3 +1,21 @@
+## 360 Companion 2.9.2
+
+### Inicio nuevo, sin bajar para llegar a las opciones
+- **Buscador del launcher:** escribe el nombre o el TitleID de un juego, o lo que quieres hacer («apagar», «carátulas», «fps», «dashlaunch»…). En PC se abre desde cualquier pantalla con **Ctrl+K** o **/**.
+- Panel superior limpio con el estado de la conexión, el buscador y los botones principales; a la derecha, el juego que estás jugando o uno destacado de tu biblioteca.
+- Accesos rápidos compactos (Modo consola, FPS, Instalar, Archivos, Tienda, Blue360, DashLaunch y Temas) a la vista en PC y en Android.
+
+### Más formas de ver tus juegos
+- Vistas **Cuadrícula, Mosaico, Lista y Carrusel**, y orden por **Nombre, Tipo o Recientes**. La app recuerda lo que elegiste.
+
+### Carátulas
+- **Color de la caja** (verde como Xbox 360, negro, blanco, azul, rojo, morado, dorado u otro a elegir).
+- Muestra la carátula actual del juego; miniaturas que cargan de 4 en 4 con opción de reintentar.
+- El color del marco es independiente del diseño, y detecta la consola de origen de la carátula (PlayStation, Nintendo, Xbox…) para elegir colores automáticos.
+
+### Rendimiento
+- La pantalla de FPS se ordena en dos columnas y avisa cuando no hay ningún juego abierto.
+
 ## 360 Companion 2.9.1
 
 - **Arreglado: después de reiniciar la consola la app se quedaba en «Reiniciando…»** y dejaban de funcionar los botones que hablan con la consola (como «Probar aviso»). Reiniciar ya no hace olvidar la consola: la app vuelve a conectarse sola.
