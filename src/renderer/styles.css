@@ -1446,3 +1446,9 @@ html.perf-low .ach-pop { animation-duration: .2s; }
 .detail-cover:hover .detail-cover-hint, .detail-cover:focus-visible .detail-cover-hint { opacity: 1; }
 .detail-cover:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 @media (hover: none) { .detail-cover-hint { opacity: 1; } }
+
+.frame-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 6px 0 4px; }
+.frame-opt { display: grid; gap: 5px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 12px; cursor: pointer; text-align: center; }
+.frame-opt canvas { width: 100%; height: auto; border-radius: 6px; display: block; }
+.frame-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.frame-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

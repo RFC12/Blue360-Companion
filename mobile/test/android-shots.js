@@ -270,6 +270,15 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
     await page.screenshot({ path: path.join(outDir, '17-ajuste-caratula.png') });
     const out = await page.evaluate(() => document.querySelector('.fit-out').toDataURL('image/png'));
     fs.writeFileSync(path.join(outDir, '17b-aurora-900x600.png'), Buffer.from(out.split(',')[1], 'base64'));
+    for (const [i, st] of ['green', 'dark', 'silver'].entries()) {
+      await page.evaluate((k) => document.querySelectorAll('.frame-opt')[k].click(), i + 2);
+      await sleep(300);
+      const o2 = await page.evaluate(() => document.querySelector('.fit-out').toDataURL('image/png'));
+      fs.writeFileSync(path.join(outDir, `17c-marco-${st}.png`), Buffer.from(o2.split(',')[1], 'base64'));
+    }
+    await page.evaluate(() => document.querySelector('.frame-grid').scrollIntoView());
+    await sleep(300);
+    await page.screenshot({ path: path.join(outDir, '17d-elegir-marco.png') });
     await page.evaluate(() => [...document.querySelectorAll('.fit-sheet .btn.primary')].pop().click());
     await sleep(500);
     const fit = await page.evaluate(() => window.__fit);

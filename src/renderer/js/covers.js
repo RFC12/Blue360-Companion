@@ -101,41 +101,86 @@
       drawFine(g, img, R.spine.x, R.spine.y, R.spine.w, R.spine.h, A.spineX, 0, A.spineW, A.height);
     }
     drawCover(g, img, R.front, fx, 0, A.width - fx, A.height);
-    if (a.frame) drawFrame(g, A, a.frameImgs || {});
+    drawFrame(g, A, a.frame, a.frameImgs || {});
     return c;
   }
-  /**
-   * Marco estilo Xbox 360: franja verde arriba de la portada y bloque verde arriba del lomo. Tapa la cabecera de otras
-   * consolas (p. ej. la de PlayStation 2). Lo dibuja la app (sin logos de Microsoft); si el usuario guardó sus propias
-   * imágenes de franja y de lomo, se usan esas.
+  /*
+   * Marcos estilo Xbox 360 para carátulas de otras consolas: franja arriba de la portada y bloque arriba del lomo
+   * (tapan la cabecera de PS2, DVD...). Los dibuja la app, sin logos de Microsoft. Diseños:
+   *   classic (franja blanca con brillo y orbe verde), green (todo verde), dark (negro con filo verde),
+   *   silver (plata), custom (las imágenes de franja y lomo que guarde el usuario).
    */
-  function drawFrame(g, A, imgs) {
+  const FRAMES = ['none', 'classic', 'green', 'dark', 'silver', 'custom'];
+  const FRAME_STYLE = {
+    classic: { band: ['#ffffff', '#f1f1f1', '#d9d9d9', '#c4c4c4'], text: '#3f3f3f', edge: '#57b81c', spine: ['#2d8a0c', '#5fcb1f', '#2d8a0c'], spineText: '#ffffff' },
+    green: { band: ['#7ee03a', '#4fb515', '#3a9a0c', '#2b7a07'], text: '#ffffff', edge: '#1f5c05', spine: ['#2d8a0c', '#5fcb1f', '#2d8a0c'], spineText: '#ffffff' },
+    dark: { band: ['#3a3a3a', '#1e1e1e', '#121212', '#0a0a0a'], text: '#ffffff', edge: '#5dc21e', spine: ['#0d0d0d', '#262626', '#0d0d0d'], spineText: '#7fe03a' },
+    silver: { band: ['#fbfbfb', '#dcdfe2', '#b8bdc2', '#a3a9af'], text: '#2b2f33', edge: '#8b9096', spine: ['#8d939a', '#d4d8dc', '#8d939a'], spineText: '#24282c' },
+  };
+  /** Orbe verde con brillo (generico, sin el logo de la consola). */
+  function orb(g, cx, cy, r) {
+    const base = g.createRadialGradient(cx - r * 0.35, cy - r * 0.45, r * 0.08, cx, cy, r);
+    base.addColorStop(0, '#f2ffd9'); base.addColorStop(0.28, '#9be34f'); base.addColorStop(0.7, '#3f9e10'); base.addColorStop(1, '#1d5a04');
+    g.fillStyle = base; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, r * 0.09);
+    g.beginPath(); g.arc(cx, cy, r * 0.62, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+    g.beginPath(); g.arc(cx, cy, r * 0.62, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+    const hl = g.createLinearGradient(0, cy - r, 0, cy);
+    hl.addColorStop(0, 'rgba(255,255,255,0.75)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = hl; g.beginPath(); g.ellipse(cx, cy - r * 0.45, r * 0.62, r * 0.36, 0, 0, Math.PI * 2); g.fill();
+  }
+  function drawFrame(g, A, style, imgs) {
+    if (!style || style === 'none') return;
     const fx = A.spineX + A.spineW; const fw = A.width - fx;
-    const bh = Math.round(A.height * 0.095);
-    if (imgs.banner) g.drawImage(imgs.banner, fx, 0, fw, bh);
-    else {
-      const gr = g.createLinearGradient(0, 0, 0, bh);
-      gr.addColorStop(0, '#f4f4f4'); gr.addColorStop(0.55, '#dcdcdc'); gr.addColorStop(1, '#b9b9b9');
-      g.fillStyle = gr; g.fillRect(fx, 0, fw, bh);
-      g.fillStyle = '#5dc21e'; g.fillRect(fx, bh - 4, fw, 4);
-      // orbe verde y texto
-      const cy = bh / 2 - 1; const r = bh * 0.3;
-      const og = g.createRadialGradient(fx + 22 + r * 0.6, cy - r * 0.4, r * 0.1, fx + 22 + r, cy, r * 1.2);
-      og.addColorStop(0, '#d8ff9a'); og.addColorStop(0.5, '#6ccf22'); og.addColorStop(1, '#2f7d0b');
-      g.fillStyle = og; g.beginPath(); g.arc(fx + 22 + r, cy, r, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#4a4a4a'; g.font = `600 ${Math.round(bh * 0.44)}px "Segoe UI", Arial, sans-serif`; g.textBaseline = 'middle';
-      g.fillText('XBOX 360', fx + 30 + r * 2, cy + 1);
-    }
+    const bh = Math.round(A.height * 0.092);
     const sh = Math.round(A.height * 0.27);
-    if (imgs.spine) g.drawImage(imgs.spine, A.spineX, 0, A.spineW, sh);
-    else {
-      const sg = g.createLinearGradient(A.spineX, 0, A.spineX + A.spineW, 0);
-      sg.addColorStop(0, '#2f7d0b'); sg.addColorStop(0.5, '#6ccf22'); sg.addColorStop(1, '#2f7d0b');
-      g.fillStyle = sg; g.fillRect(A.spineX, 0, A.spineW, sh);
-      g.save(); g.translate(A.spineX + A.spineW / 2, sh / 2); g.rotate(Math.PI / 2);
-      g.fillStyle = '#fff'; g.font = `700 ${Math.round(A.spineW * 0.42)}px "Segoe UI", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('XBOX 360', 0, 1); g.restore();
+    if (style === 'custom') {
+      if (imgs.banner) g.drawImage(imgs.banner, fx, 0, fw, bh);
+      if (imgs.spine) g.drawImage(imgs.spine, A.spineX, 0, A.spineW, sh);
+      if (imgs.banner && imgs.spine) return;
+      style = 'classic'; // lo que falte se completa con el diseño clasico
+      if (imgs.banner) { drawSpine(g, A, FRAME_STYLE.classic, sh); return; }
+      if (imgs.spine) { drawBand(g, A, FRAME_STYLE.classic, fx, fw, bh); return; }
     }
+    const S = FRAME_STYLE[style] || FRAME_STYLE.classic;
+    drawBand(g, A, S, fx, fw, bh);
+    drawSpine(g, A, S, sh);
+  }
+  function drawBand(g, A, S, fx, fw, bh) {
+    g.save();
+    const gr = g.createLinearGradient(0, 0, 0, bh);
+    gr.addColorStop(0, S.band[0]); gr.addColorStop(0.48, S.band[1]); gr.addColorStop(0.52, S.band[2]); gr.addColorStop(1, S.band[3]);
+    g.fillStyle = gr; g.fillRect(fx, 0, fw, bh);
+    // filo inferior y sombra sobre la portada
+    g.fillStyle = S.edge; g.fillRect(fx, bh - 3, fw, 3);
+    const sd = g.createLinearGradient(0, bh, 0, bh + 10);
+    sd.addColorStop(0, 'rgba(0,0,0,0.35)'); sd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sd; g.fillRect(fx, bh, fw, 10);
+    const cy = (bh - 3) / 2; const r = bh * 0.33;
+    orb(g, fx + 16 + r, cy, r);
+    g.fillStyle = S.text; g.textBaseline = 'middle';
+    g.font = `700 ${Math.round(bh * 0.4)}px "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
+    if ('letterSpacing' in g) g.letterSpacing = '1px';
+    g.fillText('XBOX 360', fx + 26 + r * 2, cy + 1);
+    g.restore();
+  }
+  function drawSpine(g, A, S, sh) {
+    g.save();
+    const x = A.spineX; const w = A.spineW;
+    const sg = g.createLinearGradient(x, 0, x + w, 0);
+    sg.addColorStop(0, S.spine[0]); sg.addColorStop(0.5, S.spine[1]); sg.addColorStop(1, S.spine[2]);
+    g.fillStyle = sg; g.fillRect(x, 0, w, sh);
+    const gl = g.createLinearGradient(x, 0, x + w, 0);
+    gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(0.45, 'rgba(255,255,255,0.22)'); gl.addColorStop(0.55, 'rgba(255,255,255,0)');
+    g.fillStyle = gl; g.fillRect(x, 0, w, sh);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, sh - 2, w, 2);
+    orb(g, x + w / 2, w * 0.62, w * 0.3);
+    g.translate(x + w / 2, w * 1.15 + (sh - w * 1.15) / 2); g.rotate(Math.PI / 2);
+    g.fillStyle = S.spineText; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${Math.round(w * 0.4)}px "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
+    if ('letterSpacing' in g) g.letterSpacing = '1px';
+    g.fillText('XBOX 360', 0, 1);
+    g.restore();
   }
   /** Imágenes de marco guardadas por el usuario (franja y lomo), como data: URL. */
   const frameStore = {
@@ -161,7 +206,7 @@
     const sg = sc.getContext('2d', { willReadFrequently: true }); sg.drawImage(img, 0, 0, sc.width, sc.height);
     const found = window.CoverFit.analyze({ width: sc.width, height: sc.height, data: sg.getImageData(0, 0, sc.width, sc.height).data });
     const a = found.kind === 'front' ? { kind: 'front', spine: null } : { kind: 'wrap', spine: { x: Math.round(found.spine.x / k), w: Math.max(4, Math.round(found.spine.w / k)) } };
-    a.frame = frameStore.get('on') === '1';
+    a.frame = FRAMES.includes(frameStore.get('style')) ? frameStore.get('style') : (frameStore.get('on') === '1' ? 'classic' : 'none');
     a.frameImgs = await frameImages();
     const autoA = { kind: a.kind, spine: a.spine ? { ...a.spine } : null };
     return new Promise((resolve) => {
@@ -177,19 +222,41 @@
         const wid = h('input', { type: 'range', min: '1', max: '14', step: '0.1' });
         const sliders = h('div', { class: 'fit-sliders' }, h('label', {}, h('span', {}, t('fit.spinePos')), pos), h('label', {}, h('span', {}, t('fit.spineW')), wid));
         const mode = h('div', { class: 'seg' });
-        const frameCb = h('input', { type: 'checkbox', checked: a.frame });
-        frameCb.addEventListener('change', async () => { a.frame = frameCb.checked; frameStore.set('on', a.frame ? '1' : ''); paint(); });
+        const frameGrid = h('div', { class: 'frame-grid' });
+        // miniatura: solo la esquina de arriba (lomo + franja), que es donde cambia el diseño
+        const thumb = (st) => {
+          const A0 = window.CoverFit.AURORA;
+          const big = document.createElement('canvas'); big.width = A0.width; big.height = A0.height;
+          const bg = big.getContext('2d');
+          bg.fillStyle = '#5b6a7a'; bg.fillRect(0, 0, A0.spineX, A0.height);
+          bg.fillStyle = '#c9a227'; bg.fillRect(A0.spineX, 0, A0.spineW, A0.height);
+          const fr = bg.createLinearGradient(0, 0, 0, A0.height); fr.addColorStop(0, '#d0583c'); fr.addColorStop(1, '#7a2a1a');
+          bg.fillStyle = fr; bg.fillRect(A0.spineX + A0.spineW, 0, A0.width, A0.height);
+          drawFrame(bg, A0, st, a.frameImgs || {});
+          const c = h('canvas', { width: 240, height: 80 });
+          const cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high';
+          cg.drawImage(big, A0.spineX - 30, 0, 330, 110, 0, 0, 240, 80);
+          return c;
+        };
+        const paintFrames = () => frameGrid.replaceChildren(...FRAMES.map((st) => h('button', {
+          class: 'frame-opt' + (a.frame === st ? ' on' : ''), 'aria-pressed': String(a.frame === st),
+          onclick: async () => {
+            if (st === 'custom' && !(a.frameImgs && (a.frameImgs.banner || a.frameImgs.spine))) { const ok2 = await pickFrame('banner')(); if (!ok2) return; }
+            a.frame = st; frameStore.set('style', st); paintFrames(); paint();
+          } }, thumb(st), h('span', {}, t(`fit.fr.${st}`)))));
         const pickFrame = (k) => async () => {
           const src2 = await pickFile();
-          if (!src2) return;
-          frameStore.set(k, src2); a.frameImgs = await frameImages(); a.frame = true; frameCb.checked = true; paint();
+          if (!src2) return false;
+          frameStore.set(k, src2); a.frameImgs = await frameImages(); a.frame = 'custom'; frameStore.set('style', 'custom'); paintFrames(); paint();
+          return true;
         };
         const frameRow = h('div', { class: 'fit-frame' },
-          h('label', { class: 'check' }, frameCb, h('span', {}, h('b', {}, t('fit.frame')), h('small', { class: 'muted' }, t('fit.frameSub')))),
+          h('b', {}, t('fit.frame')), h('small', { class: 'muted' }, t('fit.frameSub')), frameGrid,
           h('div', { class: 'toolbar' },
             h('button', { class: 'btn ghost small', onclick: pickFrame('banner') }, icon('image'), t('fit.frameBanner')),
             h('button', { class: 'btn ghost small', onclick: pickFrame('spine') }, icon('image'), t('fit.frameSpine')),
-            h('button', { class: 'btn ghost small', onclick: async () => { frameStore.set('banner', null); frameStore.set('spine', null); a.frameImgs = {}; paint(); } }, icon('refresh'), t('fit.frameDefault'))));
+            h('button', { class: 'btn ghost small', onclick: async () => { frameStore.set('banner', null); frameStore.set('spine', null); a.frameImgs = {}; if (a.frame === 'custom') { a.frame = 'classic'; frameStore.set('style', 'classic'); } paintFrames(); paint(); } }, icon('refresh'), t('fit.frameDefault'))));
+        paintFrames();
         const paint = () => {
           mode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === a.kind));
           sliders.hidden = a.kind === 'front';
