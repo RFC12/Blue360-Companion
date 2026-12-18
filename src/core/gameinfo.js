@@ -12,7 +12,7 @@ const { getJson } = require('./net');
 
 const XBOX360 = 'Q48263';
 // Criticos conocidos en "puntuacion de la critica" (P444, calificador P447): Metacritic primero
-const REVIEWERS = { Q150248: 'Metacritic', Q21039459: 'Metacritic', Q2108217: 'GameRankings', Q1043082: 'IGN', Q1342155: 'GameSpot', Q105658: 'Famitsu', Q1059541: 'Eurogamer' };
+const REVIEWERS = { Q117190337: 'Metacritic', Q150248: 'Metacritic', Q21039459: 'Metacritic', Q2108217: 'GameRankings', Q1043082: 'IGN', Q1342155: 'GameSpot', Q105658: 'Famitsu', Q1059541: 'Eurogamer' };
 const ORDER = ['Metacritic', 'GameRankings', 'IGN', 'GameSpot', 'Eurogamer', 'Famitsu'];
 const API = 'https://www.wikidata.org/w/api.php';
 const UA_OPTS = { timeout: 12000, headers: { 'User-Agent': '360Companion/2 (https://github.com/RFC12/Blue360-Companion)' } };
@@ -47,15 +47,17 @@ async function findItem(name, lang) {
     ids.forEach((id) => seen.add(id));
     if (!ids.length) continue;
     const ents = await api({ action: 'wbgetentities', ids: ids.join('|'), props: 'claims|labels|sitelinks', languages: `${lang}|en` });
-    const cands = ids.map((id) => ents.entities && ents.entities[id]).filter(Boolean)
-      .filter((e) => (e.claims.P400 || []).some((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === XBOX360));
+    const onX360 = (e) => (e.claims.P400 || []).some((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === XBOX360);
+    // videojuego (Q7889) o version de videojuego; los de Xbox 360 delante
+    const isGame = (e) => onX360(e) || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433' || id === 'Q1066707');
+    const cands = ids.map((id) => ents.entities && ents.entities[id]).filter(Boolean).filter(isGame);
     if (!cands.length) continue;
     // el de nombre mas parecido
     const label = (e) => norm((e.labels[lang] || e.labels.en || {}).value);
     const labels = (e) => Object.values(e.labels).map((x) => norm(x.value));
-    const exact = cands.find((e) => labels(e).includes(n));
+    const exact = cands.find((e) => labels(e).includes(n) && onX360(e)) || cands.find((e) => labels(e).includes(n));
     if (exact) return exact;
-    cands.sort((a, b) => Number(label(b).startsWith(n)) - Number(label(a).startsWith(n)) || label(a).length - label(b).length);
+    cands.sort((a, b) => Number(onX360(b)) - Number(onX360(a)) || Number(label(b).startsWith(n)) - Number(label(a).startsWith(n)) || label(a).length - label(b).length);
     if (!fallback) fallback = cands[0];
   }
   return fallback;
@@ -83,7 +85,7 @@ async function lookup(name, lang = 'es') {
   for (const c of e.claims.P444 || []) {
     const v = c.mainsnak.datavalue && c.mainsnak.datavalue.value;
     const rid = c.qualifiers && c.qualifiers.P447 && c.qualifiers.P447[0].datavalue ? c.qualifiers.P447[0].datavalue.value.id : null;
-    const by = rid ? (REVIEWERS[rid] || labelsOf[rid] || null) : null;
+    const by = rid ? (REVIEWERS[rid] || labelsOf[rid] || 'Crítica') : null;
     // solo la de Xbox 360 si la puntuacion dice de que plataforma es
     const plat = c.qualifiers && c.qualifiers.P400 ? c.qualifiers.P400.map((p) => p.datavalue && p.datavalue.value.id) : null;
     if (plat && !plat.includes(XBOX360)) continue;
