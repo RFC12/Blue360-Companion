@@ -1671,7 +1671,7 @@ function savePatchPrefs(titleId, v) { const s = loadSettings(); s.patches = { ..
  * Parches disponibles para un juego. Con { path } (un .xex de carpeta) se comprueba el archivo; con { live: true } el
  * juego en marcha. Solo se marcan como aplicables los archivos cuyo hash coincide con tu copia.
  */
-handle('patches:forGame', async ({ path: xexPath = null, titleId = null, live = false } = {}) => {
+handle('patches:forGame', async ({ path: xexPath = null, titleId = null, live = false, checkTu = false } = {}) => {
   let tid = titleId ? String(titleId).toUpperCase() : null;
   let fileHash = null;
   let kind = xexPath ? (xbdm.isPackage(xexPath) ? 'package' : 'xex') : 'running';
@@ -1693,7 +1693,7 @@ handle('patches:forGame', async ({ path: xexPath = null, titleId = null, live = 
   let tus = [];
   if (xexPath && kind === 'xex' && fileHash && files.length && !running) {
     const plainMatch = files.some((f) => f.hashes.includes(fileHash));
-    if (tu || !plainMatch) tus = await tuHashes(tid, xexPath).catch(() => []);
+    if (tu || !plainMatch || checkTu) tus = await tuHashes(tid, xexPath).catch(() => []);
   }
   const active = tus.find((x) => x.installed) || null;
   // con TU instalada la consola corre la version actualizada: esa es la que cuenta (no la del archivo)
