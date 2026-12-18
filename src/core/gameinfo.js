@@ -39,30 +39,28 @@ async function api(params) {
 /** Busca el elemento de Wikidata del juego de Xbox 360 con ese nombre. */
 async function findItem(name, lang) {
   const n = norm(name);
-  const seen = new Set();
-  let fallback = null;
-  for (const l of [lang, 'en']) {
+  // se busca en el idioma de la app y en ingles y se juntan las descripciones (en otro idioma pueden faltar)
+  const descOf = {}; const ids = [];
+  for (const l of [...new Set([lang, 'en'])]) {
     const r = await api({ action: 'wbsearchentities', search: name, language: l, uselang: l, type: 'item', limit: '12' });
-    const descOf = Object.fromEntries((r.search || []).map((x) => [x.id, String(x.description || '')]));
-    const ids = (r.search || []).map((s) => s.id).filter((id) => !seen.has(id));
-    ids.forEach((id) => seen.add(id));
-    if (!ids.length) continue;
-    const ents = await api({ action: 'wbgetentities', ids: ids.join('|'), props: 'claims|labels|sitelinks', languages: `${lang}|en` });
-    const onX360 = (e) => (e.claims.P400 || []).some((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === XBOX360);
-    // videojuego (Q7889) o version de videojuego; los de Xbox 360 delante
-    const notGame = (e) => /series|serie\b|saga|franquicia|franchise|board game|juego de mesa|film|pel[ií]cula|novel|expansi/i.test(descOf[e.id] || '');
-    const isGame = (e) => !notGame(e) && (onX360(e) || /video ?game|videojuego|jeu vid|videogame/i.test(descOf[e.id] || '') || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433'));
-    const cands = ids.map((id) => ents.entities && ents.entities[id]).filter(Boolean).filter(isGame);
-    if (!cands.length) continue;
-    // el de nombre mas parecido
-    const label = (e) => norm((e.labels[lang] || e.labels.en || {}).value);
-    const labels = (e) => Object.values(e.labels).map((x) => norm(x.value));
-    const exact = cands.find((e) => labels(e).includes(n) && onX360(e)) || cands.find((e) => labels(e).includes(n));
-    if (exact) return exact;
-    cands.sort((a, b) => Number(onX360(b)) - Number(onX360(a)) || Number(label(b).startsWith(n)) - Number(label(a).startsWith(n)) || label(a).length - label(b).length);
-    if (!fallback) fallback = cands[0];
+    for (const x of r.search || []) {
+      if (!ids.includes(x.id)) ids.push(x.id);
+      if (x.description && !(descOf[x.id] && /video ?game/i.test(descOf[x.id]))) descOf[x.id] = `${descOf[x.id] || ''} ${x.description}`;
+    }
   }
-  return fallback;
+  if (!ids.length) return null;
+  const ents = await api({ action: 'wbgetentities', ids: ids.slice(0, 40).join('|'), props: 'claims|labels|sitelinks', languages: `${lang}|en` });
+  const onX360 = (e) => (e.claims.P400 || []).some((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === XBOX360);
+  const notGame = (e) => /series|serie\b|saga|franquicia|franchise|board game|juego de mesa|film|pel[ií]cula|novel|expansi/i.test(descOf[e.id] || '');
+  const isGame = (e) => !notGame(e) && (onX360(e) || /video ?game|videojuego|jeu vid|videogame/i.test(descOf[e.id] || '') || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433'));
+  const cands = ids.map((id) => ents.entities && ents.entities[id]).filter(Boolean).filter(isGame);
+  if (!cands.length) return null;
+  const labels = (e) => Object.values(e.labels).map((x) => norm(x.value));
+  const label = (e) => norm((e.labels[lang] || e.labels.en || {}).value);
+  const exact = cands.find((e) => labels(e).includes(n) && onX360(e)) || cands.find((e) => labels(e).includes(n));
+  if (exact) return exact;
+  cands.sort((a, b) => Number(onX360(b)) - Number(onX360(a)) || Number(label(b).startsWith(n)) - Number(label(a).startsWith(n)) || label(a).length - label(b).length);
+  return cands[0];
 }
 
 const claimIds = (e, p) => (e.claims[p] || []).map((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value && c.mainsnak.datavalue.value.id).filter(Boolean);
