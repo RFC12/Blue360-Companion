@@ -7,7 +7,6 @@ const zlib = require('node:zlib');
 const L = require('../src/core/launchini');
 const N = require('../src/core/notifyskin');
 const P = require('../src/core/png');
-const G = require('../src/core/gameinfo');
 const lzx = require('../src/core/lzx');
 
 const RE = /360Companion[\\/]Avisos[\\/]/i;
@@ -62,13 +61,6 @@ test('PNG propio: se decodifica igual (zlib) y reduce por promedio', () => {
   assert.strictEqual(half[0], 35); // primera caja: pixeles 0,1,6,7 -> 0,10,60,70 -> 35
 });
 
-test('ficha: nombres limpios y notas sobre 100', () => {
-  assert.strictEqual(G.cleanName('Halo 3 (TU5) [GOD]'), 'Halo 3');
-  assert.strictEqual(G.to100('8.5/10'), 85);
-  assert.strictEqual(G.to100('92/100'), 92);
-  assert.strictEqual(G.to100('nada'), null);
-});
-
 test('LZX con ventana inicial (como las actualizaciones): bloque sin comprimir que no usa la referencia', () => {
   // cabecera: sin E8 (bit 0), bloque tipo 3 (sin comprimir) de 4 bytes: R0..R2 = 1 y los datos
   const bits = [0, 0, 1, 1]; // traduccion E8 no + tipo 3
@@ -87,4 +79,17 @@ test('layouts del paquete: nombres validos en el disco de la Xbox (FATX: 42 cara
   const dir = path.join(__dirname, '..', 'data', 'packs', 'layouts');
   for (const f of fs.readdirSync(dir)) { assert.ok(f.length <= 42, f); assert.match(f, /^[A-Za-z0-9 !#$%&'()\-.@[\]^_`{}~]+$/, f); }
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'data', 'packs', 'avisos'))) assert.ok(f.length <= 42, f);
+});
+
+test('aurora: juegos repetidos (fila doble, copia en otra carpeta, discos no)', () => {
+  const { duplicates } = require('../src/core/auroradb');
+  const r = (Id, Directory, Executable, TitleId, extra = {}) => ({ Id, Directory, Executable, TitleId, MediaId: 1, BaseVersion: 2, DiscNum: 0, FileType: 3, ScanPathId: 8, ...extra });
+  const g = duplicates([
+    r(631, '\\XPLAY 500\\ARCADE\\584108B7\\000D0000', 'F9', 0x584108B7), r(747, '\\content\\0000000000000000\\cc\\584108b7\\000d0000', 'f9', 0x584108B7, { ScanPathId: 7 }),
+    r(719, '\\XPLAY 500\\cv\\Content\\0000000000000000\\58410847\\000D0000', '9F', 0x58410847), r(756, '\\content\\0000000000000000\\58410847\\000d0000', '9f', 0x58410847),
+    r(534, '\\Content\\0000000000000000\\', 'default.xex', 0x4D530001, { ScanPathId: 0 }), r(538, '\\content\\0000000000000000', 'default.xex', 0x4D530001),
+    r(1, '\\x\\d1', 'default.xex', 0x4D530002, { DiscNum: 1 }), r(2, '\\x\\d2', 'default.xex', 0x4D530002, { DiscNum: 2 }),
+    r(3, '\\apps\\a', 'a.xex', 0), r(4, '\\apps\\b', 'b.xex', 0),
+  ]).map((x) => [x.kind, x.keep, x.drop.join()]);
+  assert.deepStrictEqual(g, [['entry', 538, '534'], ['copy', 631, '747'], ['copy', 756, '719']]);
 });

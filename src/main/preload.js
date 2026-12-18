@@ -40,6 +40,11 @@ contextBridge.exposeInMainWorld('companion', {
   xbdm: { probe: () => call('xbdm:probe'), launch: (p, hint, opts) => call('xbdm:launch', p, hint, opts) },
   tvNotify: { get: () => call('tvNotify:get'), set: (c) => call('tvNotify:set', c), preview: (g) => call('tvNotify:preview', g), launched: (g) => call('tvNotify:launched', g) },
   notifyPos: { get: () => call('notifyPos:get'), set: (o) => call('notifyPos:set', o), test: () => call('notifyPos:test') },
+  aurora: {
+    analyze: () => call('aurora:analyze'), repair: (o) => call('aurora:repair', o), applyPending: () => call('aurora:applyPending'), restoreDup: (o) => call('aurora:restoreDup', o), dropDup: (o) => call('aurora:dropDup', o),
+    scanPath: (o) => call('aurora:scanPath', o), pending: () => call('aurora:pending'), tus: (o) => call('aurora:tus', o), setTu: (o) => call('aurora:setTu', o),
+    onPending: (f) => on('aurora:pending', f),
+  },
   consola: {
     info: () => call('console:info'), reboot: (o) => call('console:reboot', o), restartDash: (hint) => call('console:restartDash', hint),
     dlRead: () => call('dashlaunch:read'), dlApply: (c) => call('dashlaunch:apply', c),

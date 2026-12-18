@@ -75,11 +75,11 @@ function handle(name, fn) {
 
 handle('settings:get', () => {
   const s = loadSettings();
-  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', confirmSwitch: s.confirmSwitch !== false, autoConnect: s.autoConnect !== false, achievements: s.achievements !== false, achStyle: s.achStyle || null, consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
+  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', confirmSwitch: s.confirmSwitch !== false, autoConnect: s.autoConnect !== false, achievements: s.achievements !== false, achStyle: s.achStyle || null, auroraAuto: s.auroraAuto !== false, consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
-  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements', 'achStyle'].includes(key)) throw new Error('Ajuste desconocido');
+  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements', 'achStyle', 'auroraAuto'].includes(key)) throw new Error('Ajuste desconocido');
   const s = loadSettings(); s[key] = value; saveSettings(s);
   if (key === 'achievements') achievementsOn = value !== false;
   return value;
@@ -312,6 +312,8 @@ handle('xbdm:launch', async (p, hint, opts = {}) => {
   if (RISKY_TOOL.test(String(p)) && !(opts && opts.tool)) { const e = new Error('Es una herramienta del sistema, no un juego: ábrela desde la ficha para confirmar.'); e.code = 'TOOL'; throw e; }
   // juego con "aplicar siempre": se abre ya con sus parches puestos al arrancar
   const tid = opts && opts.titleId ? String(opts.titleId).toUpperCase() : null;
+  // la actualizacion activa en Aurora tambien cuando el juego se abre desde la app (si no, corre sin ella)
+  if (tid) await Promise.race([ensureActiveTuLive(tid).catch((e) => ftp.log(`tu: no se pudo poner la de ${tid}: ${e.message}`)), new Promise((r) => setTimeout(r, 45000))]);
   const pref = tid ? patchPrefs()[tid] : null;
   if (pref && pref.auto && pref.file) {
     try { return await startPatched(p, { file: pref.file, ids: pref.ids, titleId: tid }); } catch (e) {
@@ -416,13 +418,11 @@ handle('library:scan', async () => {
   return { items, roots, cancelled: scanCancel };
 });
 handle('art:get', (tid) => art.get(tid, { files: P.name === 'android' }));
-/* Ficha del juego (resumen, generos, nota de la critica) desde Wikidata/Wikipedia, guardada por TitleID */
-const { GameInfo } = require('../core/gameinfo');
-const gameInfo = new GameInfo(path.join(dataDir(), 'fichas'));
-handle('game:info', ({ titleId = null, name = '' } = {}) => {
-  const lang = ['es', 'en', 'pt', 'fr'].includes(loadSettings().lang) ? loadSettings().lang : 'es';
-  if (!name && !titleId) return null;
-  return gameInfo.get({ titleId: titleId ? String(titleId).toUpperCase() : null, name, lang });
+/* Ficha del juego: la que tiene Aurora (datos del Marketplace de Xbox: descripcion, nota de Xbox Live, genero, fecha) */
+handle('game:info', async ({ titleId = null } = {}) => {
+  if (!/^[0-9A-F]{8}$/i.test(String(titleId || ''))) return null;
+  const { cdb } = await openAuroraDbs({ maxAge: 10 * 60000 }).catch(() => ({ cdb: null }));
+  return cdb ? auroraDb.gameInfo(cdb, String(titleId).toUpperCase()) : null;
 });
 const okTid = (tid) => { if (!/^[0-9A-F]{8}$/i.test(tid || '')) throw new Error('TitleID no valido'); return tid.toUpperCase(); };
 handle('art:variants', (tid) => art.variants(okTid(tid)));
@@ -572,11 +572,17 @@ handle('console:recovered', async () => {
   xexCache.clear();
   return true;
 });
+let stateGameKey = null; let stateGameSince = 0;
 handle('console:state', async () => {
   if (!ftp.target) return { connected: false };
   const host = ftp.target.host;
   const [ftpUp, run] = await Promise.all([portOpen(host, ftp.target.port || 21, 1500), xbdm.running(host).catch(() => null)]);
-  return { connected: true, ftp: ftpUp, xbdm: !!run, running: run && { ...run, at: Date.now() } };
+  // cambios pendientes en Aurora: con un juego abierto (Aurora cerrada) se aplican solos, 15 s despues de arrancar
+  const inGame = run && run.consolePath && !run.isDash && !/aurora\.xex$/i.test(run.consolePath);
+  const key = inGame ? run.consolePath : null;
+  if (key !== stateGameKey) { stateGameKey = key; stateGameSince = Date.now(); }
+  if (inGame && Date.now() - stateGameSince > 15000 && pendingAurora().length && !applyingAurora) applyAuroraPending().catch((e) => ftp.log(`aurora: no se aplicaron los cambios: ${e.message}`));
+  return { connected: true, ftp: ftpUp, xbdm: !!run, running: run && { ...run, at: Date.now() }, auroraPending: pendingAurora().length };
 });
 
 handle('console:info', async () => {
@@ -687,6 +693,361 @@ async function auroraDir() {
   const ini = await activeIni();
   return catalog.findAurora(ftp, ini ? [ini.text] : []);
 }
+/* ---------- Bases de datos de Aurora: lectura, analisis, rutas de busqueda, TU y cambios pendientes ----------
+ * Aurora guarda sus juegos en Data/Databases/content.db y sus ajustes en settings.db, y los tiene abiertos mientras
+ * corre. Leer: por FTP (Aurora abierta), por xbdm (con un juego abierto) o la ultima copia guardada en el equipo.
+ * Cambiar: solo con Aurora cerrada (un juego abierto), por xbdm, con copia de seguridad y comprobando lo escrito.
+ * Los cambios esperan en una cola y se aplican solos la proxima vez que se abre un juego; al volver, Aurora los ve
+ * (y vuelve a buscar juegos). Probado en la consola de Roger (18-12-2026).
+ */
+const auroraDb = require('../core/auroradb');
+const APP_RE = /\/(apps?|tools?|homebrew|utilidades|aplicaciones)\//i;
+const AURORA_DBS = ['content.db', 'settings.db'];
+let auroraDbMem = null; // { at, fresh, dir, content: Buffer, settings: Buffer }
+const auroraDbDir = () => path.join(dataDir(), 'aurora-db');
+function lastAuroraDir() { return loadSettings().auroraDirLast || '/Hdd1/Aurora 0.7b.2'; }
+async function readAuroraDbs({ maxAge = 90000 } = {}) {
+  if (auroraDbMem && Date.now() - auroraDbMem.at < maxAge) return auroraDbMem;
+  let dir = null;
+  try { dir = await auroraDir(); } catch (_) { dir = null; }
+  if (dir) { const st = loadSettings(); if (st.auroraDirLast !== dir) { st.auroraDirLast = dir; saveSettings(st); } }
+  dir = dir || lastAuroraDir();
+  const out = { at: Date.now(), fresh: false, dir };
+  for (const name of AURORA_DBS) {
+    let buf = null;
+    try { buf = await ftp.download(`${dir}/Data/Databases/${name}`); } catch (_) { buf = null; }
+    if ((!buf || buf.length < 1024) && ftp.target) {
+      try { buf = await xbdm.getFile(ftp.target.host, xbdm.toConsolePath(`${dir}/Data/Databases/${name}`), { timeout: 30000 }); } catch (_) { buf = null; }
+    }
+    if (buf && buf.length >= 1024 && buf.toString('latin1', 0, 15) === 'SQLite format 3') {
+      out[name.replace('.db', '')] = buf; out.fresh = true;
+      await fs.mkdir(auroraDbDir(), { recursive: true });
+      await fs.writeFile(path.join(auroraDbDir(), name), buf);
+    } else {
+      try { out[name.replace('.db', '')] = await fs.readFile(path.join(auroraDbDir(), name)); out.fresh = false; } catch (_) { /* nunca se leyo */ }
+    }
+  }
+  if (!out.content) { const e = new Error('No se pudo leer la base de datos de Aurora (ni por FTP ni por xbdm)'); e.code = 'NO_AURORA_DB'; throw e; }
+  auroraDbMem = out;
+  return out;
+}
+async function openAuroraDbs(opts) {
+  const r = await readAuroraDbs(opts);
+  const SQL = await auroraSql();
+  return { ...r, cdb: new SQL.Database(r.content), sdb: r.settings ? new SQL.Database(r.settings) : null };
+}
+const pendingAurora = () => loadSettings().auroraPending || [];
+function queueAurora(change) {
+  const s = loadSettings();
+  const list = (s.auroraPending || []).filter((c) => JSON.stringify(c) !== JSON.stringify(change));
+  // un TU por juego: el ultimo pedido manda
+  const keep = change.type === 'setTu' ? list.filter((c) => !(c.type === 'setTu' && c.titleId === change.titleId)) : list;
+  s.auroraPending = [...keep, change];
+  saveSettings(s);
+  send('aurora:pending', { count: s.auroraPending.length });
+}
+let applyingAurora = null;
+/** Aplica la cola en las bases de Aurora. Solo con Aurora cerrada (un juego abierto). */
+async function applyAuroraPending({ force = false } = {}) {
+  if (applyingAurora) return applyingAurora;
+  const pending = pendingAurora();
+  if (!pending.length || !ftp.target) return { applied: 0 };
+  applyingAurora = (async () => {
+    const host = ftp.target.host;
+    const run = await xbdm.running(host).catch(() => null);
+    if (!run || run.isDash || /aurora\.xex$/i.test(run.consolePath || '')) { if (force) throw new Error('Aurora esta abierta: los cambios se aplican solos al abrir un juego.'); return { applied: 0, waiting: true }; }
+    const dir = lastAuroraDir();
+    const SQL = await auroraSql();
+    const bufs = {};
+    for (const name of AURORA_DBS) bufs[name] = await xbdm.getFile(host, xbdm.toConsolePath(`${dir}/Data/Databases/${name}`), { timeout: 60000 });
+    const cdb = new SQL.Database(bufs['content.db']);
+    const sdb = new SQL.Database(bufs['settings.db']);
+    const devId = (() => { try { return auroraDb.rows(cdb, "select DeviceId from MountedDevices where DeviceName = 'Hdd1'")[0].DeviceId; } catch (_) { return null; } })();
+    let n = 0;
+    for (const c of pending) {
+      if (c.type === 'deleteItems' && c.ids && c.ids.length) { cdb.run(`delete from ContentItems where Id in (${c.ids.map(Number).join(',')})`); n++; }
+      if (c.type === 'addScanPath' && devId) {
+        const exists = auroraDb.rows(sdb, 'select Id from ScanPaths where lower(Path) = lower(?)', [c.path]);
+        if (exists.length) sdb.run('update ScanPaths set Depth = ? where Id = ?', [Math.max(c.depth, 1), exists[0].Id]);
+        else sdb.run('insert into ScanPaths (Path, DeviceId, Depth, ScriptData, OptionsFlag) values (?, ?, ?, ?, 1)', [c.path, c.deviceId || devId, c.depth, '']);
+        n++;
+      }
+      if (c.type === 'setScanDepth') { sdb.run('update ScanPaths set Depth = ? where Id = ?', [c.depth, c.id]); n++; }
+      if (c.type === 'removeScanPath') { sdb.run('delete from ScanPaths where Id = ?', [c.id]); n++; }
+      if (c.type === 'setTu') {
+        const ids = auroraDb.rows(cdb, 'select Id from TitleUpdates where TitleId = ?', [auroraDb.intTid(c.titleId)]).map((r) => r.Id);
+        if (ids.length) sdb.run(`delete from ActiveTitleUpdates where TitleUpdateId in (${ids.join(',')})`);
+        if (c.id) sdb.run('insert or ignore into ActiveTitleUpdates (TitleUpdateId) values (?)', [c.id]);
+        n++;
+      }
+    }
+    newBackupSession('aurora_bases');
+    const outs = { 'content.db': Buffer.from(cdb.export()), 'settings.db': Buffer.from(sdb.export()) };
+    for (const name of AURORA_DBS) {
+      const target = xbdm.toConsolePath(`${dir}/Data/Databases/${name}`);
+      if (outs[name].equals(bufs[name])) continue;
+      await backupFile(name, bufs[name], `${dir}/Data/Databases/${name}`);
+      await xbdm.sendFile(host, target, outs[name]);
+      const back = await xbdm.getFile(host, target, { timeout: 60000 });
+      if (!back.equals(outs[name])) { await xbdm.sendFile(host, target, bufs[name]); throw new Error(`${name} no quedó bien en la consola; se dejó como estaba`); }
+    }
+    const s = loadSettings(); s.auroraPending = []; saveSettings(s);
+    auroraDbMem = null;
+    ftp.log(`aurora: ${n} cambios aplicados en sus bases (copia en el equipo); Aurora los vera al volver`);
+    send('aurora:pending', { count: 0, applied: n });
+    return { applied: n };
+  })().finally(() => { applyingAurora = null; });
+  return applyingAurora;
+}
+
+/* ---- analisis: juegos que hay en disco y Aurora no muestra, y por que ---- */
+const auroraScanRoot = (sp) => `/Hdd1${String(sp.Path || '').replace(/\\/g, '/').replace(/\/$/, '')}`;
+async function analyzeAurora() {
+  const { cdb, sdb, fresh, dir } = await openAuroraDbs({ maxAge: 15000 });
+  const items = auroraDb.rows(cdb, 'select Id, Directory, Executable, TitleId, MediaId, BaseVersion, DiscNum, FileType, TitleName, ScanPathId from ContentItems');
+  const scanPaths = sdb ? auroraDb.rows(sdb, 'select * from ScanPaths') : [];
+  const libItems = ((await Promise.resolve(loadLib()).catch(() => null)) || { items: [] }).items || [];
+  const lp = (g) => g.path.toLowerCase();
+  const itemPath = (it) => `/hdd1${String(it.Directory).replace(/\\/g, '/').replace(/\/+$/, '')}/${String(it.Executable)}`.toLowerCase().replace(/\/+/g, '/');
+  const libSet = new Set(libItems.map(lp));
+  const itemSet = new Set(items.map(itemPath));
+  const tidSet = new Set(items.map((i) => auroraDb.hexTid(i.TitleId)));
+  // entradas de Aurora cuyo archivo ya no esta (se comprueban solo las que la biblioteca de la app no conoce)
+  const orphans = [];
+  const listCache = new Map();
+  const listOf = async (d) => { if (!listCache.has(d)) listCache.set(d, await ftp.list(d).catch(() => null)); return listCache.get(d); };
+  for (const it of items) {
+    if (libSet.has(itemPath(it))) continue;
+    const d = `/Hdd1${String(it.Directory).replace(/\\/g, '/').replace(/\/+$/, '')}`;
+    const l = await listOf(d);
+    if (l && !l.some((e) => e.name.toLowerCase() === String(it.Executable).toLowerCase())) orphans.push({ id: it.Id, name: it.TitleName || '', path: `${d}/${it.Executable}` });
+  }
+  // juegos de la app que Aurora no tiene, con el motivo
+  const missing = [];
+  const blockers = new Map();
+  for (const g of libItems) {
+    if (itemSet.has(lp(g)) || (g.titleId && tidSet.has(String(g.titleId).toUpperCase()) && !/^FFFE07D1/i.test(g.titleId))) continue;
+    if (!/^\/hdd1\//i.test(g.path)) { missing.push({ ...pick(g), reason: 'device' }); continue; }
+    const folder = g.path.replace(/\/[^/]+$/, '');
+    const gameDir = g.kind === 'xex' ? folder : folder.replace(/\/[0-9A-F]{8}$/i, '').replace(/\/[0-9A-F]{8}$/i, ''); // GOD/Arcade: <TID>/<tipo>/<paquete>
+    const sp = scanPaths.map((x) => ({ x, root: auroraScanRoot(x) })).filter(({ root }) => folder.toLowerCase().startsWith(`${root.toLowerCase()}/`) || folder.toLowerCase() === root.toLowerCase())
+      .sort((a, b) => b.root.length - a.root.length)[0];
+    if (!sp) { missing.push({ ...pick(g), reason: 'outside', suggest: suggestRoot(g.path) }); continue; }
+    const depth = folder.slice(sp.root.length).split('/').filter(Boolean).length + (g.kind === 'xex' ? 0 : 0);
+    if (depth > sp.x.Depth) { missing.push({ ...pick(g), reason: 'deep', scanPath: sp.x.Path, scanId: sp.x.Id, need: depth }); continue; }
+    // un default.xex en una carpeta de por medio hace que Aurora no mire mas adentro
+    let blocked = null;
+    const parts = gameDir.slice(sp.root.length).split('/').filter(Boolean);
+    for (let i = 0; i < parts.length; i++) {
+      const anc = `${sp.root}${i ? '/' + parts.slice(0, i).join('/') : ''}`;
+      const l = await listOf(anc);
+      const f = l && l.find((e) => !e.isDir && e.name.toLowerCase() === 'default.xex');
+      if (f && anc.toLowerCase() !== gameDir.toLowerCase()) { blocked = `${anc}/${f.name}`; break; }
+    }
+    if (blocked) { blockers.set(blocked.toLowerCase(), blocked); missing.push({ ...pick(g), reason: 'blocked', blocker: blocked }); continue; }
+    missing.push({ ...pick(g), reason: 'pending' });
+  }
+  // repetidos (misma fila dos veces, o el mismo juego en dos carpetas)
+  const ftpOf = (it) => `/Hdd1${String(it.Directory).replace(/\\/g, '/').replace(/\/+$/, '')}/${it.Executable}`.replace(/\/+/g, '/');
+  const byId = new Map(items.map((i) => [i.Id, i]));
+  const duplicates = auroraDb.duplicates(items, { isApp: (it) => APP_RE.test(ftpOf(it)) || RISKY_TOOL.test(ftpOf(it)) || /^FFFF/i.test(auroraDb.hexTid(it.TitleId)) })
+    .map((g) => ({ ...g, items: g.items.map((x) => ({ ...x, ftpPath: ftpOf(byId.get(x.id)), keep: x.id === g.keep })) }));
+  function pick(g) { return { name: g.officialName || g.name, titleId: g.titleId, path: g.path, kind: g.kind, app: APP_RE.test(g.path || '') || /^(FFFF011D|FFFE07D1)$/i.test(g.titleId || ''), risky: RISKY_TOOL.test(`${g.path} ${g.name}`) }; }
+  function suggestRoot(p) { const parts = p.split('/').filter(Boolean); return parts.length > 2 ? `\\${parts[1]}` : null; }
+  return {
+    fresh, dir,
+    scanPaths: scanPaths.map((x) => ({ id: x.Id, path: x.Path, depth: x.Depth, count: items.filter((i) => i.ScanPathId === x.Id).length })),
+    total: items.length, orphans, missing, blockers: [...blockers.values()], duplicates, dupMoved: loadSettings().auroraDupMoved || [], pending: pendingAurora(),
+  };
+}
+handle('aurora:analyze', () => analyzeAurora());
+
+/**
+ * Arreglo automatico: aparta los default.xex que tapan carpetas (a Hdd1/Apps, para que el acceso siga saliendo en
+ * Aurora), y deja en cola borrar las entradas huerfanas y anadir rutas o profundidad para los juegos que faltan.
+ * Con un juego abierto se aplica al momento; si no, al abrir el siguiente juego.
+ */
+async function repairAurora({ includeApps = false } = {}) {
+  const a = await analyzeAurora();
+  const done = { moved: [], queued: 0 };
+  for (const b of a.blockers) {
+    const folder = b.replace(/\/[^/]+$/, '');
+    const nameHint = folder.split('/').pop();
+    let label = /^0{16}$/.test(nameHint) ? 'Interfaz Xbox 360' : `Acceso ${nameHint}`;
+    try { const hd = xi.readHeader(await ftp.download(b, 64 * 1024)); if (hd.titleId === 'FFFE07D1') label = 'Interfaz Xbox 360'; } catch (_) { /* nombre por carpeta */ }
+    const dest = `/Hdd1/Apps/${label}`;
+    await ftp.mkdir('/Hdd1/Apps').catch(() => {});
+    await ftp.mkdir(dest).catch(() => {});
+    const exists = (await ftp.list(dest).catch(() => [])).some((e) => e.name.toLowerCase() === 'default.xex');
+    const buf = await ftp.download(b);
+    newBackupSession('aurora_acceso');
+    await backupFile('default.xex', buf, b);
+    if (!exists) await ftp.upload(`${dest}/default.xex`, buf);
+    await ftp.remove(b);
+    done.moved.push({ from: b, to: `${dest}/default.xex` });
+    ftp.log(`aurora: ${b} tapaba la busqueda de juegos; movido a ${dest}`);
+  }
+  // repetidos: la fila de mas en la base se borra; la copia de mas en el disco se aparta (no se borra)
+  done.dups = { entries: 0, moved: [] };
+  const dropIds = [];
+  for (const g of a.duplicates) {
+    if (g.kind === 'entry') { dropIds.push(...g.drop); done.dups.entries += g.drop.length; continue; }
+    if (g.kind !== 'copy') continue;
+    for (const id of g.drop) {
+      const it = g.items.find((x) => x.id === id);
+      try { const m = await moveDuplicate(g, it, a); dropIds.push(id); done.dups.moved.push(m); } catch (err) { ftp.log(`aurora: no se pudo apartar ${it.ftpPath}: ${err.message}`); }
+    }
+  }
+  if (dropIds.length) { queueAurora({ type: 'deleteItems', ids: dropIds }); done.queued++; }
+  // las entradas que apuntaban a esos accesos, y las huerfanas
+  const orphanIds = a.orphans.map((o) => o.id);
+  if (orphanIds.length) { queueAurora({ type: 'deleteItems', ids: orphanIds }); done.queued++; }
+  const roots = new Map();
+  for (const m of a.missing) {
+    if ((m.app || m.risky) && !includeApps) continue;
+    if (m.reason === 'outside' && m.suggest) {
+      const depth = m.path.split('/').filter(Boolean).length - 1 - m.suggest.split('\\').filter(Boolean).length;
+      roots.set(m.suggest.toLowerCase(), { path: m.suggest, depth: Math.max(3, depth + 1, (roots.get(m.suggest.toLowerCase()) || {}).depth || 0) });
+    }
+    if (m.reason === 'deep') { queueAurora({ type: 'setScanDepth', id: m.scanId, depth: m.need + 1 }); done.queued++; }
+  }
+  for (const r of roots.values()) { queueAurora({ type: 'addScanPath', path: r.path, depth: r.depth }); done.queued++; }
+  let applied = null;
+  if (pendingAurora().length) applied = await applyAuroraPending().catch((e) => ({ error: e.message }));
+  return { ...done, applied, pending: pendingAurora().length, before: { missing: a.missing.length, orphans: a.orphans.length } };
+}
+handle('aurora:repair', (o) => repairAurora(o || {}));
+
+/* ---- juegos repetidos: la copia de mas se mueve a Hdd1/360Companion/Duplicados (fuera de las rutas de Aurora) ---- */
+const DUP_DIR = '/Hdd1/360Companion/Duplicados';
+const ftpExists = async (p) => { const dir = p.replace(/\/[^/]+$/, ''); const name = p.split('/').pop().toLowerCase(); const l = await ftp.list(dir).catch(() => null); return l ? l.find((e) => e.name.toLowerCase() === name) || null : null; };
+async function mkdirs(p) { const parts = p.split('/'); for (let i = 3; i <= parts.length; i++) await ftp.mkdir(parts.slice(0, i).join('/')).catch(() => {}); }
+async function moveDuplicate(g, it, a) {
+  const keepIt = g.items.find((x) => x.keep);
+  if (!keepIt || !(await ftpExists(keepIt.ftpPath))) throw new Error('la copia que se queda no esta en el disco');
+  const src = it.ftpPath;
+  if (!(await ftpExists(src))) throw new Error('ya no esta');
+  const safe = (x) => String(x || '').replace(/[^A-Za-z0-9 ._-]+/g, '').trim().slice(0, 30) || 'juego';
+  let base = `${DUP_DIR}/${g.titleId} ${safe(g.name)}`;
+  for (let n = 2; await ftpExists(base); n++) base = `${DUP_DIR}/${g.titleId} ${safe(g.name)} ${n}`;
+  await mkdirs(base);
+  const moves = [];
+  if (Number(g.fileType) === 1) {
+    // XEX: la carpeta entera, si solo tiene este juego
+    const folder = src.replace(/\/[^/]+$/, '');
+    const roots = a.scanPaths.map((p) => `/hdd1${p.path.replace(/\\/g, '/')}`.toLowerCase().replace(/\/+$/, ''));
+    const lf = folder.toLowerCase();
+    if (roots.includes(lf) || lf.split('/').length < 4) throw new Error('la carpeta es una ruta de busqueda');
+    const others = (await openAuroraDbs({ maxAge: 60000 })).cdb;
+    const inside = auroraDb.rows(others, 'select Directory, Executable from ContentItems').filter((r) => `/hdd1${String(r.Directory).replace(/\\/g, '/').replace(/\/+$/, '')}`.toLowerCase().startsWith(`${lf}/`));
+    if (inside.length) throw new Error('la carpeta tiene otros juegos dentro');
+    moves.push([folder, `${base}/${folder.split('/').pop()}`]);
+  } else {
+    moves.push([src, `${base}/${src.split('/').pop()}`]);
+    if (await ftpExists(`${src}.data`)) moves.push([`${src}.data`, `${base}/${src.split('/').pop()}.data`]);
+  }
+  for (const [f, t2] of moves) { await ftp.rename(f, t2); ftp.log(`aurora: repetido ${g.name || g.titleId}: ${f} -> ${t2}`); }
+  const rec = { titleId: g.titleId, name: g.name, moves, at: Date.now() };
+  const s = loadSettings(); s.auroraDupMoved = [...(s.auroraDupMoved || []), rec].slice(-50); saveSettings(s);
+  // la biblioteca de la app tampoco debe mostrar la copia apartada
+  try { const l = loadLib(); const lp = src.toLowerCase(); const before = l.items.length; l.items = l.items.filter((x) => String(x.path).toLowerCase() !== lp); if (l.items.length !== before) saveLib(l); } catch (_) { /* se ve en el siguiente escaneo */ }
+  return rec;
+}
+/** Devuelve una copia apartada a su sitio (Aurora la vuelve a encontrar al escanear). */
+handle('aurora:restoreDup', async ({ at } = {}) => {
+  const s = loadSettings();
+  const rec = (s.auroraDupMoved || []).find((r) => r.at === at);
+  if (!rec) throw new Error('No está en la lista de copias apartadas');
+  for (const [f, t2] of rec.moves.slice().reverse()) {
+    if (await ftpExists(f)) throw new Error(`Ya hay algo en ${f}`);
+    await mkdirs(f.replace(/\/[^/]+$/, ''));
+    await ftp.rename(t2, f);
+  }
+  s.auroraDupMoved = s.auroraDupMoved.filter((r) => r !== rec); saveSettings(s);
+  return true;
+});
+/** Aparta a mano una copia (de un grupo 'similar', o la que el usuario prefiera quitar). */
+handle('aurora:dropDup', async ({ id } = {}) => {
+  const a = await analyzeAurora();
+  const g = a.duplicates.find((x) => x.items.some((i) => i.id === Number(id)));
+  if (!g) throw new Error('Esa copia ya no sale repetida');
+  const it = g.items.find((i) => i.id === Number(id));
+  const other = g.items.find((i) => i.id !== it.id);
+  const g2 = { ...g, items: g.items.map((i) => ({ ...i, keep: i.id === other.id })) };
+  const rec = await moveDuplicate(g2, it, a);
+  queueAurora({ type: 'deleteItems', ids: [it.id] });
+  const applied = await applyAuroraPending().catch(() => null);
+  return { ...rec, applied };
+});
+handle('aurora:applyPending', () => applyAuroraPending({ force: true }));
+handle('aurora:scanPath', ({ action, path: p, depth = 3, id } = {}) => {
+  if (action === 'add') { if (!/^\\[^:*?"<>|]+$/.test(String(p || ''))) throw new Error('Ruta no valida (ej.: \\Juegos)'); queueAurora({ type: 'addScanPath', path: p, depth: Math.max(1, Math.min(10, Number(depth) || 3)) }); }
+  else if (action === 'remove') queueAurora({ type: 'removeScanPath', id: Number(id) });
+  else if (action === 'depth') queueAurora({ type: 'setScanDepth', id: Number(id), depth: Math.max(1, Math.min(10, Number(depth) || 3)) });
+  return applyAuroraPending().catch(() => ({ applied: 0, waiting: true }));
+});
+handle('aurora:pending', () => pendingAurora());
+
+/* ---- actualizaciones (TU) de Aurora: cual esta activa, y activarla de verdad ---- */
+async function liveTuPath(tu) {
+  const lp = String(tu.livePath || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  return `/Hdd1${lp}/${tu.file}`;
+}
+async function tusOf(titleId = null, maxAge = 15000) {
+  const { cdb, sdb, dir } = await openAuroraDbs({ maxAge });
+  const list = auroraDb.titleUpdates(cdb, sdb, titleId);
+  // lo pedido en la app y aun no escrito en Aurora (se escribe al abrir el siguiente juego) ya cuenta
+  for (const c of pendingAurora().filter((x) => x.type === 'setTu')) {
+    for (const tu of list) if (tu.titleId === c.titleId) { tu.active = c.id === tu.id; tu.pendingInAurora = true; }
+  }
+  const placed = loadSettings().tuPlaced || {};
+  for (const tu of list) {
+    tu.livePathFtp = await liveTuPath(tu);
+    const parent = tu.livePathFtp.replace(/\/[^/]+$/, '');
+    const l = await ftp.list(parent).catch(() => null);
+    const f = l && l.find((e) => e.name.toLowerCase() === tu.file.toLowerCase());
+    tu.live = !!(f && Math.abs(f.size - (Number(String(tu.size).replace(/[^\d.]/g, '')) * 1048576 || f.size)) < 2 * 1048576);
+    tu.placedByApp = !!placed[tu.livePathFtp.toLowerCase()];
+    tu.backupFtp = auroraDb.ftpPathOf(tu.backupPath, { auroraDir: dir });
+  }
+  return list;
+}
+handle('aurora:tus', ({ titleId = null } = {}) => tusOf(titleId));
+/**
+ * Activa una actualizacion (o ninguna con id null): la copia a su sitio (Content/.../000B0000 o Cache) para que la
+ * consola la cargue la abra quien la abra (Aurora o la app), y deja en cola marcarla activa en Aurora.
+ */
+handle('aurora:setTu', async ({ titleId, id = null } = {}) => {
+  const tid = String(titleId || '').toUpperCase();
+  if (!/^[0-9A-F]{8}$/.test(tid)) throw new Error('TitleID no valido');
+  const list = await tusOf(tid);
+  const want = id ? list.find((t) => t.id === Number(id)) : null;
+  if (id && !want) throw new Error('Esa actualización no está en Aurora');
+  const s = loadSettings(); s.tuPlaced = s.tuPlaced || {};
+  // quitar las otras de su sitio (solo si las puso la app o si son de este juego en Content)
+  for (const t of list) {
+    if (want && t.livePathFtp.toLowerCase() === want.livePathFtp.toLowerCase()) continue;
+    if (t.live && (t.placedByApp || /\/Content\/0{16}\//i.test(t.livePathFtp))) {
+      await ftp.remove(t.livePathFtp).catch(() => {});
+      delete s.tuPlaced[t.livePathFtp.toLowerCase()];
+    }
+  }
+  if (want) {
+    const buf = await ftp.download(want.backupFtp);
+    const parts = want.livePathFtp.split('/').slice(0, -1);
+    for (let i = 3; i <= parts.length; i++) await ftp.mkdir(parts.slice(0, i).join('/')).catch(() => {});
+    await ftp.upload(want.livePathFtp, buf);
+    const st = await ftp.stat(want.livePathFtp);
+    if (!st || st.size !== buf.length) throw new Error('La actualización no quedó completa en la consola');
+    s.tuPlaced[want.livePathFtp.toLowerCase()] = { titleId: tid, id: want.id, at: Date.now() };
+  }
+  saveSettings(s);
+  queueAurora({ type: 'setTu', titleId: tid, id: want ? want.id : null });
+  ftp.log(`tu: ${tid} ${want ? `activada ${want.name} en ${want.livePathFtp}` : 'sin actualizacion'}`);
+  const applied = await applyAuroraPending().catch(() => ({ applied: 0, waiting: true }));
+  return { ok: true, applied };
+});
+
 /* ---------- Diseno de los avisos de la consola (plugins de DashLaunch) y layouts de Aurora ---------- */
 const notifySkin = require('../core/notifyskin');
 const launchIni = require('../core/launchini');
@@ -1598,6 +1959,11 @@ async function tuHashes(titleId, xexPath) {
       }
     }
   }
+  // la activa en Aurora cuenta como instalada (Aurora la aplica al abrir el juego, y la app tambien)
+  try {
+    const act = (await tusOf(tid)).filter((t) => t.active).map((t) => t.backupFtp.toLowerCase());
+    for (const c of cands) if (act.includes(c.path.toLowerCase())) c.installed = true;
+  } catch (_) { /* sin base de Aurora */ }
   const out = [];
   let base = null;
   for (const c of cands) {
@@ -1626,7 +1992,32 @@ async function tuHashes(titleId, xexPath) {
 async function tuInstalled(titleId) {
   if (!ftp.target) return false;
   const l = await xbdm.dirlist(ftp.target.host, `Hdd1:\\Content\\0000000000000000\\${titleId}\\000B0000`).catch(() => []);
-  return l.some((f) => !f.isDir);
+  if (l.some((f) => !f.isDir)) return true;
+  // activa en Aurora (Aurora la carga al abrir el juego; la app la deja en su sitio antes de abrirlo)
+  try { const { cdb, sdb } = await openAuroraDbs({ maxAge: 5 * 60000 }); return auroraDb.titleUpdates(cdb, sdb, titleId).some((t) => t.active); } catch (_) { return false; }
+}
+/** La TU activa en Aurora, puesta en su sitio para que la consola la cargue tambien al abrir el juego desde la app. */
+async function ensureActiveTuLive(titleId) {
+  const tid = String(titleId || '').toUpperCase();
+  if (!/^[0-9A-F]{8}$/.test(tid) || !(await portOpen(ftp.target.host, ftp.target.port || 21, 1200))) return null;
+  const list = await tusOf(tid, 10 * 60000).catch(() => []);
+  const act = list.find((t) => t.active);
+  // la que puso la app y en Aurora ya no esta activa (se desactivo desde Aurora): se quita para que coincidan
+  for (const t of list) {
+    if (t.live && t.placedByApp && (!act || t.livePathFtp.toLowerCase() !== act.livePathFtp.toLowerCase())) {
+      await ftp.remove(t.livePathFtp).catch(() => {});
+      const s0 = loadSettings(); if (s0.tuPlaced) { delete s0.tuPlaced[t.livePathFtp.toLowerCase()]; saveSettings(s0); }
+      ftp.log(`tu: ${t.name} ya no esta activa en Aurora; quitada de ${t.livePathFtp}`);
+    }
+  }
+  if (!act || act.live) return null;
+  const buf = await ftp.download(act.backupFtp);
+  const parts = act.livePathFtp.split('/').slice(0, -1);
+  for (let i = 3; i <= parts.length; i++) await ftp.mkdir(parts.slice(0, i).join('/')).catch(() => {});
+  await ftp.upload(act.livePathFtp, buf);
+  const s = loadSettings(); s.tuPlaced = { ...(s.tuPlaced || {}), [act.livePathFtp.toLowerCase()]: { titleId: tid, id: act.id, at: Date.now() } }; saveSettings(s);
+  ftp.log(`tu: ${act.name} (activa en Aurora) puesta en ${act.livePathFtp} antes de abrir el juego`);
+  return act;
 }
 /**
  * Hash de Xenia del juego que esta en marcha, leyendo su codigo de la memoria (vale para carpeta, GOD, Arcade y con

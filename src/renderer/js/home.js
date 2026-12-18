@@ -12,10 +12,23 @@
     statusP.catch(() => { statusAt = 0; });
     return statusP;
   };
-  /** Nota sobre 100 -> estrellas (de 0 a 5, en medias). */
-  const stars = (score) => {
-    const v = Math.round((score / 20) * 2) / 2;
+  /** Nota de 0 a 5 (Xbox Live) -> estrellas, en medias. */
+  const stars = (rating) => {
+    const v = Math.round(rating * 2) / 2;
     return h('span', { class: 'stars', 'aria-label': `${v} / 5` }, ...[0, 1, 2, 3, 4].map((k) => h('i', { class: v >= k + 1 ? 'f' : v >= k + 0.5 ? 'h' : '' })));
+  };
+  /**
+   * Ficha de Aurora (datos del Marketplace de Xbox): [chips, resumen]. full: resumen largo y fuente.
+   */
+  App.infoChips = (info, { full = false } = {}) => {
+    const chips = h('div', { class: 'spot-meta' });
+    if (info.rating) chips.append(h('span', { class: 'spot-score', title: t('info.raters', { n: (info.raters || 0).toLocaleString() }) }, stars(info.rating), h('b', {}, info.rating.toFixed(1).replace('.0', '')), h('small', {}, 'Xbox Live')));
+    (info.genres || []).forEach((gen) => chips.append(h('span', { class: 'chip-g' }, t(`genre.${gen}`))));
+    if (info.year) chips.append(h('span', { class: 'chip-g' }, String(info.year)));
+    [...(info.developers || []), ...(info.publishers || [])].filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 2).forEach((x) => chips.append(h('span', { class: 'muted small' }, x)));
+    const sum = info.summary ? h('p', { class: 'spot-sum' + (full ? ' full' : '') }, info.summary) : null;
+    const src = full ? h('span', { class: 'muted small' }, t('info.source')) : null;
+    return full ? [chips, sum, src].filter(Boolean) : [chips, sum];
   };
   /** Fondo difuminado barato: la portada reducida a 24x16 en un canvas y estirada (sin filter: blur). */
   function blurBg(bg, cover) {
@@ -67,17 +80,13 @@
         openBtn.onclick = () => App.go('games', { open: g.path });
         spot.classList.remove('swap');
         if (App.perfTier !== 'low') App.art(g.titleId).then((a) => { if (my === token && a && a.cover) blurBg(bg, a.cover); }).catch(() => {});
-        App.call(App.api.art.info({ titleId: g.titleId, name: title })).then((info) => {
+        App.call(App.api.art.info({ titleId: g.titleId })).then((info) => {
           if (my !== token) return;
           summary.classList.remove('loading');
-          if (!info) { summary.textContent = t('home3.noInfo'); return; }
-          const bits = [];
-          if (info.score) bits.push(h('span', { class: 'spot-score', title: `${info.score.by}: ${info.score.raw}` }, stars(info.score.score), h('b', {}, String(info.score.score)), h('small', {}, info.score.by)));
-          (info.genres || []).slice(0, 3).forEach((gen) => bits.push(h('span', { class: 'chip-g' }, gen.charAt(0).toUpperCase() + gen.slice(1))));
-          if (info.year) bits.push(h('span', { class: 'chip-g' }, String(info.year)));
-          if (info.developers && info.developers[0]) bits.push(h('span', { class: 'muted small' }, info.developers[0]));
-          meta.append(...bits);
-          summary.textContent = info.summary || '';
+          if (!info) { summary.textContent = ''; return; }
+          const [chips, sum] = App.infoChips(info);
+          meta.append(...chips.childNodes);
+          summary.textContent = sum ? sum.textContent : '';
         }).catch(() => { if (my === token) { summary.classList.remove('loading'); summary.textContent = ''; } });
       }, spot.childElementCount && name.textContent ? 260 : 0);
     };
@@ -128,6 +137,8 @@
       act('flow', t('play.switchBtn'), () => { App.go('games'); setTimeout(() => App.quickSwitch && App.quickSwitch(), 400); }),
       act('image', t('cov.tile'), () => App.go('consola', 'covers')),
       act('bolt', t('mnt.tile'), () => App.maintenance()),
+      act('home', t('home4.openAurora'), () => App.backToAurora()),
+      act('refresh', t('home4.restartAurora'), () => App.restartAurora()),
       act('power', t('pw.short'), () => App.powerSheet()));
 
     const spot = App.spotlight(games, pick);
@@ -152,6 +163,24 @@
         mini('teal', 'chip', 'Blue360', t('home2.tB360'), () => App.go('blue360')),
         mini('violet', 'gear', 'DashLaunch', t('home3.dlSub'), () => App.go('consola', 'dashlaunch')),
         mini('violet', 'palette', t('home.tThemes'), t('home.tThemesSub'), () => App.go('settings'))));
+
+    // opciones de consola, tambien a mano en el inicio
+    if (App.consoleTabs) {
+      root.append(h('div', { class: 'section-row' }, h('div', { class: 'section-title' }, t('pw.short')), h('button', { class: 'link-btn', onclick: () => App.go('consola') }, t('home4.allOptions'), icon('fwd'))),
+        h('div', { class: 'opt-cards' }, App.consoleTabs.map(([k, label, ic]) => h('button', { class: 'opt-card', onclick: () => App.go('consola', k) }, icon(ic), h('span', {}, t(label))))));
+    }
+    // actualizaciones (TU) activas en Aurora
+    const tuRow = h('div', { class: 'tu-strip', hidden: true });
+    root.append(tuRow);
+    App.activeTus && App.activeTus().then((act) => {
+      if (!act || !tuRow.isConnected) return;
+      const lib = App.libraryIndex ? App.libraryIndex() : [];
+      const nameOf = (tu) => { const g = lib.find((x) => (x.titleId || '').toUpperCase() === tu.titleId); return g ? (g.officialName || g.name) : String(tu.name || tu.titleId).replace(/\s*Title Update.*$/i, ''); };
+      tuRow.hidden = false;
+      tuRow.replaceChildren(h('span', { class: 'tu-strip-label' }, icon('pkg'), act.length ? t('home4.tuActive', { n: act.length }) : t('home4.tuNone')),
+        ...act.slice(0, 10).map((tu) => h('button', { class: 'chip-g', onclick: () => { const g = lib.find((x) => (x.titleId || '').toUpperCase() === tu.titleId); if (g) App.go('games', { open: g.path }); else App.go('consola', 'tus'); } }, `${nameOf(tu)} · TU ${tu.version}`)),
+        h('button', { class: 'link-btn', onclick: () => App.go('consola', 'tus') }, t('home4.tuManage'), icon('fwd')));
+    });
 
 
     if (games.length >= 3) {

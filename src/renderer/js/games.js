@@ -237,6 +237,7 @@
           h('h2', {}, title(g)),
           g.officialName && g.name && g.officialName !== g.name ? h('p', { class: 'muted' }, g.name) : null,
           App.isApp(g) ? null : infoBox(g),
+          App.isApp(g) || !g.titleId ? null : App.tuBox(g),
           h('dl', {},
             h('dt', {}, 'TitleID'), h('dd', { class: 'mono' }, g.titleId || '—'),
             h('dt', {}, t('games.path')), h('dd', { class: 'mono' }, g.path),
@@ -255,19 +256,12 @@
     });
   }
 
-  /** Ficha del juego en el detalle: nota, generos, ano, estudio y resumen (Wikidata / Wikipedia). */
+  /** Ficha del juego en el detalle: la de Aurora (Xbox Marketplace): nota de Xbox Live, genero, ano, estudio y resumen. */
   function infoBox(g) {
     const box = h('div', { class: 'game-info' }, h('p', { class: 'spot-sum loading' }));
-    call(api.art.info({ titleId: g.titleId, name: title(g) })).then((info) => {
-      if (!info) { box.remove(); return; }
-      const chips = h('div', { class: 'spot-meta' });
-      if (info.score) chips.append(h('span', { class: 'spot-score', title: `${info.score.by}: ${info.score.raw}` }, h('b', {}, String(info.score.score)), h('small', {}, info.score.by)));
-      (info.genres || []).slice(0, 3).forEach((x) => chips.append(h('span', { class: 'chip-g' }, x.charAt(0).toUpperCase() + x.slice(1))));
-      if (info.year) chips.append(h('span', { class: 'chip-g' }, String(info.year)));
-      [...(info.developers || []).slice(0, 1), ...(info.publishers || []).slice(0, 1)].filter((v, i, a) => a.indexOf(v) === i).forEach((x) => chips.append(h('span', { class: 'muted small' }, x)));
-      const sum = info.summary ? h('p', { class: 'spot-sum full' }, info.summary) : null;
-      const src = info.wiki ? h('a', { class: 'muted small', href: '#', onclick: (e) => { e.preventDefault(); api.app.open(info.wiki.url); } }, 'Wikipedia') : null;
-      box.replaceChildren(chips, sum, src);
+    call(api.art.info({ titleId: g.titleId })).then((info) => {
+      if (!info || (!info.summary && !info.rating && !(info.genres || []).length && !info.year)) { box.remove(); return; }
+      box.replaceChildren(...App.infoChips(info, { full: true }));
     }).catch(() => box.remove());
     return box;
   }

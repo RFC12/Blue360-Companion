@@ -245,6 +245,7 @@
     clearInterval(stateTimer);
     stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, App.state.lost ? 2000 : 3000);
     setTimeout(App.refreshLive, 1500);
+    setTimeout(() => App.auroraAuto && App.auroraAuto(), 6000);
     $('#connect').hidden = true;
     $('#shell').hidden = false;
     $('#consoleHost').textContent = App.state.conn.host;

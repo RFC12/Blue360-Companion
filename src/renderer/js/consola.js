@@ -3,7 +3,12 @@
 (() => {
   const { api, h, t, call, icon } = App;
   // El audio por entrada de linea o capturadora es solo del PC
-  const TABS = [['info', 'cons.tInfo'], ['dashlaunch', 'cons.tDash'], ['skin', 'cons.tSkin'], ['covers', 'cons.tCovers'], ['avisos', 'cons.tNotify'], ['layouts', 'cons.tLayouts'], ['audio', 'cons.tAudio']].filter(([k]) => !(App.isAndroid && k === 'audio'));
+  // opciones de consola, en dos grupos: la consola y Aurora
+  const TABS = [
+    ['info', 'cons.tInfo', 'info', 'console'], ['dashlaunch', 'cons.tDash', 'gear', 'console'], ['avisos', 'cons.tNotify', 'medal', 'console'], ['audio', 'cons.tAudio', 'tv', 'console'],
+    ['aurora', 'cons.tAurora', 'search', 'aurora'], ['tus', 'cons.tTus', 'pkg', 'aurora'], ['covers', 'cons.tCovers', 'image', 'aurora'], ['skin', 'cons.tSkin', 'palette', 'aurora'], ['layouts', 'cons.tLayouts', 'flow', 'aurora'],
+  ].filter(([k]) => !(App.isAndroid && k === 'audio'));
+  App.consoleTabs = TABS;
   let tab = 'info';
 
   function row(label, value, mono) { return h('div', { class: 'status-row' }, h('span', { class: 'muted' }, label), h('span', { class: mono ? 'mono' : '' }, value === null || value === undefined || value === '' ? '—' : value)); }
@@ -28,6 +33,20 @@
     } catch (err) { App.toast(err.message, true); }
   }
   App.rebootFlow = rebootFlow;
+  const inGame = () => { const r = App.state.live && App.state.live.running; return !!(r && r.path && !r.isDash); };
+  /** Abrir Aurora: con un juego abierto lo cierra (preguntando) y vuelve; en Aurora no hace nada. */
+  App.backToAurora = async () => {
+    if (!(await needXbdm())) return;
+    if (!inGame()) { App.toast(t('home4.inAurora')); return; }
+    if (!(await App.confirm(t('cons.dashQ'), t('cons.dashBody'), t('home4.openAurora')))) return;
+    try { App.toast(t('cons.dashRestarting')); await call(api.consola.restartDash(App.state.live.running)); App.toast(t('live.backAurora')); setTimeout(App.refreshLive, 1200); } catch (err) { App.toast(err.message, true); }
+  };
+  /** Reiniciar Aurora (vuelve a leer juegos, caratulas y ajustes). Con un juego abierto, es volver a Aurora. */
+  App.restartAurora = async () => {
+    if (!(await needXbdm())) return;
+    if (inGame()) { App.backToAurora(); return; }
+    try { await call(api.consola.reloadAurora()); App.toast(t('home4.restarting')); setTimeout(App.refreshLive, 2500); } catch (err) { App.toast(err.message, true); }
+  };
 
   /* ---------- JRPC2: apagar, avisos en pantalla y temperaturas ---------- */
   async function jrpcState() { try { return await call(api.consola.jrpc()); } catch (_) { return { available: false }; } }
@@ -407,12 +426,14 @@
       cards.length ? h('div', { class: 'skin-grid' }, cards) : h('div', { class: 'empty' }, icon('palette'), h('h3', {}, t('cons.noSkins')), h('p', {}, t('cons.noSkinsSub'))));
   }
 
-  const SUB = { info: infoView, dashlaunch: dashView, skin: skinView, covers: () => App.coversView(), avisos: () => App.notifyView(), layouts: () => App.layoutsView(), audio: () => App.audioView() };
+  const SUB = { aurora: () => App.auroraView(), tus: () => App.tusView(), info: infoView, dashlaunch: dashView, skin: skinView, covers: () => App.coversView(), avisos: () => App.notifyView(), layouts: () => App.layoutsView(), audio: () => App.audioView() };
   App.views.consola = async (arg) => {
     if (arg && SUB[arg]) tab = arg;
     App.dropTarget = null;
     const content = h('div', {}, App.loading());
-    const bar = h('div', { class: 'subpivot' }, TABS.map(([k, label]) => h('button', { class: tab === k ? 'on' : '', onclick: () => App.go('consola', k) }, t(label))));
+    const group = (g) => h('div', { class: 'opt-group' }, h('span', { class: 'opt-group-label' }, t(g === 'console' ? 'cons.gConsole' : 'cons.gAurora')),
+      h('div', { class: 'opt-tabs', role: 'tablist' }, TABS.filter((x) => x[3] === g).map(([k, label, ic]) => h('button', { class: 'opt-tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(tab === k), onclick: () => App.go('consola', k) }, icon(ic), h('span', {}, t(label))))));
+    const bar = h('div', { class: 'opt-bar' }, group('console'), group('aurora'));
     SUB[tab]().then((n) => content.replaceChildren(n)).catch((err) => content.replaceChildren(App.errorBox(err)));
     return h('div', {}, bar, content);
   };
