@@ -33,6 +33,7 @@ function views(consoleTabs) {
     ['tienda', 'App.go("store")'], ['ajustes', 'App.go("settings")'], ['blue360', 'App.go("blue360")'],
     ['energia', 'App.go("home"); await new Promise(r=>setTimeout(r,500)); App.powerSheet && App.powerSheet()'],
     ['buscador', 'App.go("home"); await new Promise(r=>setTimeout(r,500)); App.openPalette && App.openPalette()'],
+    ['mas', 'App.go("home"); await new Promise(r=>setTimeout(r,500)); App.moreSheet()'],
   ];
   for (const [k] of consoleTabs) v.push([`consola-${k}`, `App.go("consola", "${k}")`]);
   return v;

@@ -333,7 +333,7 @@
         } else if (o.type === 'path') {
           ctl = pathField(o.section, o.key, o.value, pending, mark);
         } else {
-          const inp = h('input', { value: o.value || '', spellcheck: 'false', style: 'width:300px' });
+          const inp = h('input', { value: o.value || '', spellcheck: 'false', style: 'width:min(300px, 100%)' });
           inp.addEventListener('input', () => { if (inp.value === (o.value || '')) pending.delete(`${o.section}.${o.key}`); else pending.set(`${o.section}.${o.key}`, { section: o.section, key: o.key, value: inp.value.trim() }); mark(); });
           ctl = inp;
         }

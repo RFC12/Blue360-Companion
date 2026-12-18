@@ -21,7 +21,7 @@
 .toast { width: max-content; max-width: min(560px, calc(100vw - 24px)); }
 
 .piv-more { display: none; }
-.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s2); margin-top: var(--s3); }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(128px, 45%), 1fr)); gap: var(--s2); margin-top: var(--s3); }
 .more-item { display: grid; justify-items: start; gap: 6px; min-height: 76px; padding: var(--s3); border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; }
 .more-item svg { width: 24px; height: 24px; color: var(--accent); }
 .more-item small { color: var(--muted); font-weight: 500; font-size: 12px; line-height: 1.3; }
@@ -159,3 +159,17 @@
 }
 /* tableta (Android, 600-1199): letra un poco mayor para leer a distancia de brazos */
 @media (min-width: 600px) and (max-width: 1199px) { .android .view { font-size: 15px; } }
+
+/* que ninguna rejilla se ensanche por su contenido (rutas largas, tablas) */
+.fm > *, .cons-grid > *, .settings > *, .looks > *, .aur > *, .tus > * { min-width: 0; }
+.cons-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+@media (max-width: 760px) { .fm { grid-template-columns: minmax(0, 1fr) !important; } }
+@media (max-width: 900px) {
+  .view table.table { display: block; overflow-x: auto; max-width: 100%; }
+  .path-field input { flex-basis: 110px; }
+}
+.android .swatch { width: 36px; height: 36px; }
+.android .chip-g[onclick], .android button.chip-g, .android #updateBadge { min-height: 40px; }
+.cons-opts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.cons-opts > * { min-width: 0; }
+@media (max-width: 560px) { .opt { grid-template-columns: minmax(0, 1fr); } .opt .path-field { justify-self: stretch; } }

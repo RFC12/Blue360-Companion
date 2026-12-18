@@ -438,8 +438,10 @@
     const z = mode === 'auto' ? auto : Number(mode) || 1;
     api.setZoom(Math.round(z * 100) / 100);
     const ratio = w / Math.max(1, hgt);
-    document.documentElement.classList.toggle('ultrawide', ratio >= 2.05);
-    document.documentElement.classList.toggle('superwide', ratio >= 3.0);
+    // ultrapanoramica solo en pantallas grandes (un telefono en horizontal tambien es 2:1)
+    const big = (innerWidth || w) >= 1400;
+    document.documentElement.classList.toggle('ultrawide', big && ratio >= 2.05);
+    document.documentElement.classList.toggle('superwide', big && ratio >= 3.0);
   };
   let scaleTimer;
   addEventListener('resize', () => { clearTimeout(scaleTimer); scaleTimer = setTimeout(() => { App.applyScale(); placeGlow(); }, 120); });

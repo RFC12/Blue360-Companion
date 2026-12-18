@@ -2,6 +2,34 @@
 
 Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
 
+## 360 Companion 2.12.0
+
+### Android y tabletas, rehechos para el dedo
+- **Teléfono:** barra de abajo con 5 secciones (Inicio, Juegos, Archivos, Consola y **Más**), cabecera en una sola fila y botones de 44 px como mínimo (40 en los secundarios). FPS, Blue360, Tienda, Ajustes, Modo consola y Patreon están en «Más».
+- **Tabletas, plegables y teléfonos en horizontal:** barra lateral con todas las secciones, letra algo mayor y cabecera compacta cuando hay poca altura.
+- **Botón y gesto Atrás de Android:** cierra primero el teclado, el menú o la ventana; en Archivos vuelve a la carpeta anterior; después vuelve a la sección anterior y al inicio. Para salir hay que tocar Atrás dos veces, y nunca durante una transferencia.
+- **Áreas seguras** (notch, cámara, barra de gestos) con los valores que da Android, también en WebView antiguos; el campo en el que escribes queda a la vista al abrir el teclado; sin zoom en horizontal (antes agrandaba toda la interfaz).
+- Avisos a todo lo ancho encima de la barra, ventanas que no se salen de la pantalla, las rutas de DashLaunch ya no ensanchan la página y las pestañas de *Opciones de consola* ya no se pisan.
+- **Auditoría de diseño automática:** cada pantalla se revisa en 20 tamaños (de 320×568 a 2560×1440, vertical y horizontal) buscando desbordes, cosas fuera de la pantalla, botones pequeños o tapados, textos cortados e imágenes deformadas, con informe navegable.
+
+### Más rápido
+- **Abrir un juego y volver a Aurora ya no esperan al FTP:** el panel se recuerda y la TU activa se coloca antes, en segundo plano. Medido en consola real: volver a Aurora pasó de 14,7 s a 2,6 s y abrir un GOD tarda 1,8 s.
+- **El juego en marcha se ve al instante:** el destacado del inicio y la tarjeta *Jugando ahora* de Juegos cambian solos al abrir o cerrar un juego (antes había que cambiar de pestaña), con la ficha de Aurora (descripción, nota, género) en milisegundos. El estado de la consola se mira cada 2 s.
+
+### Parches uno a uno mientras juegas
+- Cada parche tiene su interruptor *Puesto / Quitado* con el juego en marcha: al quitarlo vuelven los bytes originales y los demás siguen puestos. La app lee de la memoria cuáles están puestos.
+- Los parches que escriben en los mismos bytes salen como **incompatibles** y no se dejan juntar. Los de FPS solo se cambian al arrancar (en marcha pueden dejar el juego parado).
+
+### Avisos, layouts, dispositivos y carátulas
+- **Avisos:** «Ver» abre la escena animada en grande (entra, se queda y sale), con sonido, repetir y posición en la tele. Puedes **importar tus propios plugins de avisos (.xex)**.
+- **Layouts:** importa tus propios `.cfljson` y reinicia Aurora desde ahí para verlos en su lista.
+- **Dispositivos vinculados** con su modelo, tipo (teléfono o tableta), icono, identificador, última conexión y latencia; puedes ponerles nombre. El móvil también puede cambiar el suyo.
+- **11 marcos de carátula nuevos:** Blanco, Negro, Azul, Platino, Clásicos, Metálico, Coleccionista, Minimalista, Retro, Arcade y Digital.
+- Tabletas: si el WebView no abre la carátula como archivo, la app la pide entera y se ve igual.
+
+### GitHub
+- README nuevo en español e inglés con capturas reales en PC, tableta y teléfono, botones de descarga, preguntas frecuentes, hoja de ruta, guía para contribuir, seguridad y privacidad, plantillas de reportes y página web.
+
 ## 360 Companion 2.11.0
 
 ### Juegos en Aurora: análisis y arreglo automático
