@@ -35,9 +35,23 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
     const init = require(path.join(ROOT, 'node_modules', 'sql.js'));
     const SQL = await init({ locateFile: (f) => path.join(ROOT, 'node_modules', 'sql.js', 'dist', f) });
     const db = new SQL.Database();
-    db.run('CREATE TABLE ContentItems (Id INTEGER, TitleId INTEGER, TitleName TEXT, MediaId INTEGER, DiscNum INTEGER)');
-    GAMES.forEach(([n, t], i) => db.run('INSERT INTO ContentItems VALUES (?, ?, ?, 0, 1)', [i + 1, t, n]));
-    put('Hdd1/Aurora/Data/DataBases/Content.db', Buffer.from(db.export()));
+    db.run('CREATE TABLE ContentItems (Id INTEGER, TitleId INTEGER, TitleName TEXT, MediaId INTEGER, DiscNum INTEGER, Directory TEXT, Executable TEXT, BaseVersion INTEGER, FileType INTEGER, ScanPathId INTEGER, Description TEXT, Developer TEXT, Publisher TEXT, LiveRating REAL, LiveRaters INTEGER, ReleaseDate TEXT, GenreFlag INTEGER)');
+    GAMES.forEach(([n, t], i) => db.run('INSERT INTO ContentItems VALUES (?, ?, ?, 0, 1, ?, ?, 1, 1, 1, ?, ?, ?, 4.5, 1200, ?, 258)', [i + 1, t, n, `\\Games\\${n}`, 'default.xex', `${n}: descripcion de prueba de Aurora.`, 'Estudio', 'Editora', '2008-11-07']));
+    // un juego repetido en otra carpeta (para el analisis de Aurora)
+    db.run('INSERT INTO ContentItems VALUES (?, ?, ?, 0, 1, ?, ?, 1, 1, 1, ?, ?, ?, 4.5, 1200, ?, 258)', [99, GAMES[0][1], GAMES[0][0], `\\Games\\Copia\\${GAMES[0][0]}`, 'default.xex', '', '', '', '']);
+    put(`Hdd1/Games/Copia/${GAMES[0][0]}/default.xex`, xexWithTitle(GAMES[0][1]));
+    db.run('CREATE TABLE TitleUpdates (Id INTEGER, DisplayName TEXT, FileName TEXT, LiveDeviceId TEXT, LivePath TEXT, TitleId INTEGER, MediaId INTEGER, BaseVersion INTEGER, Version INTEGER, Hash TEXT, BackupPath TEXT, FileSize TEXT)');
+    db.run('INSERT INTO TitleUpdates VALUES (1, ?, ?, ?, ?, ?, 0, 1, 6, ?, ?, ?)', ['Gears of War 2 Title Update 6', 'tu00000006_00000000', 'x', '\\Cache\\', 0x4D53082D, 'h', 'Game:\\Data\\TitleUpdates\\x\\4D53082D\\h\\tu00000006_00000000', '3.2 MB']);
+    db.run('CREATE TABLE MountedDevices (DeviceId TEXT, DeviceName TEXT, MountPoint TEXT)');
+    const cbuf = Buffer.from(db.export());
+    put('Hdd1/Aurora/Data/DataBases/Content.db', cbuf);
+    put('Hdd1/Aurora/Data/Databases/content.db', cbuf);
+    const sdb = new SQL.Database();
+    sdb.run('CREATE TABLE ScanPaths (Id INTEGER, Path TEXT, DeviceId TEXT, Depth INTEGER, ScriptData TEXT, OptionsFlag INTEGER)');
+    sdb.run("INSERT INTO ScanPaths VALUES (1, '\\Games', 'x', 3, '', 0)");
+    sdb.run('CREATE TABLE ActiveTitleUpdates (TitleUpdateId INTEGER)'); sdb.run('INSERT INTO ActiveTitleUpdates VALUES (1)');
+    sdb.run('CREATE TABLE UserSettings (Name TEXT, Value TEXT, ProfileId TEXT)');
+    put('Hdd1/Aurora/Data/Databases/settings.db', Buffer.from(sdb.export()));
     const art = require(path.join(ROOT, 'src', 'core', 'auroraart'));
     put('Hdd1/Aurora/Data/GameData/4D53082D_00000001/GC4D53082D.asset', art.buildAsset({ cover: art.encodeArgb(Buffer.alloc(900 * 600 * 4, 200), 900, 600) }));
   }
@@ -181,7 +195,7 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   await sleep(1500);
   await shotFull('8b-caratulas');
   const rows = await page.evaluate(() => document.querySelectorAll('.cov-row').length);
-  if (rows !== GAMES_N) errors.push(`caratulas: ${rows} juegos en la lista (esperados ${GAMES_N})`);
+  if (rows !== GAMES_N + 1) errors.push(`caratulas: ${rows} juegos en la lista (esperados ${GAMES_N + 1}, con el repetido)`);
   await page.evaluate(() => { const r = [...document.querySelectorAll('.cov-row')].find((x) => /5454082B/.test(x.textContent)); r.querySelector('.cov-actions .btn').click(); });
   const gc = path.join(root, 'Hdd1/Aurora/Data/GameData/5454082B_00000002/GC5454082B.asset');
   for (let i = 0; i < 30 && !fs.existsSync(gc); i++) await sleep(500);
@@ -335,6 +349,13 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
     await page.screenshot({ path: path.join(outDir, `19d-juegos-${m}-pc.png`) });
   }
   await page.evaluate(() => localStorage.setItem('games.view', 'grid'));
+  for (const [tab, shot] of [['aurora', '21-aurora-pc'], ['tus', '21b-tus-pc']]) {
+    await page.evaluate((x) => App.go('consola', x), tab);
+    await sleep(2500);
+    await page.screenshot({ path: path.join(outDir, `${shot}.png`), fullPage: true });
+    if (tab === 'aurora' && !(await page.evaluate(() => document.querySelectorAll('.aur-dup').length >= 1))) errors.push('Consola > Juegos en Aurora no muestra el repetido');
+    if (tab === 'tus' && !(await page.evaluate(() => document.querySelectorAll('.tu-card').length >= 1))) errors.push('Consola > Actualizaciones no muestra la TU');
+  }
   for (const [tab, shot] of [['avisos', '20-avisos-pc'], ['layouts', '20b-layouts-pc']]) {
     await page.evaluate((x) => App.go('consola', x), tab);
     await sleep(1800);

@@ -1742,3 +1742,6 @@ html.perf-low .home-spot .spot-cover, html.perf-low .home-spot .spot-copy { tran
 .aur-dup-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--text) 4%, transparent); }
 .aur-dup-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aur-dup-row svg { width: 16px; height: 16px; color: var(--muted); } .aur-dup-row.keep svg { color: var(--accent); }
+.aur > .card, .tus > .card { padding: 16px 18px; }
+.aur > .card > h3, .tus > .card > h3 { margin: 0 0 4px; }
+.aur > .callout { margin: 0; }
