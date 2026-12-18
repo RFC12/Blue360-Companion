@@ -1,3 +1,9 @@
+## 360 Companion 2.9.1
+
+- **Arreglado: después de reiniciar la consola la app se quedaba en «Reiniciando…»** y dejaban de funcionar los botones que hablan con la consola (como «Probar aviso»). Reiniciar ya no hace olvidar la consola: la app vuelve a conectarse sola.
+- **Cambiar carátula desde la ficha del juego:** toca la portada o el botón «Cambiar carátula». Ahora la carátula se pone también en Aurora y se ofrece «Recargar Aurora» para verla al momento (antes desde la ficha solo cambiaba en la app).
+- **Marcos de Xbox 360** para carátulas de otras consolas (PS2, DVD…): cinco diseños (Clásico, Verde, Oscuro, Plata y Mis imágenes) con miniaturas. Tapan la franja y el lomo de la otra consola. En «Mis imágenes» puedes usar tu propia franja y tu propio lomo.
+
 ## 360 Companion 2.9.0
 
 ### Carátulas propias bien ajustadas
