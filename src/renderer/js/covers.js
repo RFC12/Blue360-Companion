@@ -102,6 +102,7 @@
     }
     drawCover(g, img, R.front, fx, 0, A.width - fx, A.height);
     drawFrame(g, A, a.frame, a.frameImgs || {});
+    drawCase(g, A, a.caseColor);
     return c;
   }
   /*
@@ -111,6 +112,26 @@
    *   silver (plata), custom (las imágenes de franja y lomo que guarde el usuario).
    */
   const FRAMES = ['none', 'classic', 'green', 'dark', 'silver', 'custom'];
+  /** Color de la caja: el filo que Aurora muestra alrededor de la carátula (en las de Xbox 360 es verde). */
+  const CASES = { none: null, green: ['#2f8f0c', '#6fd42a'], black: ['#0b0b0b', '#3a3a3a'], white: ['#c9cdd1', '#ffffff'], blue: ['#0b4fa8', '#3d8ef0'], red: ['#8f0e14', '#e23a3a'], purple: ['#4a1a8a', '#9b6bff'], gold: ['#8a6200', '#f2c033'] };
+  /** Borde de caja alrededor de toda la carátula (trasera y portada), con un poco de relieve. */
+  function drawCase(g, A, color) {
+    const c = CASES[color] || (/^#[0-9a-f]{6}$/i.test(color || '') ? [shade(color, -0.45), color] : null);
+    if (!c) return;
+    const b = Math.round(A.height * 0.016);
+    const ring = (x, y, w, hh) => {
+      g.fillStyle = c[0]; g.fillRect(x, y, w, b); g.fillRect(x, y + hh - b, w, b); g.fillRect(x, y, b, hh); g.fillRect(x + w - b, y, b, hh);
+      g.strokeStyle = c[1]; g.lineWidth = Math.max(1, b * 0.35);
+      g.strokeRect(x + b * 0.55, y + b * 0.55, w - b * 1.1, hh - b * 1.1);
+    };
+    ring(0, 0, A.spineX, A.height);
+    ring(A.spineX + A.spineW, 0, A.width - A.spineX - A.spineW, A.height);
+    g.fillStyle = c[0]; g.fillRect(A.spineX, 0, A.spineW, b); g.fillRect(A.spineX, A.height - b, A.spineW, b);
+  }
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v + (k < 0 ? v * k : (255 - v) * k))));
+    return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map(f).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  }
   const FRAME_STYLE = {
     classic: { band: ['#ffffff', '#f1f1f1', '#d9d9d9', '#c4c4c4'], text: '#3f3f3f', edge: '#57b81c', spine: ['#2d8a0c', '#5fcb1f', '#2d8a0c'], spineText: '#ffffff' },
     green: { band: ['#7ee03a', '#4fb515', '#3a9a0c', '#2b7a07'], text: '#ffffff', edge: '#1f5c05', spine: ['#2d8a0c', '#5fcb1f', '#2d8a0c'], spineText: '#ffffff' },
@@ -208,6 +229,7 @@
     const a = found.kind === 'front' ? { kind: 'front', spine: null } : { kind: 'wrap', spine: { x: Math.round(found.spine.x / k), w: Math.max(4, Math.round(found.spine.w / k)) } };
     a.frame = FRAMES.includes(frameStore.get('style')) ? frameStore.get('style') : (frameStore.get('on') === '1' ? 'classic' : 'none');
     a.frameImgs = await frameImages();
+    a.caseColor = frameStore.get('case') || 'green';
     const autoA = { kind: a.kind, spine: a.spine ? { ...a.spine } : null };
     return new Promise((resolve) => {
       let done = false;
@@ -250,8 +272,16 @@
           frameStore.set(k, src2); a.frameImgs = await frameImages(); a.frame = 'custom'; frameStore.set('style', 'custom'); paintFrames(); paint();
           return true;
         };
+        const caseRow = h('div', { class: 'seg case-seg' });
+        const custom = h('input', { type: 'color', value: /^#/.test(a.caseColor) ? a.caseColor : '#5dc21e', title: t('fit.caseCustom'), 'aria-label': t('fit.caseCustom') });
+        const paintCase = () => caseRow.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === a.caseColor));
+        Object.keys(CASES).forEach((k) => caseRow.append(h('button', { 'data-v': k, class: `case-chip case-${k}`, onclick: () => { a.caseColor = k; frameStore.set('case', k); paintCase(); paint(); } }, h('i'), h('span', {}, t(`fit.case.${k}`)))));
+        custom.addEventListener('input', () => { a.caseColor = custom.value; frameStore.set('case', custom.value); paintCase(); paint(); });
+        caseRow.append(h('label', { class: 'case-custom' }, custom, h('span', {}, t('fit.caseCustom'))));
+        paintCase();
         const frameRow = h('div', { class: 'fit-frame' },
           h('b', {}, t('fit.frame')), h('small', { class: 'muted' }, t('fit.frameSub')), frameGrid,
+          h('b', {}, t('fit.case')), h('small', { class: 'muted' }, t('fit.caseSub')), caseRow,
           h('div', { class: 'toolbar' },
             h('button', { class: 'btn ghost small', onclick: pickFrame('banner') }, icon('image'), t('fit.frameBanner')),
             h('button', { class: 'btn ghost small', onclick: pickFrame('spine') }, icon('image'), t('fit.frameSpine')),
