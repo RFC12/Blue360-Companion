@@ -1,3 +1,24 @@
+## 360 Companion 2.9.0
+
+### Carátulas propias bien ajustadas
+- **Detecta trasera, lomo y portada** en una carátula completa, también de otras consolas (PS2, DVD…). Muestra cómo quedará en Aurora y deja mover y ensanchar el lomo a mano. Una imagen vertical se toma como portada.
+- **Tamaño y calidad automáticos:** se compone a 900×600 (el formato de Aurora), reduciendo por pasos para que salga nítida, y avisa si la portada es demasiado pequeña.
+- Arreglado: al elegir «Usar una imagen mía», la elección podía darse por cancelada.
+
+### Parches más rápidos y con una barra que dice la verdad
+- La app recuerda la huella de cada juego ya comprobado (por la versión de su ejecutable). La segunda vez el análisis es casi instantáneo en vez de leer ~20 MB de la consola (que da ~0,7 MB/s).
+- Barra de progreso con etapa, porcentaje, MB, velocidad y tiempo restante; ya no va de un lado a otro.
+
+### Avisos en la tele
+- «Probar aviso de abrir juego»: un toque basta (muestra que está enviando y reintenta solo si la consola no contesta).
+- La posición de los avisos de logros se elige sobre una tele, con el aviso de ejemplo en su sitio.
+
+### Interfaz
+- Versión instalada junto al logo. Ajustes en dos columnas en pantallas anchas.
+- **Portugués y francés** (menú, inicio, juegos, energía y ajustes; lo demás, en inglés).
+- **Apoyo en Patreon**: botón en la barra superior (PC) y en Ajustes → Acerca de.
+- Acerca de: 360 Companion es de RFC12; créditos de terceros aparte (Blue360 de sebastian09781, basado en BT360 de Tupapa2712).
+
 ## 360 Companion 2.8.0
 
 ### Más fluida en Android y en cualquier equipo
