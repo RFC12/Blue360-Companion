@@ -40,6 +40,7 @@ async function api(params) {
 async function findItem(name, lang) {
   const n = norm(name);
   const seen = new Set();
+  let fallback = null;
   for (const l of [lang, 'en']) {
     const r = await api({ action: 'wbsearchentities', search: name, language: l, uselang: l, type: 'item', limit: '12' });
     const ids = (r.search || []).map((s) => s.id).filter((id) => !seen.has(id));
@@ -51,10 +52,13 @@ async function findItem(name, lang) {
     if (!cands.length) continue;
     // el de nombre mas parecido
     const label = (e) => norm((e.labels[lang] || e.labels.en || {}).value);
-    cands.sort((a, b) => Number(label(b) === n) - Number(label(a) === n) || Number(label(b).startsWith(n)) - Number(label(a).startsWith(n)));
-    return cands[0];
+    const labels = (e) => Object.values(e.labels).map((x) => norm(x.value));
+    const exact = cands.find((e) => labels(e).includes(n));
+    if (exact) return exact;
+    cands.sort((a, b) => Number(label(b).startsWith(n)) - Number(label(a).startsWith(n)) || label(a).length - label(b).length);
+    if (!fallback) fallback = cands[0];
   }
-  return null;
+  return fallback;
 }
 
 const claimIds = (e, p) => (e.claims[p] || []).map((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value && c.mainsnak.datavalue.value.id).filter(Boolean);
@@ -69,7 +73,8 @@ async function lookup(name, lang = 'es') {
   const devIds = claimIds(e, 'P178').slice(0, 2);
   const pubIds = claimIds(e, 'P123').slice(0, 2);
   const labelsOf = {};
-  const all = [...new Set([...genreIds, ...devIds, ...pubIds])];
+  const revIds = (e.claims.P444 || []).map((c) => c.qualifiers && c.qualifiers.P447 && c.qualifiers.P447[0].datavalue && c.qualifiers.P447[0].datavalue.value.id).filter(Boolean);
+  const all = [...new Set([...genreIds, ...devIds, ...pubIds, ...revIds])].slice(0, 45);
   if (all.length) {
     const r = await api({ action: 'wbgetentities', ids: all.join('|'), props: 'labels', languages: `${lang}|en` });
     for (const id of all) { const x = r.entities && r.entities[id]; labelsOf[id] = x ? ((x.labels[lang] || x.labels.en || {}).value || null) : null; }
@@ -77,14 +82,16 @@ async function lookup(name, lang = 'es') {
   const scores = [];
   for (const c of e.claims.P444 || []) {
     const v = c.mainsnak.datavalue && c.mainsnak.datavalue.value;
-    const by = c.qualifiers && c.qualifiers.P447 && c.qualifiers.P447[0].datavalue ? REVIEWERS[c.qualifiers.P447[0].datavalue.value.id] : null;
+    const rid = c.qualifiers && c.qualifiers.P447 && c.qualifiers.P447[0].datavalue ? c.qualifiers.P447[0].datavalue.value.id : null;
+    const by = rid ? (REVIEWERS[rid] || labelsOf[rid] || null) : null;
     // solo la de Xbox 360 si la puntuacion dice de que plataforma es
     const plat = c.qualifiers && c.qualifiers.P400 ? c.qualifiers.P400.map((p) => p.datavalue && p.datavalue.value.id) : null;
     if (plat && !plat.includes(XBOX360)) continue;
     const s = to100(v);
     if (by && s !== null) scores.push({ by, score: s, raw: String(v) });
   }
-  scores.sort((a, b) => ORDER.indexOf(a.by) - ORDER.indexOf(b.by));
+  const rank = (b) => { const i = ORDER.findIndex((o) => String(b).toLowerCase().includes(o.toLowerCase())); return i < 0 ? 99 : i; };
+  scores.sort((a, b) => rank(a.by) - rank(b.by));
   const dates = (e.claims.P577 || []).map((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.time).filter(Boolean).sort();
   const year = dates.length ? Number(dates[0].slice(1, 5)) || null : null;
   // resumen de Wikipedia
