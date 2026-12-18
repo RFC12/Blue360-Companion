@@ -1556,6 +1556,53 @@ async function xexImage(ftpPath, { allowXbdm = false, hashOnly = false } = {}) {
   if (xexCache.size > 3) xexCache.delete(xexCache.keys().next().value);
   return r;
 }
+/**
+ * Hash de Xenia con la actualizacion aplicada, sin abrir el juego: se toma la TU instalada (Content/.../000B0000,
+ * la que carga la consola) y las que guarda Aurora (Data/TitleUpdates), se aplica cada una al .xex en el equipo y se
+ * calcula el hash. Se guarda en la cache de hashes (por .xex y archivo de TU). [{ hash, name, version, installed }]
+ */
+async function tuHashes(titleId, xexPath) {
+  const tid = String(titleId || '').toUpperCase();
+  if (!/^[0-9A-F]{8}$/.test(tid) || !ftp.target) return [];
+  const xexpatch = require('../core/xexpatch');
+  const { StfsReader } = require('../core/stfsread');
+  const cands = [];
+  const inst = `/Hdd1/Content/0000000000000000/${tid}/000B0000`;
+  for (const f of await ftp.list(inst).catch(() => [])) if (!f.isDir && f.size) cands.push({ path: `${inst}/${f.name}`, name: f.name, size: f.size, modified: f.modified, installed: true });
+  const adir = await auroraDir().catch(() => null);
+  if (adir) {
+    for (const store of (await ftp.list(`${adir}/Data/TitleUpdates`).catch(() => [])).filter((d) => d.isDir && d.name !== 'Cache')) {
+      for (const hd of (await ftp.list(`${adir}/Data/TitleUpdates/${store.name}/${tid}`).catch(() => [])).filter((d) => d.isDir)) {
+        for (const f of await ftp.list(`${adir}/Data/TitleUpdates/${store.name}/${tid}/${hd.name}`).catch(() => [])) {
+          if (!f.isDir && f.size && !cands.some((c) => c.name === f.name && c.size === f.size)) cands.push({ path: `${adir}/Data/TitleUpdates/${store.name}/${tid}/${hd.name}/${f.name}`, name: f.name, size: f.size, modified: f.modified, installed: false });
+        }
+      }
+    }
+  }
+  const out = [];
+  let base = null;
+  for (const c of cands) {
+    const key = `tu:${tid}:${xexPath}:${c.name}:${c.size}`;
+    const hit = hashCacheGet(key);
+    if (hit && hit.hash) { out.push({ ...hit, name: c.name, installed: c.installed }); continue; }
+    if (c.size > 128 * 1024 * 1024) continue;
+    try {
+      if (!base) base = (await xexImage(xexPath)).buf;
+      if (!base) break;
+      patchStage('tu', 0, c.size);
+      const buf = await ftp.download(c.path, Infinity, (n) => patchStage('tu', n, c.size));
+      let xexp = null;
+      if (buf.toString('latin1', 0, 4) === 'XEX2') xexp = buf;
+      else { const st = new StfsReader(buf); const e = st.find('default.xexp'); xexp = e ? st.read(e) : null; }
+      if (!xexp) continue;
+      const r = await xexpatch.patchedHash(base, xexp);
+      const v = { hash: r.hash, version: r.version };
+      hashCacheSet(key, v);
+      out.push({ ...v, name: c.name, installed: c.installed });
+    } catch (e) { ftp.log(`parches: no se pudo aplicar la actualizacion ${c.name} de ${tid}: ${e.message}`); }
+  }
+  return out;
+}
 /** Actualizacion (TU) instalada para el juego: la consola la aplica al arrancar y cambia el codigo. */
 async function tuInstalled(titleId) {
   if (!ftp.target) return false;
@@ -1641,10 +1688,23 @@ handle('patches:forGame', async ({ path: xexPath = null, titleId = null, live = 
   if (!tid) throw new Error('No se sabe el TitleID del juego');
   const files = await patchFilesFor(tid);
   const lv = liveVerify && liveVerify.titleId === tid && running ? liveVerify : null;
-  const hashes = [fileHash, lv && lv.hash].filter(Boolean);
+  const tu = await tuInstalled(tid);
+  // sin abrir el juego: si la copia no coincide tal cual (o tiene TU), se aplica la actualizacion en el equipo
+  let tus = [];
+  if (xexPath && kind === 'xex' && fileHash && files.length && !running) {
+    const plainMatch = files.some((f) => f.hashes.includes(fileHash));
+    if (tu || !plainMatch) tus = await tuHashes(tid, xexPath).catch(() => []);
+  }
+  const active = tus.find((x) => x.installed) || null;
+  // con TU instalada la consola corre la version actualizada: esa es la que cuenta (no la del archivo)
+  const hashes = [active ? active.hash : fileHash, lv && lv.hash].filter(Boolean);
+  const described = describeFiles(files, hashes).map((f) => {
+    const other = tus.find((x) => !x.installed && f.hashes.includes(x.hash));
+    return { ...f, viaTu: active && f.hashes.includes(active.hash) ? active.name : null, ifTu: !f.matches && other ? other.name : null };
+  });
   return {
-    titleId: tid, kind, fileHash, liveHash: lv ? lv.hash : null, running: !!running, error,
-    tu: await tuInstalled(tid), source: patchesLib.HOME, files: describeFiles(files, hashes),
+    titleId: tid, kind, fileHash, liveHash: lv ? lv.hash : null, running: !!running, error, tuHash: active ? active.hash : null, tus,
+    tu, source: patchesLib.HOME, files: described,
     applied: running && liveApplied.length ? liveApplied.length : 0, prefs: patchPrefs()[tid] || null,
   };
 });

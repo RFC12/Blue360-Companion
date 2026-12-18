@@ -1,0 +1,84 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const zlib = require('node:zlib');
+const L = require('../src/core/launchini');
+const N = require('../src/core/notifyskin');
+const P = require('../src/core/png');
+const G = require('../src/core/gameinfo');
+const lzx = require('../src/core/lzx');
+
+const RE = /360Companion[\\/]Avisos[\\/]/i;
+const INI = '[Settings]\r\nnooobe = true\r\n[Plugins]\r\nplugin1 = Hdd:\\xbdm.xex\r\nplugin2 = Hdd:\\OpenRPC.xex\r\nplugin3 = Hdd:\\XenonFPS.xex\r\n';
+
+test('diseno de avisos: una sola linea, primera ranura libre, se cambia y se quita', () => {
+  let r = L.setAppPlugin(INI, RE, 'Hdd:\\360Companion\\Avisos\\Beats.xex');
+  assert.strictEqual(r.slot, 4);
+  assert.match(r.text, /plugin4 = Hdd:\\360Companion\\Avisos\\Beats\.xex\r\n/);
+  assert.match(r.text, /plugin3 = Hdd:\\XenonFPS\.xex\r\n/);
+  r = L.setAppPlugin(r.text, RE, 'Hdd:\\360Companion\\Avisos\\weed.xex');
+  assert.strictEqual((r.text.match(/360Companion/g) || []).length, 1);
+  assert.strictEqual(r.slot, 4);
+  r = L.setAppPlugin(r.text, RE, null);
+  assert.match(r.text, /; plugin4 = Hdd:\\360Companion\\Avisos\\weed\.xex/);
+  r = L.setAppPlugin(r.text, RE, 'Hdd:\\360Companion\\Avisos\\Notify.xex');
+  assert.match(r.text, /\r\nplugin4 = Hdd:\\360Companion\\Avisos\\Notify\.xex\r\n/);
+  // sin ranuras libres: error claro y nada cambia
+  const full = INI + 'plugin4 = Hdd:\\a.xex\r\nplugin5 = Hdd:\\b.xex\r\n';
+  assert.throws(() => L.setAppPlugin(full, RE, 'Hdd:\\360Companion\\Avisos\\x.xex'), /ranuras libres/);
+  // sin [Plugins]
+  assert.match(L.setAppPlugin('[Settings]\r\n', RE, 'Hdd:\\360Companion\\Avisos\\x.xex').text, /\[Plugins\]\r\nplugin1 = /);
+});
+
+test('paquete de avisos: se leen colores, imagenes y sonido de cada plugin', () => {
+  const dir = path.join(__dirname, '..', 'data', 'packs', 'avisos');
+  const got = Object.fromEntries(fs.readdirSync(dir).map((f) => [f, N.inspect(fs.readFileSync(path.join(dir, f)))]));
+  assert.strictEqual(got['HalloweenNotify.xex'].accent, '#ff5700');
+  assert.strictEqual(got['HalloweenNotify.xex'].sound.kind, 'wav');
+  assert.ok(got['Beats.xex'].images.background && got['Beats.xex'].images.logo);
+  assert.strictEqual(got['Notify.xex'].accent, '#0038ff');
+  assert.strictEqual(got['Notify2.xex'].scene, false);
+});
+
+test('layouts del paquete: JSON valido con autor', () => {
+  const dir = path.join(__dirname, '..', 'data', 'packs', 'layouts');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.cfljson'));
+  assert.ok(files.length >= 40);
+  for (const f of files) { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8').replace(/^\uFEFF/, '')); assert.ok(j.info && Array.isArray(j.modes), f); }
+});
+
+test('PNG propio: se decodifica igual (zlib) y reduce por promedio', () => {
+  const w = 6; const h = 4; const px = Buffer.alloc(w * h * 4);
+  for (let i = 0; i < w * h; i++) { px[i * 4] = i * 10; px[i * 4 + 1] = 200; px[i * 4 + 2] = 7; px[i * 4 + 3] = 255; }
+  const png = P.encodePng(px, w, h, { opaque: true });
+  assert.strictEqual(png.readUInt32BE(16), w);
+  const idat = png.subarray(png.indexOf('IDAT') + 4, png.indexOf('IEND') - 8);
+  const raw = zlib.inflateSync(idat);
+  assert.strictEqual(raw.length, (w * 3 + 1) * h);
+  assert.strictEqual(raw[1 + 3 * 5], 50);
+  const half = P.resize(px, w, h, 3, 2);
+  assert.strictEqual(half[0], 35); // primera caja: pixeles 0,1,6,7 -> 0,10,60,70 -> 35
+});
+
+test('ficha: nombres limpios y notas sobre 100', () => {
+  assert.strictEqual(G.cleanName('Halo 3 (TU5) [GOD]'), 'Halo 3');
+  assert.strictEqual(G.to100('8.5/10'), 85);
+  assert.strictEqual(G.to100('92/100'), 92);
+  assert.strictEqual(G.to100('nada'), null);
+});
+
+test('LZX con ventana inicial (como las actualizaciones): bloque sin comprimir que no usa la referencia', () => {
+  // cabecera: sin E8 (bit 0), bloque tipo 3 (sin comprimir) de 4 bytes: R0..R2 = 1 y los datos
+  const bits = [0, 0, 1, 1]; // traduccion E8 no + tipo 3
+  const len = 4;
+  const all = [...bits, ...len.toString(2).padStart(24, '0').split('').map(Number)];
+  while (all.length % 16) all.push(0);
+  const words = [];
+  for (let i = 0; i < all.length; i += 16) { const v = parseInt(all.slice(i, i + 16).join(''), 2); words.push(v & 0xff, v >> 8); }
+  const r = Buffer.alloc(12); r.writeUInt32LE(1, 0); r.writeUInt32LE(1, 4); r.writeUInt32LE(1, 8);
+  const input = Buffer.concat([Buffer.from(words), r, Buffer.from([9, 8, 7, 6])]);
+  const out = lzx.decompress(input, 4, 32768, Buffer.from([1, 2, 3, 4]));
+  assert.deepStrictEqual([...out], [9, 8, 7, 6]);
+});

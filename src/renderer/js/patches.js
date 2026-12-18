@@ -108,7 +108,7 @@
 
     function paint() {
       const match = data.files.find((f) => f.matches);
-      const hash = data.liveHash || data.fileHash;
+      const hash = data.liveHash || data.tuHash || data.fileHash;
       const parts = [head()];
       if (!data.files.length) {
         parts.push(h('p', { class: 'muted' }, t('pt.none')));
@@ -118,6 +118,8 @@
       // GOD/Arcade cerrado, o carpeta que no coincide (p. ej. con actualizacion): la version real solo se ve con el
       // juego en marcha. Arreglo automatico: abrirlo, esperar a que cargue y comprobar desde la memoria.
       const canOpen = !data.running && opts.path && !data.liveHash && (data.kind !== 'xex' || data.tu || !match);
+      const ifTu = !match && data.files.find((f) => f.ifTu);
+      if (ifTu) parts.push(h('div', { class: 'note' }, icon('pkg'), h('span', { class: 'small' }, t('pt.ifTu', { tu: ifTu.ifTu, file: ifTu.name }))));
       if (!match && canOpen) {
         parts.push(h('div', { class: 'note' }, icon('bolt'), h('div', {},
           h('b', {}, data.kind === 'xex' ? t('pt.autoFixXex') : t('pt.autoFixPkg')),
@@ -135,7 +137,8 @@
       }
       parts.push(h('div', { class: 'pt-ok' }, h('span', { class: 'pill ok' }, icon('check'), t('pt.compatible')), h('span', { class: 'muted mono small' }, `${match.name} · ${hash}`)));
       if (data.liveErr) parts.push(h('p', { class: 'muted small' }, t('pt.liveErr', { e: data.liveErr })));
-      if (data.tu && data.kind === 'xex' && !data.liveHash) parts.push(h('div', { class: 'note' }, icon('pkg'), h('span', { class: 'small' }, t('pt.tuNote'))));
+      if (match.viaTu && !data.liveHash) parts.push(h('div', { class: 'note' }, icon('check'), h('span', { class: 'small' }, t('pt.tuOk', { tu: match.viaTu }))));
+      else if (data.tu && data.kind === 'xex' && !data.liveHash) parts.push(h('div', { class: 'note' }, icon('pkg'), h('span', { class: 'small' }, t('pt.tuNote'))));
       if (match.skip) parts.push(h('div', { class: 'callout' }, icon('info'), h('div', {}, h('p', {}, t('pt.skipConsole', { why: match.skip.reason })))));
       if (match.removed && match.removed.length) parts.push(h('div', { class: 'note' }, icon('shield'), h('span', { class: 'small' }, t('pt.removedConsole', { names: match.removed.map((r) => r.name).join(', ') }))));
       // primero los probados en consola, despues los de Xenia sin riesgo conocido y al final los arriesgados
