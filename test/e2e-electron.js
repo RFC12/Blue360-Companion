@@ -194,7 +194,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   check(names.includes('Frostline') && names.includes('Nebula Drift'), 'faltan nombres: ' + names.join(', '));
   await win.waitForFunction(() => document.querySelectorAll('.shelf .cover img').length >= 6, null, { timeout: 8000 }).catch(() => {});
   await shot('juegos.png');
-  await win.click('.seg button:nth-child(2)');
+  await win.click('.seg button:nth-child(4)'); // carrusel (cuadricula, mosaico, lista, carrusel)
   await sleep(300);
   await win.locator('.flow').press('ArrowRight');
   await win.locator('.flow').press('ArrowRight');
@@ -202,7 +202,11 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
 
   // Inicio con el carrusel y los mosaicos
   await go('home');
-  await win.waitForSelector('.hero', { timeout: 10000 });
+  await win.waitForSelector('.home-top', { timeout: 10000 });
+  await win.locator('.home .pal-field input').fill('nebu');
+  await win.waitForSelector('.home .pal-row', { timeout: 5000 });
+  check((await win.locator('.home .pal-row').first().textContent()).includes('Nebula'), 'el buscador del inicio no encuentra Nebula Drift');
+  await win.locator('.home .pal-field input').fill('');
   await sleep(900);
   await shot('inicio.png');
 
