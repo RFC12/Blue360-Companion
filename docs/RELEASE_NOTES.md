@@ -1,3 +1,25 @@
+## 360 Companion 2.10.0
+
+### Tus portadas de Aurora, también en la app
+- La app lee las portadas que tienes en Aurora, también las **personalizadas** (p. ej. una de PS2 puesta a mano), y las muestra en el inicio, la biblioteca, el buscador y la ficha, en PC y en Android. Se leen en segundo plano y solo se vuelve a descargar lo que cambió. Probado en una consola real: 201 portadas en menos de un minuto.
+
+### Parches sin entrar al juego
+- Si tienes una actualización (TU), la app la aplica en el equipo al `.xex` de tu juego y calcula su versión real, así reconoce los parches correctos **sin abrir el juego** (comprobado con Batman: Arkham City TU6 y Borderlands: The Pre-Sequel TU9).
+- Si la actualización está guardada en Aurora pero no activada, te dice con cuál coincidirían los parches.
+
+### Destacado con ficha
+- El destacado del inicio va cambiando entre tus juegos y muestra un resumen, los géneros, el año, el estudio y la nota de la crítica con estrellas (de Wikidata y Wikipedia, guardado en el equipo). La ficha de cada juego también lo muestra.
+
+### Avisos de la tele con vista previa
+- **Consola > Avisos**: 5 diseños de avisos (plugins de DashLaunch) incluidos en la app. Se ven antes de ponerlos (colores, fondo, logo y sonido sacados del propio plugin) y se ponen con un toque: se copia el plugin, se cambia launch.ini con copia de seguridad y la consola se reinicia. Probado en consola real.
+
+### Layouts de Aurora incluidos
+- **Consola > Layouts**: 47 layouts de portadas de la comunidad (KiwiMeoWii, MatteIta, adriancaz, Victorxx18, Phoenix y más) para copiarlos a Aurora de una vez.
+
+### Rendimiento y motor gráfico
+- Inicio más ligero en Android: las portadas se cargan como archivo (no en base64 por el puente), sin desenfoques caros, el carrusel oscurece sin repintar y el estado de la consola se lee después de pintar.
+- **Motor gráfico** en PC (Ajustes > Rendimiento de la app): Automático (DirectX 11), Vulkan, DirectX 11 u OpenGL. En Android lo elige el sistema.
+
 ## 360 Companion 2.9.2
 
 ### Inicio nuevo, sin bajar para llegar a las opciones
