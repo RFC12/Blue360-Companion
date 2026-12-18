@@ -706,7 +706,7 @@ async function auroraDir() {
  * (y vuelve a buscar juegos). Probado en la consola de Roger (18-12-2026).
  */
 const auroraDb = require('../core/auroradb');
-const APP_RE = /\/(apps?|tools?|homebrew|utilidades|aplicaciones)\//i;
+const APP_RE = /\/(apps?|tools?|homebrew|utilidades|aplicaciones)\/|\/(aurora|fsd|freestyle|xexmenu|xm360|dashlaunch|launch)[^/]*\.xex$|\/aurora[^/]*\//i;
 const AURORA_DBS = ['content.db', 'settings.db'];
 let refreshingAuroraDb = false;
 function auroraDbCopyAt() { try { return fss.statSync(path.join(auroraDbDir(), 'content.db')).mtimeMs; } catch (_) { return 0; } }
