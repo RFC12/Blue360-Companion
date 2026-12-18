@@ -18,6 +18,16 @@ $g.DrawImage($im, (New-Object System.Drawing.RectangleF 430, 0, 40, 600), (New-O
 Cover ($sx + $sw) 0 ($W - $sx - $sw) $H 470 0 430 600
 $g.DrawImage($band, 470, 0, 430, 55)
 $g.DrawImage($spineImg, 430, 0, 40, 162)
+# filo de la caja (verde, como las de Xbox 360): 10 px con una linea clara por dentro
+$b = 10
+$dark = New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml('#2f8f0c'))
+$pen = New-Object System.Drawing.Pen ([System.Drawing.ColorTranslator]::FromHtml('#6fd42a')), 3.5
+foreach ($r in @(@(0,0,430,600), @(470,0,430,600))) {
+  $g.FillRectangle($dark, $r[0], $r[1], $r[2], $b); $g.FillRectangle($dark, $r[0], $r[3]-$b, $r[2], $b)
+  $g.FillRectangle($dark, $r[0], $r[1], $b, $r[3]); $g.FillRectangle($dark, $r[0]+$r[2]-$b, $r[1], $b, $r[3])
+  $g.DrawRectangle($pen, $r[0]+5.5, $r[1]+5.5, $r[2]-11, $r[3]-11)
+}
+$g.FillRectangle($dark, 430, 0, 40, $b); $g.FillRectangle($dark, 430, 600-$b, 40, $b)
 $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | ? { $_.MimeType -eq 'image/jpeg' }
 $p = New-Object System.Drawing.Imaging.EncoderParameters 1
 $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 92L
