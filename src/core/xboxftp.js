@@ -65,10 +65,21 @@ class XboxFtp {
 
   log(line) {
     const stamp = new Date().toISOString().slice(11, 19);
-    const text = `${stamp} ${String(line).replace(/\r?\n$/, '')}`;
+    let body = String(line).replace(/\r?\n$/, '');
+    // los listados de carpetas (cientos de lineas cada vez) llenaban el registro y lo hacian lento: se resumen
+    const lines = body.split(/\r?\n/);
+    if (lines.length > 4) body = `${lines.slice(0, 2).join('\n')}\n... (${lines.length} lineas)`;
+    const text = `${stamp} ${body}`;
     this.logLines.push(text);
     if (this.logLines.length > LOG_LINES) this.logLines.splice(0, this.logLines.length - LOG_LINES);
-    if (this.logFile) fs.appendFile(this.logFile, text + '\n', () => {});
+    if (this.logFile) {
+      fs.appendFile(this.logFile, text + '\n', () => {});
+      // registro de como mucho ~8 MB (se guarda el anterior como .1)
+      if (!this._logCheck || Date.now() - this._logCheck > 60000) {
+        this._logCheck = Date.now();
+        fs.stat(this.logFile, (err, st) => { if (!err && st.size > 8 * 1048576) fs.rename(this.logFile, `${this.logFile}.1`, () => {}); });
+      }
+    }
   }
 
   /** Ejecuta fn en orden con el resto de operaciones. */

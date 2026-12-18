@@ -321,7 +321,26 @@ handle('xbdm:launch', async (p, hint, opts = {}) => {
       throw e;
     }
   }
-  return xbdm.smartLaunch(ftp.target.host, p, { hint, home: () => dashPath().catch(() => null) });
+  // lo que funciono antes entre estos formatos (XEX, GOD/Arcade, panel) acelera el cambio de juego
+  const st = loadSettings();
+  const learned = st.launchLearned || {};
+  const t0 = Date.now();
+  try {
+    const r = await xbdm.smartLaunch(ftp.target.host, p, { hint, home: () => dashPath().catch(() => null), learned });
+    ftp.log(`lanzar: ${r.method} en ${Date.now() - t0} ms (${r.pair || '?'}; intentos ${(r.tries || []).join(', ') || '-'})`);
+    if (r.pair && r.method !== 'already') {
+      const viaHome = (r.tries || []).includes('via-aurora');
+      const s2 = loadSettings();
+      s2.launchLearned = { ...(s2.launchLearned || {}) };
+      if (viaHome) s2.launchLearned[r.pair] = 'via-aurora';
+      else if ((r.tries || []).length === 1) delete s2.launchLearned[r.pair];
+      saveSettings(s2);
+    }
+    return r;
+  } catch (e) {
+    ftp.log(`lanzar: fallo en ${Date.now() - t0} ms: ${e.message}`);
+    throw e;
+  }
 });
 
 /* ---------------- Instalar juegos y contenido ---------------- */

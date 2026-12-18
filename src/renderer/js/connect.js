@@ -174,7 +174,7 @@
         lostBanner(false);
         App.toast(t('live.back'));
         clearInterval(stateTimer);
-        stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 6000);
+        stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 3000);
         App.checkXbdm();
         setTimeout(() => App.refresh(), 300); // la vista vuelve a leer la consola
       }
@@ -198,6 +198,8 @@
       const first = App.state.runKey === undefined;
       App.state.runKey = runKey;
       if (game && r.titleId && !first && App.patchAuto) App.patchAuto(r.titleId);
+      // las vistas que muestran el juego en marcha se actualizan al momento (sin tener que cambiar de pestana)
+      if (!first) document.dispatchEvent(new CustomEvent('game-change', { detail: { running: game ? r : null, live: s } }));
     }
     pill.hidden = !game && s.ftp;
     if (!pill.hidden) {
@@ -241,7 +243,7 @@
 
   App.showShell = () => {
     clearInterval(stateTimer);
-    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, App.state.lost ? 3000 : 6000);
+    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, App.state.lost ? 2000 : 3000);
     setTimeout(App.refreshLive, 1500);
     $('#connect').hidden = true;
     $('#shell').hidden = false;

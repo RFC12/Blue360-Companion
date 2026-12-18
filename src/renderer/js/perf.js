@@ -116,13 +116,18 @@
 
     const paint = (p) => {
       if (!cv.isConnected) { listeners.delete(paint); unsubscribe(); return; }
-      const g = p.titleId && App.libraryIndex ? App.libraryIndex().find((x) => (x.titleId || '').toUpperCase() === p.titleId) : null;
+      // XenonFPS da 00000000 en homebrew y algunos juegos: entonces se usa lo que la consola dice que esta abierto
+      const run = App.state.live && App.state.live.running;
+      const lib = App.libraryIndex ? App.libraryIndex() : [];
+      const tidOk = p.titleId && !/^0+$/.test(p.titleId) ? p.titleId : null;
+      const g = (tidOk && lib.find((x) => (x.titleId || '').toUpperCase() === tidOk)) || (run && run.path && !run.isDash && lib.find((x) => x.path.toLowerCase() === run.path.toLowerCase())) || null;
+      const label = g ? (g.officialName || g.name) : run && run.isDash ? 'Aurora' : run && run.path ? run.path.split('/').slice(-2, -1)[0] : tidOk || '—';
       // solo se reconstruye lo que cambia: rehacer la portada y los avisos cada medio segundo los hacia parpadear
-      const headKey = [p.titleId, g && g.path, p.status, p.precision].join('|');
+      const headKey = [p.titleId, g && g.path, label, p.status, p.precision].join('|');
       const stKey = [p.status, p.precision, p.error].join('|');
       if (headKey !== paint.headKey) { paint.headKey = headKey; head.replaceChildren(
         h('div', { class: 'ph-cover' }, g ? App.coverEl(g) : h('div', { class: 'np-blank' }, icon('pad'))),
-        h('div', {}, h('span', { class: 'muted' }, p.titleId ? t('play.now') : t('perf.noGame')), h('h2', {}, g ? (g.officialName || g.name) : p.titleId || '—'),
+        h('div', {}, h('span', { class: 'muted' }, p.titleId ? t('play.now') : t('perf.noGame')), h('h2', {}, label),
           h('span', { class: `pill ${p.status === 'active' ? 'ok' : ''}` }, p.status === 'active' ? (p.precision === 'frame' ? t('perf.liveFrame') : t('perf.liveCount')) : t(STATUS[p.status] ? STATUS[p.status][1] + 'Short' : 'perf.stStartingShort')))); }
       const st = STATUS[p.status];
       if (stKey !== paint.stKey) { paint.stKey = stKey; status.replaceChildren(...(st ? [h('div', { class: `note ${st[0] === 'bad' ? 'warn' : ''}` }, icon(st[0] === 'bad' ? 'warn' : 'bolt'), h('span', {}, t(st[1], { e: p.error || '' })),

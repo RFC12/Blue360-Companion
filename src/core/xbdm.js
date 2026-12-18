@@ -373,6 +373,23 @@ async function xamLaunchEx(host, ftpPath) {
   return true;
 }
 
+/**
+ * Cierra Aurora pasando al panel oficial de Xbox (XamLoaderLaunchTitleEx con \Device\Flash\dash.xex). Sirve para
+ * editar las bases de datos de Aurora (las tiene abiertas mientras corre). Devuelve el estado al llegar.
+ */
+async function toOfficialDash(host) {
+  const dev = '\\Device\\Flash\\dash.xex'; const mnt = '\\Device\\Flash';
+  const cmd = `consolefeatures ver=2 type=1 system module="xam.xex" ord=421 as=0 params="A\\0\\A\\4\\7/${dev.length + 1}\\${hexText(dev)}00\\7/${mnt.length + 1}\\${hexText(mnt)}00\\1\\0\\1\\0\\"`;
+  await command(host, cmd, { timeout: 5000 }).catch((e) => { if (e.code === 'NO_XBDM') throw e; });
+  const deadline = Date.now() + 25000;
+  while (Date.now() < deadline) {
+    await wait(1500);
+    const r = await running(host).catch(() => null);
+    if (r && r.consolePath && !/aurora\.xex$/i.test(r.consolePath)) return r;
+  }
+  throw new Error('La consola no salio de Aurora');
+}
+
 /** magicboot con ruta de dispositivo (no depende de que Hdd1: exista dentro del juego). */
 async function launchDevice(host, ftpPath) {
   const dev = toDevicePath(ftpPath);
@@ -500,7 +517,7 @@ const fresh = (h) => h && h.at && Date.now() - h.at < 15000;
  * - GOD/Arcade: JRPC2 XamContentLaunchImageFromFileInternal, desde Aurora o desde un juego.
  * `hint` es el ultimo estado que ya conoce la interfaz (evita una consulta antes de lanzar).
  */
-async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = null } = {}) {
+async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = null, learned = null } = {}) {
   // El estado se consulta siempre al momento (2 ordenes, unos milisegundos): el que guarda la interfaz puede tener
   // varios segundos y ser de antes de que el juego terminara de cargar, que era lo que hacia fallar el cambio.
   let before = (await running(host).catch(() => null)) || (fresh(hint) ? hint : null);
@@ -545,7 +562,37 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
     ? (await attempt('jrpc-ex', () => xamLaunchEx(host, ftpPath), waitMs))
       || (await attempt('magicboot', () => launch(host, ftpPath), 7000))
     : await attempt('magicboot', () => launch(host, ftpPath), waitMs));
+  const pair = `${before.isDash ? 'dash' : /^\\Device\\Package_/i.test(before.consolePath || '') ? 'pkg' : 'xex'}>${isPackage(ftpPath) ? 'pkg' : 'xex'}`;
+  async function viaAurora() {
+    try {
+      // un paquete que de verdad no esta no justifica cerrar el juego
+      if (isPackage(ftpPath)) {
+        const parent = toConsolePath(ftpPath).replace(/\\[^\\]+$/, '');
+        const name = ftpPath.split('/').pop().toLowerCase();
+        const list = await dirlist(host, parent).catch(() => null);
+        if (list && !list.some((f) => f.name.toLowerCase() === name)) { const e = new Error('La consola no encuentra el paquete.'); e.code = 'NOT_FOUND'; throw e; }
+      }
+      const h = typeof home === 'function' ? await home() : home;
+      if (!h) return null;
+      tries.push('via-aurora');
+      await xamLaunchEx(host, h);
+      const atHome = await waitLanded(host, state, 15000, h);
+      if (!(atHome && atHome.now && atHome.now.isDash)) return null;
+      state = atHome.now;
+      await wait(6000); // nada de ordenes RPC mientras Aurora arranca
+      state = (await running(host).catch(() => null)) || state;
+      const rr = isPackage(ftpPath)
+        ? await attempt('jrpc-content-aurora', () => contentLaunch(host, ftpPath, 'device'), waitMs)
+        : await fromPanel();
+      if (!rr) fellToPanel = true;
+      return rr;
+    } catch (e) { if (e.code === 'LICENSE' || e.code === 'NOT_FOUND') throw e; return null; }
+  }
   let r = null;
+  // lo aprendido en esta consola: si entre estos dos formatos solo funciono pasar por Aurora, se va directo (sin los
+  // 12-20 s de esperar a que el intento directo no haga nada)
+  if (inGame && home && (before.jrpc) && learned && learned[pair] === 'via-aurora') r = await viaAurora();
+  if (r) return { ...r, pair };
   if (isPackage(ftpPath)) {
     if (!before.jrpc) {
       const e = new Error('Para abrir juegos GOD y Arcade desde la app hace falta un plugin RPC (JRPC2 u OpenRPC) cargado en DashLaunch.');
@@ -571,33 +618,8 @@ async function smartLaunch(host, ftpPath, { waitMs = 12000, hint = null, home = 
   }
   // Ultimo recurso entre formatos distintos (GOD -> XEX, Arcade -> GOD...): el juego en curso no solto el control.
   // Se pasa por Aurora (lo mismo que hace uno con el mando): se espera a que Aurora termine de cargar y se abre desde ahi.
-  if (!r && inGame && !fellToPanel && home && (before.jrpc || state.jrpc)) {
-    try {
-      // un paquete que de verdad no esta no justifica cerrar el juego
-      if (isPackage(ftpPath)) {
-        const parent = toConsolePath(ftpPath).replace(/\\[^\\]+$/, '');
-        const name = ftpPath.split('/').pop().toLowerCase();
-        const list = await dirlist(host, parent).catch(() => null);
-        if (list && !list.some((f) => f.name.toLowerCase() === name)) { const e = new Error('La consola no encuentra el paquete.'); e.code = 'NOT_FOUND'; throw e; }
-      }
-      const h = typeof home === 'function' ? await home() : home;
-      if (h) {
-        tries.push('via-aurora');
-        await xamLaunchEx(host, h);
-        const atHome = await waitLanded(host, state, 15000, h);
-        if (atHome && atHome.now && atHome.now.isDash) {
-          state = atHome.now;
-          await wait(6000); // nada de ordenes RPC mientras Aurora arranca
-          state = (await running(host).catch(() => null)) || state;
-          r = isPackage(ftpPath)
-            ? await attempt('jrpc-content-aurora', () => contentLaunch(host, ftpPath, 'device'), waitMs)
-            : await fromPanel();
-          if (!r) fellToPanel = true;
-        }
-      }
-    } catch (e) { if (e.code === 'LICENSE' || e.code === 'NOT_FOUND') throw e; }
-  }
-  if (r) return r;
+  if (!r && inGame && !fellToPanel && home && (before.jrpc || state.jrpc)) r = await viaAurora();
+  if (r) return { ...r, pair };
   // Nunca dejar la consola en el panel de Xbox: si el juego nuevo no arranco, de vuelta a Aurora
   let backHome = false;
   if (fellToPanel && home) {
@@ -908,4 +930,5 @@ async function getFilePart(host, consolePath, offset, size, opts) {
   }
 }
 
-module.exports = { notifyEx, NOTIFY_ICONS, getFilePart, packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };
+module.exports = {
+  toOfficialDash, notifyEx, NOTIFY_ICONS, getFilePart, packageLicense, rpcResult, sendFile, getmemBin, readRange, setmem, deviceAlias, xamLaunchEx, pathTail, waitLanded, modules, getmem, dirlist, getFile, contentLaunch, titleNow, isPackage, smartLaunch, xamLaunch, running, fromConsolePath, jrpc, shutdown, notify, officialDash, setLogger, setName, probe, launch, launchPackage, command, info, reboot, parseKv, toConsolePath, toDevicePath, PORT };

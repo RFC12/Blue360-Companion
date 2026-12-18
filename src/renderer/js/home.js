@@ -97,6 +97,15 @@
     return spot;
   };
 
+  // juego abierto o cerrado en la consola: el destacado del inicio lo muestra al momento
+  document.addEventListener('game-change', (e) => {
+    const old = document.querySelector('.home3 .home-spot');
+    if (!old || !App.libraryIndex) return;
+    const games = App.libraryIndex().filter((g) => !App.isApp(g));
+    const r = e.detail.running;
+    const pick = r ? (games.find((g) => g.path.toLowerCase() === String(r.path || '').toLowerCase()) || games.find((g) => (g.titleId || '').toUpperCase() === String(r.titleId || '').toUpperCase()) || null) : null;
+    old.replaceWith(App.spotlight(games, pick));
+  });
   App.views.home = async () => {
     App.dropTarget = { text: t('installer.dropText'), onDrop: (paths) => App.go('install', { paths }) };
     const lib = await call(api.library.get()).catch(() => ({ items: [] }));

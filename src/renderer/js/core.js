@@ -113,6 +113,20 @@
     const dot = input.value.lastIndexOf('.');
     input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
   });
+  /*
+   * Tocar o hacer clic fuera de una ventana la cierra (igual que Esc o "Cerrar"). Se mira donde empieza y donde acaba
+   * el toque, para que arrastrar para seleccionar texto dentro de la ventana no la cierre.
+   */
+  let downOutside = null;
+  const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  addEventListener('pointerdown', (e) => { downOutside = e.target && e.target.tagName === 'DIALOG' && e.target.open && outside(e.target, e) ? e.target : null; }, true);
+  addEventListener('click', (e) => {
+    const d = e.target;
+    if (!d || d.tagName !== 'DIALOG' || !d.open || d !== downOutside || !outside(d, e) || d.dataset.sticky === '1') return;
+    const ev = new Event('cancel', { cancelable: true });
+    d.dispatchEvent(ev);
+    if (!ev.defaultPrevented) d.close();
+  });
   /** Hoja grande (editor, detalles). build(close) devuelve el contenido. */
   App.sheet = (build, { onClose } = {}) => {
     const d = $('#sheet');
