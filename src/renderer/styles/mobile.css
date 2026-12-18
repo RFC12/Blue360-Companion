@@ -148,3 +148,14 @@
 .dev-txt { display: grid; min-width: 0; } .dev-txt b, .dev-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dev-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 560px) { .dev-row { grid-template-columns: auto minmax(0, 1fr); } .dev-btns { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* telefono en horizontal (poca altura): cabecera y titulos compactos para que se vea contenido */
+@media (max-height: 500px) and (orientation: landscape) {
+  .android .masthead { padding-top: calc(4px + var(--sa-top)) !important; padding-bottom: 4px !important; }
+  .android .home3 h1 { font-size: 24px; margin: 4px 0; }
+  .android .home-status { display: none; }
+  .android .piv { min-height: 48px !important; padding: 4px 2px !important; }
+  .android .pivot { padding-top: calc(6px + var(--sa-top)) !important; gap: 2px !important; }
+}
+/* tableta (Android, 600-1199): letra un poco mayor para leer a distancia de brazos */
+@media (min-width: 600px) and (max-width: 1199px) { .android .view { font-size: 15px; } }

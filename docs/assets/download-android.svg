@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="296" height="56" viewBox="0 0 296 56" role="img" aria-label="Descargar para Android APK · Android 7+ (arm64)">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd42a"/><stop offset="1" stop-color="#2f8f0c"/></linearGradient></defs>
+<rect x="1" y="1" width="294" height="54" rx="14" fill="url(#g)" stroke="#9fe06a" stroke-opacity=".6"/>
+<g transform="translate(16 12)" fill="none" stroke="#0b1a06" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="20" height="28" rx="4"/><path d="M12 27h6"/></g>
+<text x="56" y="25" font-family="Segoe UI, Selawik, system-ui, sans-serif" font-size="17" font-weight="700" fill="#0b1a06">Descargar para Android</text>
+<text x="56" y="43" font-family="Segoe UI, Selawik, system-ui, sans-serif" font-size="12.5" fill="#123b05">APK · Android 7+ (arm64)</text>
+</svg>

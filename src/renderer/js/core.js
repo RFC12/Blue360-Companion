@@ -432,7 +432,9 @@
     const w = window.outerWidth || innerWidth;
     const hgt = window.outerHeight || innerHeight;
     const mode = App.state.scale || 'auto';
-    const auto = Math.max(1, Math.min(w / 1500, hgt / 920, 1.8));
+    // en Android nada de zoom: outerWidth viene en pixeles fisicos y en horizontal agrandaba toda la interfaz; el
+    // tamano lo da el diseno adaptable (y el tamano de letra de Android)
+    const auto = App.isAndroid ? 1 : Math.max(1, Math.min(w / 1500, hgt / 920, 1.8));
     const z = mode === 'auto' ? auto : Number(mode) || 1;
     api.setZoom(Math.round(z * 100) / 100);
     const ratio = w / Math.max(1, hgt);

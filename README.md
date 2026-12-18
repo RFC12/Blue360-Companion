@@ -1,15 +1,11 @@
-<p align="center">
-  <img src="src/renderer/assets/icon.png" width="96" alt="">
-</p>
+<p align="center"><img src="docs/assets/banner.png" alt="360 Companion en PC, tableta y teléfono" width="100%"></p>
 
 <h1 align="center">360 Companion</h1>
+<p align="center"><b>Tu Xbox 360, conectada contigo.</b><br>Administra, personaliza y disfruta tu Xbox 360 RGH/JTAG desde Windows, Android y tabletas.</p>
 
 <p align="center">
-  Tu Xbox&nbsp;360 RGH/JTAG desde el PC y el móvil: biblioteca de juegos con portadas, cambio de juego con un toque, logros en tiempo real, explorador FTP, instalador de GOD, XEX, Title Updates y DLC, tienda de temas y homebrew, y todo lo de <a href="https://github.com/sebastian09781/Blue360">Blue360</a>.<br><sub>Antes se llamaba Blue360 Companion.</sub>
-</p>
-
-<p align="center">
-  <a href="https://github.com/RFC12/Blue360-Companion/releases/latest"><img src="https://img.shields.io/github/v/release/RFC12/Blue360-Companion?label=Descargar&style=flat-square&color=107c10" alt="Descargar"></a>
+  <a href="https://github.com/RFC12/Blue360-Companion/releases/latest"><img src="https://img.shields.io/github/v/release/RFC12/Blue360-Companion?label=versi%C3%B3n&style=flat-square&color=107c10" alt="Última versión"></a>
+  <a href="https://github.com/RFC12/Blue360-Companion/releases"><img src="https://img.shields.io/github/downloads/RFC12/Blue360-Companion/total?label=descargas&style=flat-square&color=2f8f0c" alt="Descargas"></a>
   <a href="https://github.com/RFC12/Blue360-Companion/actions/workflows/ci.yml"><img src="https://github.com/RFC12/Blue360-Companion/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-23282f?style=flat-square" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/Android-7%2B%20(arm64)-23282f?style=flat-square" alt="Android 7 o superior">
@@ -17,9 +13,26 @@
   <a href="https://www.patreon.com/c/OWLG"><img src="https://img.shields.io/badge/Patreon-Apoyar-f96854?style=flat-square&logo=patreon&logoColor=white" alt="Apoyar en Patreon"></a>
 </p>
 
-<p align="center"><img src="docs/img/inicio.png" width="900" alt="Inicio con el carrusel 3D de juegos"></p>
+<p align="center">
+  <a href="https://github.com/RFC12/Blue360-Companion/releases/latest"><img src="docs/assets/download-windows.svg" alt="Descargar para Windows" height="52"></a>
+  <a href="https://github.com/RFC12/Blue360-Companion/releases/latest"><img src="docs/assets/download-portable.svg" alt="Descargar versión portable" height="52"></a>
+  <a href="https://github.com/RFC12/Blue360-Companion/releases/latest"><img src="docs/assets/download-android.svg" alt="Descargar para Android" height="52"></a>
+</p>
+
+<p align="center"><a href="README.en.md">English</a> · <a href="https://rfc12.github.io/Blue360-Companion/">Página web</a> · <a href="CHANGELOG.md">Novedades</a> · <a href="ROADMAP.md">Hoja de ruta</a> · <a href="docs/FAQ.md">Preguntas frecuentes</a></p>
 
 > 360 Companion es un proyecto de **[RFC12](https://github.com/RFC12)**. Si te sirve, puedes apoyar su desarrollo en **[Patreon](https://www.patreon.com/c/OWLG)**.
+
+## Lo más nuevo
+
+- **Android pensado para el dedo:** barra de abajo con 5 secciones (Inicio, Juegos, Archivos, Consola y Más), barra lateral en tabletas y plegables, botón Atrás de Android que cierra primero el teclado y las ventanas, áreas seguras (notch, cámara, gestos) y botones de 44 px como mínimo. Cada pantalla se revisa en 20 tamaños, de 320 px a 2560 px, en vertical y horizontal.
+- **Juegos en Aurora:** encuentra los juegos que Aurora no muestra y por qué, quita entradas sin juego y **juegos repetidos**, y añade rutas y profundidad. Se arregla solo al conectar.
+- **Actualizaciones (TU) que se aplican de verdad**, en la consola y en Aurora, desde la app.
+- **Parches uno a uno en vivo**, con aviso de los que no se pueden juntar.
+- **Avisos animados** antes de ponerlos, e importación de tus propios plugins de avisos y layouts de Aurora.
+- **Dispositivos vinculados** con su nombre, tipo e icono.
+
+<p align="center"><img src="docs/assets/devices-preview.png" alt="Inicio en PC, tableta y teléfono" width="90%"></p>
 
 ## Qué hace
 
@@ -91,6 +104,17 @@ Cada archivo se sube como `.part` y se renombra al terminar, así una copia cort
 |---|---|---|
 | <img src="docs/img/android-conectar.png" alt="Android: conectar" width="260"> | <img src="docs/img/android-juegos.png" alt="Android: juegos" width="260"> | <img src="docs/img/logro.png" alt="Aviso de logro"> |
 
+
+## Requisitos
+
+| | |
+|---|---|
+| Consola | Xbox 360 con RGH o JTAG, Aurora con su servidor FTP activo, DashLaunch |
+| Para abrir juegos y ver FPS | `xbdm.xex` en DashLaunch; para GOD, Arcade y cambiar de juego, además JRPC2 u OpenRPC (la app instala OpenRPC) |
+| PC | Windows 10 u 11 (64 bits) |
+| Móvil o tableta | Android 7 o superior, 64 bits (arm64) |
+| Red | La consola y el PC o móvil en la misma red de casa |
+
 ## Instalar
 
 **Windows**
@@ -145,14 +169,8 @@ xvfb-run npm run e2e       # la app Electron real de punta a punta, con capturas
 - [basic-ftp](https://github.com/patrickjuchli/basic-ftp) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT), [Electron](https://www.electronjs.org/) (MIT) y la fuente [Selawik](https://github.com/microsoft/Selawik) (OFL 1.1).
 - Proyecto independiente, sin relación con Microsoft. Xbox y Xbox 360 son marcas de Microsoft.
 
-## English
+## Comunidad
 
-360 Companion manages an Xbox 360 RGH/JTAG from Windows and Android: game library with covers, one-tap game switching, live achievements, FTP file manager, installer for GOD/XEX/Title Updates/DLC, Aurora themes and homebrew store, FPS monitor (XenonFPS) and Xenia patches.
-
-New in 2.5:
-- **Play with patches** opens a copy of the game with the patches already written in (`default parches.xex`, next to the untouched original), so no memory is touched while the game boots. Tested on real hardware: Red Dead Redemption with Unlock FPS at a steady 60 FPS. The app no longer pauses the game or queries modules while a game is booting, which could freeze the whole console.
-- **Aurora covers**: list the games in Aurora's database, add the XboxUnity cover or one of its variants, your own image, or every missing cover at once. Covers are written as Aurora's own `GC<TitleID>.asset` (900×600 DXT, checked against Aurora Asset Editor), with a backup of every replaced file.
-- **Cheats for all your games** in one go (installed off; Aurora loads them only when you pick them).
-- **Real-time PC ↔ phone link**: automatic discovery on the local network, QR code or manual pairing with a 6-digit code; independent, synced and mirror modes; local network only.
-- **Console mode**: full-screen, controller-driven view like the Xbox 360 dashboard. **Profile and achievements**: gamertag, gamerpic, gamerscore and every game's achievements with icons (read-only).
-- Android: real covers everywhere, in-app updates from GitHub Releases, compact layout.
+- ¿Algo no va? [Abre un reporte](https://github.com/RFC12/Blue360-Companion/issues/new/choose) (hay plantillas para errores, ideas y compatibilidad de juegos).
+- Quieres ayudar: lee [CONTRIBUTING.md](CONTRIBUTING.md). Seguridad: [SECURITY.md](SECURITY.md). Privacidad: [PRIVACY.md](PRIVACY.md).
+- English: [README.en.md](README.en.md).

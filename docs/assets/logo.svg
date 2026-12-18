@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 360 Companion: "360" dentro de una flecha de giro completo. Dibujo propio. -->
+  <defs>
+    <radialGradient id="bg" cx="36%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#26412a"/><stop offset=".6" stop-color="#132216"/><stop offset="1" stop-color="#0a120b"/>
+    </radialGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b6ec4a"/><stop offset="1" stop-color="#22b33a"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="32%" cy="18%" r="45%"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <style>
+      .spin { transform-origin: 256px 256px; animation: turn 9s cubic-bezier(.6,0,.4,1) infinite; }
+      @keyframes turn { 0%, 55% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+    </style>
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#bg)"/>
+  <g class="spin">
+    <!-- flecha de 360 grados: arco casi completo con punta -->
+    <path d="M256 52a204 204 0 1 1-176.7 102" fill="none" stroke="url(#g)" stroke-width="26" stroke-linecap="round"/>
+    <path d="M106 112 L104 182 L44 150 Z" fill="#7fd64a" stroke="#7fd64a" stroke-width="12" stroke-linejoin="round"/>
+  </g>
+  <!-- 3 -->
+  <path d="M116 210c4-18 18-29 38-29 22 0 37 14 37 33 0 21-16 35-41 35 27 0 44 15 44 37 0 26-19 45-45 45-19 0-34-9-40-26" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 6 -->
+  <path d="M294 198c-9-11-22-17-37-17-26 0-42 26-42 75v34" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round"/>
+  <ellipse cx="256" cy="290" rx="41" ry="41" fill="none" stroke="#fff" stroke-width="30"/>
+  <!-- 0 -->
+  <ellipse cx="364" cy="256" rx="40" ry="75" fill="none" stroke="url(#g)" stroke-width="30"/>
+  <circle cx="256" cy="256" r="244" fill="url(#shine)"/>
+</svg>

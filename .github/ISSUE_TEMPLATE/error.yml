@@ -1,0 +1,28 @@
+name: Error
+description: Algo no funciona como debería
+labels: [error]
+body:
+  - type: textarea
+    id: que
+    attributes: { label: Qué pasó, description: Qué hiciste, qué esperabas y qué ocurrió. }
+    validations: { required: true }
+  - type: dropdown
+    id: donde
+    attributes: { label: Dónde, options: [Windows, Windows portable, Android teléfono, Android tableta] }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Versión de la app, placeholder: "2.12.0" }
+    validations: { required: true }
+  - type: input
+    id: dispositivo
+    attributes: { label: Modelo del móvil o tableta (si aplica), placeholder: "Galaxy Tab S9, Android 14" }
+  - type: textarea
+    id: consola
+    attributes: { label: Consola, description: "RGH o JTAG, versión de Aurora y DashLaunch, plugins (xbdm, JRPC2/OpenRPC, XenonFPS)." }
+  - type: textarea
+    id: registro
+    attributes: { label: Registro, description: "Ajustes › Registro del FTP (la contraseña sale como ###). Pega las últimas líneas.", render: text }
+  - type: textarea
+    id: capturas
+    attributes: { label: Capturas }

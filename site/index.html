@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>360 Companion · Tu Xbox 360, conectada contigo</title>
+<meta name="description" content="Administra, personaliza y disfruta tu Xbox 360 RGH/JTAG desde Windows, Android y tabletas.">
+<meta property="og:title" content="360 Companion">
+<meta property="og:description" content="Tu Xbox 360, conectada contigo. Windows · Android · Tableta.">
+<meta property="og:image" content="assets/social-preview.png">
+<link rel="icon" href="assets/logo.png">
+<style>
+  :root { --bg: #070b07; --surface: #0f160e; --line: #23321f; --text: #eef4ec; --muted: #9fb09a; --accent: #6fd42a; --accent-2: #2f8f0c; --r: 18px; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { width: min(1160px, 100% - 40px); margin: 0 auto; }
+  header.top { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(12px); background: color-mix(in srgb, var(--bg) 80%, transparent); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); text-decoration: none; }
+  .brand img { width: 32px; height: 32px; }
+  nav.links { display: flex; gap: 18px; margin-left: auto; }
+  nav.links a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 15px; }
+  nav.links a:hover { color: var(--text); }
+  .lang { border: 1px solid var(--line); background: none; color: var(--text); border-radius: 10px; min-height: 40px; padding: 0 12px; font: inherit; font-weight: 600; cursor: pointer; }
+  .hero { padding: 72px 0 40px; background: radial-gradient(60% 80% at 80% 0%, #1d4d12 0%, transparent 70%); }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 40px; align-items: center; }
+  .hero h1 { font-size: clamp(40px, 6vw, 72px); line-height: 1.02; margin: 0 0 14px; letter-spacing: -0.02em; font-weight: 700; }
+  .hero p.lead { font-size: clamp(18px, 2vw, 22px); color: var(--muted); margin: 0 0 26px; max-width: 34ch; }
+  .dl { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 20px; border-radius: 14px; font-weight: 700; text-decoration: none; border: 1px solid var(--line); color: var(--text); background: var(--surface); }
+  .btn.primary { background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: #0b1a06; border-color: transparent; }
+  .btn small { display: block; font-weight: 500; font-size: 12px; opacity: .8; }
+  .ver { margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .hero img.shot { width: 100%; border-radius: var(--r); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 3.5vw, 40px); margin: 0 0 10px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 60ch; }
+  .feat { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .feat article { padding: 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+  .feat h3 { margin: 0 0 6px; font-size: 18px; }
+  .feat p { margin: 0; color: var(--muted); font-size: 15px; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .gallery img { width: 100%; border-radius: 14px; border: 1px solid var(--line); background: #000; }
+  .rel { display: grid; gap: 12px; }
+  .rel details { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 14px 18px; }
+  .rel summary { cursor: pointer; font-weight: 700; }
+  .rel .body { color: var(--muted); font-size: 15px; }
+  .faq dt { font-weight: 700; margin-top: 18px; }
+  .faq dd { margin: 4px 0 0; color: var(--muted); }
+  footer { padding: 40px 0 calc(40px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+  @media (max-width: 860px) { .hero .wrap { grid-template-columns: 1fr; } nav.links { display: none; } .hero { padding-top: 40px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><img src="assets/logo.png" alt=""> 360 Companion</a>
+  <nav class="links"><a href="#features" data-i="nFeat">Funciones</a><a href="#gallery" data-i="nGal">Capturas</a><a href="#releases" data-i="nRel">Versiones</a><a href="#faq" data-i="nFaq">Preguntas</a><a href="https://github.com/RFC12/Blue360-Companion">GitHub</a></nav>
+  <button class="lang" id="lang" aria-label="Language">EN</button>
+</div></header>
+
+<main>
+<div class="hero"><div class="wrap">
+  <div>
+    <h1>360 Companion</h1>
+    <p class="lead" data-i="lead">Tu Xbox 360, conectada contigo. Administra, personaliza y disfruta tu Xbox 360 RGH/JTAG desde Windows, Android y tabletas.</p>
+    <div class="dl">
+      <a class="btn primary" id="dlWin" href="https://github.com/RFC12/Blue360-Companion/releases/latest"><span><span data-i="dWin">Descargar para Windows</span><small data-i="dWinS">Instalador · Windows 10 y 11</small></span></a>
+      <a class="btn" id="dlAndroid" href="https://github.com/RFC12/Blue360-Companion/releases/latest"><span><span data-i="dAnd">Android</span><small data-i="dAndS">APK · Android 7+</small></span></a>
+      <a class="btn" id="dlPortable" href="https://github.com/RFC12/Blue360-Companion/releases/latest"><span><span data-i="dPort">Portable</span><small data-i="dPortS">Sin instalar</small></span></a>
+    </div>
+    <p class="ver" id="ver" aria-live="polite"></p>
+  </div>
+  <img class="shot" src="assets/devices-preview.png" alt="360 Companion en PC, tableta y teléfono" data-ia="shotAlt">
+</div></div>
+
+<section id="features"><div class="wrap">
+  <h2 data-i="fTitle">Todo tu Xbox 360, en una app</h2>
+  <p class="sub" data-i="fSub">Desde el sofá con el móvil o desde el PC: tus juegos, Aurora, parches y la consola, sin tocar el mando.</p>
+  <div class="feat" id="featGrid"></div>
+</div></section>
+
+<section id="gallery"><div class="wrap">
+  <h2 data-i="gTitle">Capturas reales</h2>
+  <p class="sub" data-i="gSub">La app de verdad, en el PC, en un teléfono y en una tableta.</p>
+  <div class="gallery">
+    <img loading="lazy" src="assets/screenshots/pc-inicio.png" alt="">
+    <img loading="lazy" src="assets/screenshots/movil-inicio.png" alt="">
+    <img loading="lazy" src="assets/screenshots/movil-juegos.png" alt="">
+    <img loading="lazy" src="assets/screenshots/tableta-inicio.png" alt="">
+    <img loading="lazy" src="assets/screenshots/pc-aurora.png" alt="">
+    <img loading="lazy" src="assets/screenshots/pc-avisos.png" alt="">
+  </div>
+</div></section>
+
+<section id="releases"><div class="wrap">
+  <h2 data-i="rTitle">Versiones</h2>
+  <p class="sub" data-i="rSub">Las últimas publicaciones, leídas de GitHub.</p>
+  <div class="rel" id="rel"><p class="sub" data-i="loading">Cargando…</p></div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <h2 data-i="qTitle">Preguntas frecuentes</h2>
+  <dl class="faq" id="faqList"></dl>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>360 Companion · <a href="https://github.com/RFC12">RFC12</a> · MIT</span>
+  <span><a href="https://www.patreon.com/c/OWLG">Patreon</a> · <a href="https://github.com/RFC12/Blue360-Companion">GitHub</a> · <a href="https://github.com/RFC12/Blue360-Companion/blob/main/PRIVACY.md" data-i="priv">Privacidad</a></span>
+  <span data-i="tm">Proyecto independiente, sin relación con Microsoft. Xbox es marca de Microsoft.</span>
+</div></footer>
+
+<script>
+const T = {
+  es: { nFeat: 'Funciones', nGal: 'Capturas', nRel: 'Versiones', nFaq: 'Preguntas', lead: 'Tu Xbox 360, conectada contigo. Administra, personaliza y disfruta tu Xbox 360 RGH/JTAG desde Windows, Android y tabletas.',
+    dWin: 'Descargar para Windows', dWinS: 'Instalador · Windows 10 y 11', dAnd: 'Android', dAndS: 'APK · Android 7+', dPort: 'Portable', dPortS: 'Sin instalar',
+    fTitle: 'Todo tu Xbox 360, en una app', fSub: 'Desde el sofá con el móvil o desde el PC: tus juegos, Aurora, parches y la consola, sin tocar el mando.',
+    gTitle: 'Capturas reales', gSub: 'La app de verdad, en el PC, en un teléfono y en una tableta.', rTitle: 'Versiones', rSub: 'Las últimas publicaciones, leídas de GitHub.', loading: 'Cargando…', qTitle: 'Preguntas frecuentes', priv: 'Privacidad',
+    tm: 'Proyecto independiente, sin relación con Microsoft. Xbox es marca de Microsoft.', ver: 'Versión {v} · {d}', relErr: 'No se pudieron leer las versiones. Míralas en GitHub.', shotAlt: '360 Companion en PC, tableta y teléfono',
+    feats: [['Tu biblioteca', 'Juegos con su carátula y nombre oficial, en rejilla, lista o carrusel 3D.'], ['Cambiar de juego', 'Un toque abre otro juego, aunque estés jugando. La app aprende el camino más rápido.'], ['Juegos en Aurora', 'Encuentra por qué un juego no sale, quita repetidos y entradas sin juego, y lo arregla solo.'], ['Actualizaciones (TU)', 'Activa la TU de cada juego y se aplica de verdad, abras el juego desde Aurora o desde la app.'], ['Parches de Xenia', 'Comprobados contra tu versión exacta. Ponlos al arrancar o uno a uno mientras juegas.'], ['FPS en directo', 'FPS, frame time, 1% low y tirones, medidos en la consola.'], ['Carátulas', 'Las de XboxUnity, sus variantes o las tuyas, con 17 marcos estilo Xbox 360.'], ['Avisos y layouts', 'Ve los avisos animados antes de ponerlos e importa los tuyos.'], ['PC y móvil a la vez', 'Lo que haces en uno se ve en el otro, en tu red de casa.']],
+    faq: [['¿Qué necesito en la consola?', 'Una Xbox 360 RGH o JTAG con Aurora (FTP activo) y DashLaunch. Para abrir juegos, xbdm; para GOD y cambiar de juego, JRPC2 u OpenRPC (la app instala OpenRPC).'], ['¿Es seguro?', 'Antes de cambiar o borrar un archivo de la consola se guarda una copia. Nunca se toca la NAND ni el KeyVault. Todo va por tu red local.'], ['¿Cuesta algo?', 'No. Es gratis y de código abierto. Si te sirve, puedes apoyar el proyecto en Patreon.'], ['¿Funciona fuera de casa?', 'Todavía no: el puente remoto a través del PC está en la hoja de ruta.']] },
+  en: { nFeat: 'Features', nGal: 'Screenshots', nRel: 'Releases', nFaq: 'FAQ', lead: 'Your Xbox 360, connected to you. Manage, customize and enjoy your Xbox 360 RGH/JTAG from Windows, Android phones and tablets.',
+    dWin: 'Download for Windows', dWinS: 'Installer · Windows 10 & 11', dAnd: 'Android', dAndS: 'APK · Android 7+', dPort: 'Portable', dPortS: 'No install',
+    fTitle: 'Your whole Xbox 360, in one app', fSub: 'From the couch with your phone or from the PC: your games, Aurora, patches and the console, without the controller.',
+    gTitle: 'Real screenshots', gSub: 'The real app on a PC, a phone and a tablet.', rTitle: 'Releases', rSub: 'Latest releases, read from GitHub.', loading: 'Loading…', qTitle: 'FAQ', priv: 'Privacy',
+    tm: 'Independent project, not affiliated with Microsoft. Xbox is a trademark of Microsoft.', ver: 'Version {v} · {d}', relErr: 'Could not load releases. See them on GitHub.', shotAlt: '360 Companion on PC, tablet and phone',
+    feats: [['Your library', 'Games with cover and official name, as grid, list or 3D carousel.'], ['Switch games', 'One tap opens another game, even while playing. The app learns the fastest way.'], ['Games in Aurora', 'Finds why a game is missing, removes duplicates and dead entries, and fixes it automatically.'], ['Title updates', 'Turn on each game’s TU and it really applies, whether the game starts from Aurora or the app.'], ['Xenia patches', 'Checked against your exact version. Apply them at start or one by one while playing.'], ['Live FPS', 'FPS, frame time, 1% lows and stutters, measured on the console.'], ['Covers', 'XboxUnity covers, variants or your own, with 17 Xbox 360-style frames.'], ['Notifications & layouts', 'Preview animated notifications before applying them and import your own.'], ['PC and phone together', 'What you do on one shows on the other, on your home network.']],
+    faq: [['What do I need on the console?', 'An Xbox 360 RGH or JTAG with Aurora (FTP on) and DashLaunch. To launch games, xbdm; for GOD and switching games, JRPC2 or OpenRPC (the app installs OpenRPC).'], ['Is it safe?', 'Every console file is backed up before it is changed or deleted. The NAND and KeyVault are never touched. Everything stays on your local network.'], ['Does it cost anything?', 'No. It is free and open source. If it helps you, you can support it on Patreon.'], ['Does it work away from home?', 'Not yet: the remote bridge through your PC is on the roadmap.']] },
+};
+let lang = (localStorage.getItem('lang') || (navigator.language || 'es')).slice(0, 2) === 'es' ? 'es' : 'en';
+let rel = null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function paint() {
+  const L = T[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i]').forEach((el) => { if (L[el.dataset.i]) el.textContent = L[el.dataset.i]; });
+  document.querySelectorAll('[data-ia]').forEach((el) => { el.alt = L[el.dataset.ia]; });
+  $('#lang').textContent = lang === 'es' ? 'EN' : 'ES';
+  $('#featGrid').innerHTML = L.feats.map(([a, b]) => `<article><h3>${esc(a)}</h3><p>${esc(b)}</p></article>`).join('');
+  $('#faqList').innerHTML = L.faq.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
+  paintReleases();
+}
+// notas de version: solo lo basico del markdown (titulos, listas, negritas)
+const md = (s) => esc(s).replace(/^### (.*)$/gm, '<b>$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/^- (.*)$/gm, '• $1').replace(/\n/g, '<br>');
+function paintReleases() {
+  const L = T[lang];
+  if (rel === 'error') { $('#rel').innerHTML = `<p class="sub"><a href="https://github.com/RFC12/Blue360-Companion/releases">${esc(L.relErr)}</a></p>`; return; }
+  if (!rel) return;
+  const last = rel[0];
+  const date = (d) => new Date(d).toLocaleDateString(lang === 'es' ? 'es' : 'en', { year: 'numeric', month: 'long', day: 'numeric' });
+  $('#ver').textContent = L.ver.replace('{v}', last.tag_name.replace(/^v/, '')).replace('{d}', date(last.published_at));
+  const asset = (re) => (last.assets.find((a) => re.test(a.name)) || {}).browser_download_url;
+  const w = asset(/Setup-[\d.]+\.exe$/); const p = asset(/Portable-[\d.]+\.exe$/); const a = asset(/\.apk$/);
+  if (w) $('#dlWin').href = w; if (p) $('#dlPortable').href = p; if (a) $('#dlAndroid').href = a;
+  $('#rel').innerHTML = rel.slice(0, 6).map((r, i) => `<details${i ? '' : ' open'}><summary>${esc(r.name || r.tag_name)} · ${esc(date(r.published_at))}</summary><div class="body">${md(r.body || '')}</div></details>`).join('');
+}
+$('#lang').onclick = () => { lang = lang === 'es' ? 'en' : 'es'; localStorage.setItem('lang', lang); paint(); };
+fetch('https://api.github.com/repos/RFC12/Blue360-Companion/releases?per_page=6').then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { rel = j.filter((x) => !x.draft && !x.prerelease); paint(); }).catch(() => { rel = 'error'; paint(); });
+paint();
+</script>
+</body>
+</html>

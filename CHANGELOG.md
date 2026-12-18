@@ -1,3 +1,7 @@
+# Novedades / Changelog
+
+Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
+
 ## 360 Companion 2.11.0
 
 ### Juegos en Aurora: análisis y arreglo automático

@@ -1,0 +1,18 @@
+name: Compatibilidad de un juego
+description: Un juego que no abre, no cambia, o un parche que da problemas en consola real
+labels: [compatibilidad]
+body:
+  - type: input
+    id: juego
+    attributes: { label: Juego y TitleID, placeholder: "Dark Souls · 4E4D083A" }
+    validations: { required: true }
+  - type: dropdown
+    id: formato
+    attributes: { label: Formato, options: [XEX (carpeta), GOD, Arcade (XBLA)] }
+  - type: input
+    id: tu
+    attributes: { label: Actualización (TU), placeholder: "TU3 o ninguna" }
+  - type: textarea
+    id: que
+    attributes: { label: Qué pasa, description: "Abrir, cambiar desde otro juego, parches (cuáles), FPS…" }
+    validations: { required: true }

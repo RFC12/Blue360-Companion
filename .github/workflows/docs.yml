@@ -1,0 +1,21 @@
+name: Documentacion
+on:
+  pull_request:
+    paths: ['**.md', 'site/**', 'docs/**']
+  push:
+    branches: [main]
+    paths: ['**.md', 'site/**', 'docs/**']
+jobs:
+  enlaces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enlaces internos del README y la documentacion
+        run: |
+          fail=0
+          for f in README.md README.en.md CONTRIBUTING.md ROADMAP.md docs/FAQ.md; do
+            grep -oE '\]\(([^)#]+)\)|src="([^"]+)"' "$f" | sed -E 's/^\]\(//; s/\)$//; s/^src="//; s/"$//' | grep -vE '^(https?:|mailto:)' | while read -r p; do
+              [ -e "$p" ] || { echo "$f: falta $p"; echo x >> /tmp/fail; }
+            done
+          done
+          [ ! -f /tmp/fail ]

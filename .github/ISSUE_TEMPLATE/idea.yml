@@ -1,0 +1,11 @@
+name: Idea o mejora
+description: Algo que te gustaría que hiciera la app
+labels: [idea]
+body:
+  - type: textarea
+    id: que
+    attributes: { label: Qué te gustaría, description: Cuéntalo como lo usarías. }
+    validations: { required: true }
+  - type: textarea
+    id: por
+    attributes: { label: Para qué te sirve }
