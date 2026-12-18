@@ -804,7 +804,7 @@ handle('aurora:covers', async () => {
 });
 /**
  * Portadas que se ven en la consola (Aurora), tambien las personalizadas: se leen de Data/GameData, se convierten a
- * PNG de 600x400 y se guardan en el PC/movil. Solo se descarga lo que cambio (por tamano y fecha del .asset).
+ * PNG de 480x320 y se guardan en el PC/movil. Solo se descarga lo que cambio (por tamano y fecha del .asset).
  * Cada portada nueva se avisa a la interfaz con 'art:updated'. Se hace de una en una para no saturar el FTP.
  */
 const pngLib = require('../core/png');
@@ -837,7 +837,7 @@ async function syncAuroraCovers({ force = false } = {}) {
       const buf = await ftp.download(`${gameData}/${folder}/${file.name}`);
       const d = auroraArt.decodeEntry(buf);
       if (!d) { keys[tid] = key; continue; } // formato que no se sabe leer (enlosado): se deja la de XboxUnity
-      const w = Math.min(d.width, 600); const hgt = Math.round(d.height * w / d.width);
+      const w = Math.min(d.width, 480); const hgt = Math.round(d.height * w / d.width); // 480x320: nitida en la app y ~4 veces menos que la original
       const px = pngLib.resize(d.rgba, d.width, d.height, w, hgt);
       await art.putAurora(tid, pngLib.encodePng(px, w, hgt, { opaque: pngLib.isOpaque(px) }));
       keys[tid] = key;

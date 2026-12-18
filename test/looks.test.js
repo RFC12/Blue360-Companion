@@ -82,3 +82,9 @@ test('LZX con ventana inicial (como las actualizaciones): bloque sin comprimir q
   const out = lzx.decompress(input, 4, 32768, Buffer.from([1, 2, 3, 4]));
   assert.deepStrictEqual([...out], [9, 8, 7, 6]);
 });
+
+test('layouts del paquete: nombres validos en el disco de la Xbox (FATX: 42 caracteres, sin + ni acentos)', () => {
+  const dir = path.join(__dirname, '..', 'data', 'packs', 'layouts');
+  for (const f of fs.readdirSync(dir)) { assert.ok(f.length <= 42, f); assert.match(f, /^[A-Za-z0-9 !#$%&'()\-.@[\]^_`{}~]+$/, f); }
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'data', 'packs', 'avisos'))) assert.ok(f.length <= 42, f);
+});
