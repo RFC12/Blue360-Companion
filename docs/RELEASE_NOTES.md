@@ -1,3 +1,26 @@
+## 360 Companion 2.11.0
+
+### Juegos en Aurora: análisis y arreglo automático
+- **Opciones de consola > Juegos en Aurora**: muestra las carpetas donde Aurora busca juegos (con su profundidad), los juegos tuyos que Aurora no muestra y el motivo (fuera de sus carpetas, demasiado adentro, tapados por un acceso suelto, sin escanear), las entradas que apuntan a archivos que ya no están y los cambios pendientes. Puedes añadir o quitar carpetas y cambiar la profundidad.
+- Se arregla solo al conectar: aparta los `default.xex` sueltos que tapan carpetas (a Hdd1/Apps, con copia), quita entradas sin juego y añade rutas o profundidad. Aurora tiene su base abierta mientras está en pantalla, así que la app escribe los cambios sola (con copia y comprobación) la próxima vez que abres un juego. Así volvió Gears of War 2 a Aurora en la consola de prueba.
+- **Juegos repetidos**: detecta la misma entrada dos veces y el mismo juego en dos carpetas (no confunde discos de un mismo juego ni apps). Se queda la copia de la carpeta normal de la consola o la que Aurora tenía antes; la otra se mueve a `Hdd1/360Companion/Duplicados` (no se borra) y se puede devolver con un toque. Probado en consola real: Castle Crashers y Castlevania: SOTN dejaron de salir dos veces (221 → 219 entradas).
+
+### Actualizaciones (TU) que se aplican de verdad
+- **Opciones de consola > Actualizaciones** y en la ficha de cada juego: qué TU tiene Aurora guardadas, cuál está activa, y activar o desactivar con un toque. Se copia a su sitio en la consola para que cargue igual si abres el juego desde Aurora o desde la app, y se marca activa en Aurora.
+- En el inicio, una franja con las TU activas.
+
+### Opciones de consola, más cómodas y en el inicio
+- El botón «Consola» ahora es **Opciones de consola**, con pestañas con icono en dos grupos (Consola y Aurora). También están en el inicio, junto a **Abrir Aurora** y **Reiniciar Aurora**.
+
+### Ficha de los juegos desde Aurora
+- El destacado y la ficha ya no usan Wikipedia: muestran la descripción, el estudio, la editora, el año, el género y la nota de Xbox Live que Aurora guarda del Marketplace de Xbox.
+
+### Más fluido
+- Las ventanas se cierran tocando fuera.
+- El juego que estás jugando se actualiza solo cada 3 s, y el inicio cambia el destacado al cambiar de juego, sin tener que cambiar de pestaña.
+- El cambio de juego aprende qué método funciona para cada combinación y lo usa primero.
+- El registro de la app pesa menos (entradas largas resumidas, rota a los 8 MB).
+
 ## 360 Companion 2.10.0
 
 ### Tus portadas de Aurora, también en la app
