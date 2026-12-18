@@ -6,7 +6,9 @@
  * Copyright (C) 2003-2023 Stuart Caie. Este archivo, como el original, se distribuye bajo la licencia
  * GNU LGPL 2.1 (https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html); el resto de la app sigue siendo MIT.
  *
- * Solo descompresion, sin LZX DELTA. Las tablas de Huffman se decodifican con una tabla directa de 16 bits.
+ * Solo descompresion, sin el formato LZX DELTA de CAB; si admite una ventana inicial (ref) como hace Xenia para
+ * aplicar las actualizaciones (.xexp): el bloque viejo se pone al final de la ventana y las coincidencias lo leen.
+ * Las tablas de Huffman se decodifican con una tabla directa de 16 bits.
  */
 
 const FRAME = 32768;
@@ -64,11 +66,12 @@ function buildTable(lens, nsyms, allowEmpty = false) {
  * @param {number} outLen tamano de la salida
  * @param {number} windowSize tamano de la ventana (potencia de 2 entre 32 KB y 2 MB)
  */
-function decompress(input, outLen, windowSize) {
+function decompress(input, outLen, windowSize, ref = null) {
   const windowBits = Math.log2(windowSize);
   if (!Number.isInteger(windowBits) || windowBits < 15 || windowBits > 21) throw new LzxError(`ventana no valida (${windowSize})`);
   const numOffsets = POSITION_SLOTS[windowBits - 15] << 3;
   const window = new Uint8Array(windowSize);
+  if (ref && ref.length) { const r = ref.length > windowSize ? ref.subarray(ref.length - windowSize) : ref; window.set(r, windowSize - r.length); }
   const out = new Uint8Array(outLen);
   const inLen = input.length;
 
@@ -213,7 +216,7 @@ function decompress(input, outLen, windowSize) {
           let n = matchLength;
           if (matchOffset > windowPosn) {
             // referencia a datos de antes del inicio del flujo (sin ventana previa, como lzxd con ref_data_size = 0)
-            if (matchOffset > offset) throw new LzxError('desplazamiento fuera del flujo');
+            if (matchOffset > offset && !ref) throw new LzxError('desplazamiento fuera del flujo');
             let j = matchOffset - windowPosn;
             if (j > windowSize) throw new LzxError('desplazamiento fuera de la ventana');
             let src = windowSize - j;
