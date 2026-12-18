@@ -72,5 +72,53 @@
     return { back: { x: 0, y: 0, w: s.x, h: H }, spine: { x: s.x, y: 0, w: s.w, h: H }, front: { x: s.x + s.w, y: 0, w: W - s.x - s.w, h: H } };
   }
 
-  return { AURORA, analyze, regions };
+  const hex = (r, g, b) => `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
+  function hsv(r, g, b) {
+    const mx = Math.max(r, g, b); const mn = Math.min(r, g, b); const d = mx - mn;
+    let hh = 0;
+    if (d) hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: (hh * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx / 255 };
+  }
+  /**
+   * Colores de la portada: la consola de origen por la franja de arriba (PS2 negra, Xbox verde, Wii/DS blanca,
+   * Switch roja, GameCube morada, PS4 azul...) y el color dominante de la ilustracion, para elegir el marco y la caja
+   * automaticamente. front = { x, y, w, h } (la portada).
+   */
+  function palette(img, front) {
+    const { width: W, data } = img;
+    const px = (x, y) => { const i = (y * W + x) * 4; return [data[i], data[i + 1], data[i + 2]]; };
+    // franja de arriba: 7 % de la altura
+    const bh = Math.max(2, Math.round(front.h * 0.07));
+    let n = 0; let R = 0; let G = 0; let B = 0; const vals = [];
+    const sx = Math.max(1, Math.floor(front.w / 80)); const sy = Math.max(1, Math.floor(bh / 6));
+    for (let y = front.y; y < front.y + bh; y += sy) for (let x = front.x; x < front.x + front.w; x += sx) { const c = px(x, y); R += c[0]; G += c[1]; B += c[2]; n++; vals.push(c); }
+    R /= n; G /= n; B /= n;
+    // que parte de la franja es "fondo" (cerca del color medio): si es alta, la franja es uniforme
+    const near = vals.filter((c) => Math.abs(c[0] - R) + Math.abs(c[1] - G) + Math.abs(c[2] - B) < 110).length / vals.length;
+    const hb = hsv(R, G, B);
+    let platform = null;
+    if (near > 0.55) {
+      if (hb.v < 0.3) platform = 'playstation';
+      else if (hb.s < 0.15 && hb.v > 0.78) platform = 'nintendo-white';
+      else if (hb.s > 0.35 && hb.h >= 75 && hb.h <= 160) platform = 'xbox';
+      else if (hb.s > 0.4 && (hb.h < 15 || hb.h > 345)) platform = 'switch';
+      else if (hb.s > 0.3 && hb.h >= 250 && hb.h <= 300) platform = 'gamecube';
+      else if (hb.s > 0.35 && hb.h >= 195 && hb.h < 250) platform = 'ps-blue';
+      else if (hb.s < 0.2) platform = 'silver';
+    }
+    // color dominante de la ilustracion: el tono vivo mas frecuente (en 24 grupos de tono)
+    const bins = Array.from({ length: 24 }, () => ({ n: 0, r: 0, g: 0, b: 0 }));
+    const st = Math.max(1, Math.floor(Math.sqrt((front.w * front.h) / 6000)));
+    for (let y = front.y + bh; y < front.y + front.h; y += st) for (let x = front.x; x < front.x + front.w; x += st) {
+      const c = px(x, y); const q = hsv(c[0], c[1], c[2]);
+      if (q.s < 0.35 || q.v < 0.25) continue;
+      const k = Math.floor(q.h / 15) % 24; const w = q.s * q.v;
+      bins[k].n += w; bins[k].r += c[0] * w; bins[k].g += c[1] * w; bins[k].b += c[2] * w;
+    }
+    const top = bins.reduce((a, c) => (c.n > a.n ? c : a), { n: 0 });
+    const dominant = top.n ? hex(top.r / top.n, top.g / top.n, top.b / top.n) : '#5dc21e';
+    return { platform, header: hex(R, G, B), dominant };
+  }
+
+  return { AURORA, analyze, regions, palette };
 }));

@@ -101,8 +101,8 @@
       drawFine(g, img, R.spine.x, R.spine.y, R.spine.w, R.spine.h, A.spineX, 0, A.spineW, A.height);
     }
     drawCover(g, img, R.front, fx, 0, A.width - fx, A.height);
-    drawFrame(g, A, a.frame, a.frameImgs || {});
-    drawCase(g, A, a.caseColor);
+    drawFrame(g, A, a.frame, a.frameImgs || {}, resolveColor(a.accent, a, 'accent'));
+    drawCase(g, A, resolveColor(a.caseColor, a, 'case'));
     return c;
   }
   /*
@@ -128,6 +128,15 @@
     ring(A.spineX + A.spineW, 0, A.width - A.spineX - A.spineW, A.height);
     g.fillStyle = c[0]; g.fillRect(A.spineX, 0, A.spineW, b); g.fillRect(A.spineX, A.height - b, A.spineW, b);
   }
+  /** 'auto' -> color segun la portada (consola de origen o color dominante); nombre o #hex -> tal cual. */
+  const PLATFORM_COLORS = { xbox: '#5dc21e', playstation: '#2b6fd6', 'ps-blue': '#2b6fd6', 'nintendo-white': '#e4002b', switch: '#e60012', gamecube: '#6a4fb3', silver: '#8b9096' };
+  function resolveColor(v, a, kind) {
+    if (v !== 'auto') return kind === 'case' ? v : (CASES[v] ? CASES[v][1] : v);
+    const pal = a.palette || {};
+    // consola reconocida: su color de marca; si no, el color principal de la ilustracion
+    const c = (pal.platform && PLATFORM_COLORS[pal.platform]) || pal.dominant || '#5dc21e';
+    return c;
+  }
   function shade(hex, k) {
     const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v + (k < 0 ? v * k : (255 - v) * k))));
     return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map(f).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
@@ -139,9 +148,10 @@
     silver: { band: ['#fbfbfb', '#dcdfe2', '#b8bdc2', '#a3a9af'], text: '#2b2f33', edge: '#8b9096', spine: ['#8d939a', '#d4d8dc', '#8d939a'], spineText: '#24282c' },
   };
   /** Orbe verde con brillo (generico, sin el logo de la consola). */
+  let ACC = '#5dc21e'; // color del marco en uso (orbe, filos y lomo)
   function orb(g, cx, cy, r) {
     const base = g.createRadialGradient(cx - r * 0.35, cy - r * 0.45, r * 0.08, cx, cy, r);
-    base.addColorStop(0, '#f2ffd9'); base.addColorStop(0.28, '#9be34f'); base.addColorStop(0.7, '#3f9e10'); base.addColorStop(1, '#1d5a04');
+    base.addColorStop(0, shade(ACC, 0.85)); base.addColorStop(0.28, shade(ACC, 0.3)); base.addColorStop(0.7, shade(ACC, -0.3)); base.addColorStop(1, shade(ACC, -0.7));
     g.fillStyle = base; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, r * 0.09);
     g.beginPath(); g.arc(cx, cy, r * 0.62, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
@@ -150,8 +160,19 @@
     hl.addColorStop(0, 'rgba(255,255,255,0.75)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = hl; g.beginPath(); g.ellipse(cx, cy - r * 0.45, r * 0.62, r * 0.36, 0, 0, Math.PI * 2); g.fill();
   }
-  function drawFrame(g, A, style, imgs) {
+  /** Estilo con el color de marco elegido (los diseños usan verde Xbox si no se cambia). */
+  function tinted(style) {
+    const S = { ...(FRAME_STYLE[style] || FRAME_STYLE.classic) };
+    const c = ACC;
+    const sp = [shade(c, -0.45), shade(c, 0.05), shade(c, -0.45)];
+    if (style === 'classic') Object.assign(S, { edge: c, spine: sp });
+    if (style === 'green') Object.assign(S, { band: [shade(c, 0.35), c, shade(c, -0.18), shade(c, -0.38)], edge: shade(c, -0.6), spine: sp });
+    if (style === 'dark') Object.assign(S, { edge: c, spineText: shade(c, 0.25) });
+    return S;
+  }
+  function drawFrame(g, A, style, imgs, accent) {
     if (!style || style === 'none') return;
+    ACC = /^#[0-9a-f]{6}$/i.test(accent || '') ? accent : '#5dc21e';
     const fx = A.spineX + A.spineW; const fw = A.width - fx;
     const bh = Math.round(A.height * 0.092);
     const sh = Math.round(A.height * 0.27);
@@ -160,10 +181,10 @@
       if (imgs.spine) g.drawImage(imgs.spine, A.spineX, 0, A.spineW, sh);
       if (imgs.banner && imgs.spine) return;
       style = 'classic'; // lo que falte se completa con el diseño clasico
-      if (imgs.banner) { drawSpine(g, A, FRAME_STYLE.classic, sh); return; }
-      if (imgs.spine) { drawBand(g, A, FRAME_STYLE.classic, fx, fw, bh); return; }
+      if (imgs.banner) { drawSpine(g, A, tinted('classic'), sh); return; }
+      if (imgs.spine) { drawBand(g, A, tinted('classic'), fx, fw, bh); return; }
     }
-    const S = FRAME_STYLE[style] || FRAME_STYLE.classic;
+    const S = tinted(style);
     drawBand(g, A, S, fx, fw, bh);
     drawSpine(g, A, S, sh);
   }
@@ -230,6 +251,13 @@
     a.frame = FRAMES.includes(frameStore.get('style')) ? frameStore.get('style') : (frameStore.get('on') === '1' ? 'classic' : 'none');
     a.frameImgs = await frameImages();
     a.caseColor = frameStore.get('case') || 'green';
+    a.accent = frameStore.get('accent') || 'green';
+    // consola de origen y color dominante (para los colores automaticos)
+    {
+      const smallImg = { width: sc.width, height: sc.height, data: sg.getImageData(0, 0, sc.width, sc.height).data };
+      const R0 = window.CoverFit.regions(smallImg, found);
+      a.palette = window.CoverFit.palette(smallImg, R0.front);
+    }
     const autoA = { kind: a.kind, spine: a.spine ? { ...a.spine } : null };
     return new Promise((resolve) => {
       let done = false;
@@ -254,7 +282,7 @@
           bg.fillStyle = '#c9a227'; bg.fillRect(A0.spineX, 0, A0.spineW, A0.height);
           const fr = bg.createLinearGradient(0, 0, 0, A0.height); fr.addColorStop(0, '#d0583c'); fr.addColorStop(1, '#7a2a1a');
           bg.fillStyle = fr; bg.fillRect(A0.spineX + A0.spineW, 0, A0.width, A0.height);
-          drawFrame(bg, A0, st, a.frameImgs || {});
+          drawFrame(bg, A0, st, a.frameImgs || {}, resolveColor(a.accent, a, 'accent'));
           const c = h('canvas', { width: 240, height: 80 });
           const cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high';
           cg.drawImage(big, A0.spineX - 30, 0, 330, 110, 0, 0, 240, 80);
@@ -272,15 +300,28 @@
           frameStore.set(k, src2); a.frameImgs = await frameImages(); a.frame = 'custom'; frameStore.set('style', 'custom'); paintFrames(); paint();
           return true;
         };
-        const caseRow = h('div', { class: 'seg case-seg' });
-        const custom = h('input', { type: 'color', value: /^#/.test(a.caseColor) ? a.caseColor : '#5dc21e', title: t('fit.caseCustom'), 'aria-label': t('fit.caseCustom') });
-        const paintCase = () => caseRow.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === a.caseColor));
-        Object.keys(CASES).forEach((k) => caseRow.append(h('button', { 'data-v': k, class: `case-chip case-${k}`, onclick: () => { a.caseColor = k; frameStore.set('case', k); paintCase(); paint(); } }, h('i'), h('span', {}, t(`fit.case.${k}`)))));
-        custom.addEventListener('input', () => { a.caseColor = custom.value; frameStore.set('case', custom.value); paintCase(); paint(); });
-        caseRow.append(h('label', { class: 'case-custom' }, custom, h('span', {}, t('fit.caseCustom'))));
-        paintCase();
+        /** Fila de colores: Automático, colores fijos y uno a mano con el selector. key = 'case' | 'accent'. */
+        const colorRow = (key, withNone) => {
+          const row = h('div', { class: 'seg case-seg' });
+          const prop = key === 'case' ? 'caseColor' : 'accent';
+          const custom = h('input', { type: 'color', value: /^#/.test(a[prop]) ? a[prop] : '#5dc21e', title: t('fit.caseCustom'), 'aria-label': t('fit.caseCustom') });
+          const set = (v) => { a[prop] = v; frameStore.set(key, v); paintRow(); paint(); if (key === 'accent') paintFrames(); };
+          const paintRow = () => row.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === a[prop]));
+          row.append(h('button', { 'data-v': 'auto', class: 'case-chip case-auto', onclick: () => set('auto') }, h('i', { style: `background:${resolveColor('auto', a, key)}` }), h('span', {}, t('fit.auto'))));
+          Object.keys(CASES).filter((k) => withNone || k !== 'none').forEach((k) => row.append(h('button', { 'data-v': k, class: `case-chip case-${k}`, onclick: () => set(k) }, h('i'), h('span', {}, t(`fit.case.${k}`)))));
+          custom.addEventListener('input', () => set(custom.value));
+          row.append(h('label', { class: 'case-custom' }, custom, h('span', {}, t('fit.caseCustom'))));
+          paintRow();
+          return row;
+        };
+        const plat = a.palette && a.palette.platform;
+        const detected = h('p', { class: 'small fit-detected' }, icon('bolt'), plat ? t('fit.platform', { p: t(`fit.pl.${plat}`) }) : t('fit.platformNone'));
+        const accentRow = colorRow('accent', false);
+        const caseRow = colorRow('case', true);
         const frameRow = h('div', { class: 'fit-frame' },
           h('b', {}, t('fit.frame')), h('small', { class: 'muted' }, t('fit.frameSub')), frameGrid,
+          detected,
+          h('b', {}, t('fit.accent')), h('small', { class: 'muted' }, t('fit.accentSub')), accentRow,
           h('b', {}, t('fit.case')), h('small', { class: 'muted' }, t('fit.caseSub')), caseRow,
           h('div', { class: 'toolbar' },
             h('button', { class: 'btn ghost small', onclick: pickFrame('banner') }, icon('image'), t('fit.frameBanner')),
@@ -353,10 +394,21 @@
         titleLine.textContent = tid === titleId ? '' : t('cov.fromOther', { name: label });
         const list = await call(api.art.variants(tid)).catch(() => []);
         if (!list.length) { grid.replaceChildren(h('div', { class: 'var-empty' }, icon('image'), h('p', {}, t('cov.noOnlineSearch')))); return; }
+        // miniaturas de 4 en 4 (XboxUnity se atasca con muchas a la vez); si una falla, se puede reintentar
+        let active = 0; const waiting = [];
+        const pump = () => { while (active < 4 && waiting.length) { active++; waiting.shift()().finally(() => { active--; pump(); }); } };
+        const loadThumb = (v, holder) => {
+          holder.replaceChildren(h('i', { class: 'var-spin' }));
+          waiting.push(() => call(api.art.variant({ id: v.id, size: 'small' }))
+            .then((src) => holder.replaceChildren(h('img', { src, alt: '' })))
+            .catch(() => holder.replaceChildren(h('span', { class: 'var-retry', role: 'button', tabindex: '0', onclick: (e) => { e.stopPropagation(); loadThumb(v, holder); pump(); } }, icon('refresh'), t('common.retry')))));
+          pump();
+        };
         grid.replaceChildren(...list.map((v) => {
-          const box = h('button', { class: 'var-item', 'aria-label': `${t('cov.variant')} ${v.id}` }, h('div', { class: 'var-img' }, App.loading()),
+          const holder = h('div', { class: 'var-img' });
+          const box = h('button', { class: 'var-item', 'aria-label': `${t('cov.variant')} ${v.id}` }, holder,
             h('span', { class: 'small' }, v.official ? t('cov.official') : (v.user || t('cov.community'))));
-          call(api.art.variant({ id: v.id, size: 'small' })).then((src) => box.firstChild.replaceChildren(h('img', { src, alt: '' }))).catch(() => box.firstChild.replaceChildren(icon('image')));
+          loadThumb(v, holder);
           box.addEventListener('click', async () => {
             lock(true); status.textContent = t('cov.downloading');
             try {
@@ -398,7 +450,14 @@
         } catch (err) { App.toast(err.message, true); finish(null); }
       });
       showVariants(titleId, name);
-      return h('div', { class: 'var-sheet' }, h('h2', {}, t('cov.variantsTitle', { name })), h('p', { class: 'muted' }, t('cov.variantsSub')),
+      // la carátula que tiene ahora el juego
+      const current = h('div', { class: 'var-current' }, h('div', { class: 'var-cur-img' }, h('i', { class: 'var-spin' })), h('div', {}, h('b', {}, t('cov.current')), h('p', { class: 'muted small' }, t('cov.currentSub'))));
+      App.art(titleId).then((art) => {
+        const holder = current.firstChild;
+        if (art && art.cover) holder.replaceChildren(h('img', { src: art.cover, alt: '' }));
+        else { holder.replaceChildren(icon('image')); current.querySelector('p').textContent = t('cov.currentNone'); }
+      }).catch(() => current.firstChild.replaceChildren(icon('image')));
+      return h('div', { class: 'var-sheet' }, h('h2', {}, t('cov.variantsTitle', { name })), h('p', { class: 'muted' }, t('cov.variantsSub')), current,
         h('div', { class: 'toolbar var-search' }, h('div', { class: 'search' }, icon('search'), q), h('button', { class: 'btn', onclick: doSearch }, t('cov.search')), own),
         results, titleLine, grid, status,
         h('details', { class: 'var-tips' }, h('summary', {}, t('cov.tipsTitle')), h('ul', {}, ...['cov.tip1', 'cov.tip2', 'cov.tip3', 'cov.tip4'].map((k) => h('li', {}, t(k))))),

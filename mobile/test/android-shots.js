@@ -303,6 +303,9 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   await page.evaluate(() => document.querySelector('.about-card').scrollIntoView());
   await sleep(400);
   await page.screenshot({ path: path.join(outDir, '18b-acerca-pc.png') });
+  await page.evaluate(() => App.go('perf'));
+  await sleep(1800);
+  await page.screenshot({ path: path.join(outDir, '18c-rendimiento-pc.png') });
   // tableta en vertical y en horizontal
   for (const [w, hgt] of [[800, 1280], [1280, 800]]) {
     await appE.evaluate(({ BrowserWindow }, sz) => { BrowserWindow.getAllWindows()[0].setContentSize(sz[0], sz[1]); }, [w, hgt]);

@@ -15,7 +15,7 @@
     const dpr = window.devicePixelRatio || 1;
     const w = cv.clientWidth; const hgt = cv.clientHeight;
     if (!w || !hgt) return;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); }
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(hgt * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); }
     const c = cv.getContext('2d');
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, hgt);
@@ -156,19 +156,27 @@
     if (last) setTimeout(() => paint(last), 0);
     paintBenches();
 
-    return h('div', { class: 'perf' },
+    // sin juego: un aviso claro en lugar de cifras vacias
+    const idle = h('div', { class: 'perf-idle-msg' }, icon('pad'), h('div', {}, h('b', {}, t('perf.idleTitle')), h('p', { class: 'muted small' }, t('perf.idleBody'))),
+      h('button', { class: 'btn primary', onclick: () => App.go('games') }, icon('pad'), t('nav.games')));
+    const root = h('div', { class: 'perf' },
       App.pageHead(t('perf.title'), t('perf.sub'),
         App.isAndroid ? null : h('button', { class: 'btn ghost', onclick: () => call(api.perf.mini()) }, icon('chart'), t('perf.mini')),
         h('button', { class: 'btn ghost', onclick: overlaySheet }, icon('gear'), t('perf.ovBtn')),
         h('button', { class: 'btn ghost', onclick: () => { call(api.perf.reset()); App.toast(t('perf.resetDone')); } }, icon('refresh'), t('perf.reset'))),
       status,
-      h('div', { class: 'perf-top card' }, head, big),
-      tiles,
-      h('div', { class: 'card perf-graph' }, h('div', { class: 'pg-head' }, h('b', {}, t('perf.graph')), h('span', { class: 'muted small' }, t('perf.graphSub'))), cv),
-      h('div', { class: 'card' }, h('b', {}, t('perf.sensors')), temps, h('p', { class: 'muted small' }, t('perf.naWhy'))),
-      h('div', { class: 'card perf-patches' }, App.patchBox({ live: true })),
-      h('div', { class: 'card perf-bench' }, h('div', { class: 'pg-head' }, h('b', {}, t('perf.bench')), h('span', { class: 'grow' }), benchSecs, benchBtn), h('p', { class: 'muted small' }, t('perf.benchHelp')), benchList),
+      h('div', { class: 'perf-main' },
+        h('div', { class: 'perf-left' }, h('div', { class: 'perf-top card' }, head, big), idle, tiles),
+        h('div', { class: 'card perf-graph' }, h('div', { class: 'pg-head' }, h('b', {}, t('perf.graph')), h('span', { class: 'muted small' }, t('perf.graphSub'))), cv)),
+      h('div', { class: 'perf-lower' },
+        h('div', { class: 'card perf-sensors' }, h('b', {}, t('perf.sensors')), temps, h('p', { class: 'muted small' }, t('perf.naWhy'))),
+        h('div', { class: 'card perf-bench' }, h('div', { class: 'pg-head' }, h('b', {}, t('perf.bench')), h('span', { class: 'grow' }), benchSecs, benchBtn), h('p', { class: 'muted small' }, t('perf.benchHelp')), benchList),
+        h('div', { class: 'card perf-patches' }, App.patchBox({ live: true }))),
       h('p', { class: 'muted small' }, t('perf.credit')));
+    const setIdle = (p) => root.classList.toggle('is-idle', !p || !p.titleId);
+    listeners.add(setIdle);
+    setIdle(last);
+    return root;
   };
 
   /* ---------- Ventana flotante (solo PC): index.html#mini ---------- */
