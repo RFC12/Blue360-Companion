@@ -30,13 +30,38 @@
     try { data = await call(api.looks.notify()); } catch (err) { return App.errorBox(err); }
     const stage = h('div', { class: 'ntv' }, h('div', { class: 'ntv-screen' }));
     let audio = null;
-    const play = (skin) => {
-      const scr = stage.firstChild;
-      scr.replaceChildren(mockToast(skin));
-      scr.firstChild.classList.add('in');
+    const sound = (skin) => {
       if (audio) { audio.pause(); audio = null; }
       if (skin && skin.sound && skin.sound.kind === 'wav' && skin.sound.data) { audio = new Audio(`data:audio/wav;base64,${skin.sound.data}`); audio.volume = 0.6; audio.play().catch(() => {}); }
     };
+    // la escena completa: entra (el logo primero, despues la franja y el texto), se queda y sale, como en la tele
+    const animate = (scr, skin, pos = 'bottom-center') => {
+      const toast = mockToast(skin);
+      scr.dataset.pos = pos;
+      scr.replaceChildren(toast);
+      void toast.offsetWidth;
+      toast.classList.add('seq');
+      sound(skin);
+    };
+    const play = (skin) => {
+      animate(stage.firstChild, skin);
+      // en el telefono la tele de arriba puede quedar fuera de la vista: se abre en grande
+      if (window.innerWidth < 900) bigPreview(skin);
+    };
+    function bigPreview(skin) {
+      let pos = 'bottom-center';
+      App.sheet((close) => {
+        const scr = h('div', { class: 'ntv-screen big' });
+        const tv = h('div', { class: 'ntv' }, scr);
+        const posSel = h('div', { class: 'chips' }, ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'].map((k) =>
+          h('button', { class: 'chip' + (k === pos ? ' on' : ''), onclick: (e) => { pos = k; posSel.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.currentTarget)); animate(scr, skin, pos); } }, t(`np.${k}`))));
+        setTimeout(() => animate(scr, skin, pos), 120);
+        return h('div', { class: 'nsk-big' }, h('h2', {}, skin.name), h('p', { class: 'muted small' }, t('nsk.by', { who: skin.credit || '—' })), tv,
+          h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => animate(scr, skin, pos) }, icon('refresh'), t('nsk.replay')),
+            h('button', { class: 'btn ghost', onclick: close }, t('common.close'))),
+          h('p', { class: 'muted small' }, t('nsk.posHint')), posSel, h('p', { class: 'muted small' }, t('nsk.note')));
+      }, { onClose: () => { if (audio) { audio.pause(); audio = null; } } });
+    }
     const apply = async (skin) => {
       if (!(await App.needXbdm())) return;
       const ok = await App.confirm(skin ? t('nsk.applyQ', { name: skin.name }) : t('nsk.removeQ'), t('nsk.applyBody'), skin ? t('nsk.applyBtn') : t('nsk.removeBtn'));
@@ -74,7 +99,18 @@
         stage,
         h('p', { class: 'muted small' }, data.active ? t('nsk.now', { name: (data.list.find((x) => x.file.toLowerCase() === data.active.toLowerCase()) || { name: data.active }).name, slot: data.slot }) : t('nsk.none'))),
       h('div', { class: 'nsk-grid' }, cards),
+      h('div', { class: 'toolbar' }, h('button', { class: 'btn', onclick: importNotify }, icon('plus'), t('nsk.import'))),
+      h('p', { class: 'muted small' }, t('nsk.importHint')),
       h('p', { class: 'muted small' }, t('nsk.note')));
+    async function importNotify() {
+      try {
+        const f = await App.pickFileB64('.xex');
+        if (!f) return;
+        const r = await call(api.looks.importPack({ kind: 'avisos', ...f }));
+        App.toast(t('nsk.imported', { n: r.added }));
+        App.go('consola', 'avisos');
+      } catch (err) { if (!/cancel/i.test(err.message)) App.toast(err.message, true); }
+    }
     const first = data.list.find((x) => data.active && x.file.toLowerCase() === data.active.toLowerCase()) || data.list[0];
     if (first) setTimeout(() => play(first), 200);
     return root;
@@ -107,8 +143,20 @@
           return h('div', { class: 'lay-item' + (l.installed ? ' on' : '') }, h('div', { class: 'lay-ico' }, icon('flow')), h('div', { class: 'lay-txt' }, h('b', {}, l.name), h('small', { class: 'muted' }, l.rows > 1 ? t('lay.rows', { n: l.rows }) : t('lay.row'))), b);
         }))));
     return h('div', { class: 'looks' },
-      h('section', { class: 'card' }, h('h3', {}, t('lay.title')), h('p', { class: 'muted' }, t('lay.sub')), h('div', { class: 'toolbar' }, allBtn), status),
+      h('section', { class: 'card' }, h('h3', {}, t('lay.title')), h('p', { class: 'muted' }, t('lay.sub')),
+        h('div', { class: 'toolbar' }, allBtn, h('button', { class: 'btn', onclick: importLayout }, icon('plus'), t('lay.import'))), status),
       ...groups,
-      h('p', { class: 'muted small' }, t('lay.how')));
+      h('p', { class: 'muted small' }, t('lay.how')),
+      h('div', { class: 'callout' }, icon('info'), h('div', {}, h('b', {}, t('lay.pickT')), h('p', { class: 'small' }, t('lay.pickBody')),
+        h('div', { class: 'toolbar' }, h('button', { class: 'btn', onclick: () => App.restartAurora && App.restartAurora() }, icon('refresh'), t('home4.restartAurora'))))));
+    async function importLayout() {
+      try {
+        const f = await App.pickFileB64('.cfljson,.json');
+        if (!f) return;
+        await call(api.looks.importPack({ kind: 'layouts', ...f }));
+        App.toast(t('lay.imported'));
+        App.go('consola', 'layouts');
+      } catch (err) { App.toast(err.message, true); }
+    }
   };
 })();

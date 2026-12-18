@@ -1098,18 +1098,43 @@ const NOTIFY_INFO = {
   'HalloweenNotify.xex': { name: 'Halloween', credit: 'IntenseMods' },
 };
 let notifyCache = null;
+// paquetes: los incluidos en la app y los que importa el usuario (en la carpeta de datos de la app)
+const userPacks = (kind) => path.join(dataDir(), 'paquetes', kind);
+const packFiles = (kind, re) => [[path.join(PACKS, kind), false], [userPacks(kind), true]].flatMap(([dir, mine]) =>
+  (fss.existsSync(dir) ? fss.readdirSync(dir).filter((f) => re.test(f)) : []).map((file) => ({ file, src: path.join(dir, file), mine })));
 function notifyPack() {
   if (notifyCache) return notifyCache;
-  const dir = path.join(PACKS, 'avisos');
-  const files = fss.existsSync(dir) ? fss.readdirSync(dir).filter((f) => /\.xex$/i.test(f)).sort() : [];
-  notifyCache = files.map((file) => {
+  const files = packFiles('avisos', /\.xex$/i).sort((a, b) => a.mine - b.mine || a.file.localeCompare(b.file));
+  notifyCache = files.map(({ file, src, mine }) => {
     let info = null;
-    try { info = notifySkin.inspect(fss.readFileSync(path.join(dir, file))); } catch (e) { info = { error: e.message, images: {}, colors: [] }; }
-    const meta = NOTIFY_INFO[file] || { name: file.replace(/\.xex$/i, ''), credit: info.author || '' };
-    return { file, name: meta.name, credit: meta.credit, size: info.size, scene: info.scene, accent: info.accent, colors: info.colors, images: info.images, sound: info.sound ? { kind: info.sound.kind, data: info.sound.kind === 'wav' ? info.sound.data : null } : null };
+    try { info = notifySkin.inspect(fss.readFileSync(src)); } catch (e) { info = { error: e.message, images: {}, colors: [] }; }
+    const meta = NOTIFY_INFO[file] || { name: file.replace(/\.xex$/i, ''), credit: info.author || (mine ? 'tuyo' : '') };
+    return { file, src, mine, name: meta.name, credit: meta.credit, size: info.size, scene: info.scene, accent: info.accent, colors: info.colors, images: info.images, sound: info.sound ? { kind: info.sound.kind, data: info.sound.kind === 'wav' ? info.sound.data : null } : null };
   });
   return notifyCache;
 }
+/** Importa un plugin de avisos (.xex) o un layout (.cfljson) propio: { kind, name, data (base64) }. */
+handle('packs:import', async ({ kind, name, data } = {}) => {
+  const k = kind === 'layouts' ? 'layouts' : 'avisos';
+  const buf = Buffer.from(String(data || ''), 'base64');
+  if (!buf.length || buf.length > 8 * 1024 * 1024) throw new Error('Archivo vacío o demasiado grande (máximo 8 MB)');
+  // nombre valido para FATX (42 caracteres, sin caracteres raros)
+  const ext = k === 'layouts' ? '.cfljson' : '.xex';
+  const stem = String(name || 'mio').replace(/\.(xex|cfljson)$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .()-]/g, '').trim().slice(0, 42 - ext.length) || 'mio';
+  if (k === 'avisos') {
+    if (buf.readUInt32BE(0) !== 0x58455832) throw new Error('No es un plugin de Xbox 360 (.xex)');
+    const info = notifySkin.inspect(buf);
+    if (!info || (!info.scene && !(info.images && Object.keys(info.images).length))) throw new Error('Este .xex no parece un plugin de avisos (no tiene su escena ni imágenes)');
+  } else {
+    let j = null;
+    try { j = JSON.parse(buf.toString('utf8').replace(/^\uFEFF/, '')); } catch (_) { j = null; }
+    if (!j || !Array.isArray(j.modes)) throw new Error('No es un layout de Aurora (.cfljson)');
+  }
+  await fs.mkdir(userPacks(k), { recursive: true });
+  await fs.writeFile(path.join(userPacks(k), stem + ext), buf);
+  notifyCache = null;
+  return { added: 1, file: stem + ext };
+});
 /** Paquete de avisos incluido en la app y cual esta puesto en la consola. */
 handle('notifySkins:list', async () => {
   const list = notifyPack();
@@ -1133,7 +1158,7 @@ handle('notifySkins:apply', async ({ file = null } = {}) => {
   if (file) {
     const item = notifyPack().find((x) => x.file === file);
     if (!item) throw new Error('Ese diseño no está en la app');
-    const buf = fss.readFileSync(path.join(PACKS, 'avisos', file));
+    const buf = fss.readFileSync(item.src);
     await ftp.mkdir('/Hdd1/360Companion').catch(() => {});
     await ftp.mkdir(NOTIFY_FTP_DIR).catch(() => {});
     await ftp.upload(`${NOTIFY_FTP_DIR}/${file}`, buf);
@@ -1150,12 +1175,10 @@ handle('notifySkins:apply', async ({ file = null } = {}) => {
 /** Layouts de portadas de Aurora (Media/Layouts): los del paquete de la app y los que ya hay en la consola. */
 const layoutDir = async () => { const d = await auroraDir(); if (!d) throw new Error('No se encontró la carpeta de Aurora en la consola'); return `${d}/Media/Layouts`; };
 function layoutPack() {
-  const dir = path.join(PACKS, 'layouts');
-  if (!fss.existsSync(dir)) return [];
-  return fss.readdirSync(dir).filter((f) => /\.cfljson$/i.test(f)).sort((a, b) => a.localeCompare(b)).map((file) => {
+  return packFiles('layouts', /\.cfljson$/i).sort((a, b) => a.mine - b.mine || a.file.localeCompare(b.file)).map(({ file, src, mine }) => {
     let info = {}; let props = {}; let modes = 0;
-    try { const j = JSON.parse(fss.readFileSync(path.join(dir, file), 'utf8').replace(/^\uFEFF/, '')); info = j.info || {}; props = j.properties || {}; modes = (j.modes || []).length; } catch (_) {}
-    return { file, name: info.name || file.replace(/\.cfljson$/i, ''), author: info.author || '', rows: props.rows || 1, modes };
+    try { const j = JSON.parse(fss.readFileSync(src, 'utf8').replace(/^\uFEFF/, '')); info = j.info || {}; props = j.properties || {}; modes = (j.modes || []).length; } catch (_) {}
+    return { file, src, mine, name: info.name || file.replace(/\.cfljson$/i, ''), author: info.author || '', rows: props.rows || 1, modes };
   });
 }
 handle('layouts:list', async () => {
@@ -1173,7 +1196,7 @@ handle('layouts:install', async ({ files = null } = {}) => {
   const want = files ? all.filter((l) => files.includes(l.file)) : all;
   let done = 0;
   for (const l of want) {
-    const buf = fss.readFileSync(path.join(PACKS, 'layouts', l.file));
+    const buf = fss.readFileSync(l.src);
     await ftp.upload(`${dir}/${l.file}`, buf);
     done++;
     send('layouts:progress', { done, total: want.length, name: l.name });

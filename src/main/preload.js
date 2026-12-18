@@ -67,7 +67,7 @@ contextBridge.exposeInMainWorld('companion', {
     unpair: (d) => call('link:unpair', d), discover: () => call('link:discover'), qr: () => call('link:qr'), pairUri: (u) => call('link:pairUri', u), mode: (m) => call('link:mode', m), emit: (type, data) => call('link:emit', { type, data }),
     onEvent: (f) => on('link:event', f), onStatus: (f) => on('link:status', f),
   },
-  looks: { notify: () => call('notifySkins:list'), applyNotify: (o) => call('notifySkins:apply', o), layouts: () => call('layouts:list'), installLayouts: (o) => call('layouts:install', o), onLayouts: (f) => on('layouts:progress', f) },
+  looks: { importPack: (o) => call('packs:import', o), notify: () => call('notifySkins:list'), applyNotify: (o) => call('notifySkins:apply', o), layouts: () => call('layouts:list'), installLayouts: (o) => call('layouts:install', o), onLayouts: (f) => on('layouts:progress', f) },
   profile: { list: () => call('profile:list'), game: (o) => call('profile:game', o) },
   trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t), loaded: (t) => call('trainers:loaded', t), installAll: (o) => call('trainers:installAll', o), cancelAll: () => call('trainers:cancelAll'), onBulk: (f) => on('trainersBulk', f) },
   achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },

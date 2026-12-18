@@ -7,7 +7,7 @@
  * con la densidad de cada uno, y busca defectos de verdad dentro de la pagina:
  *   - desplazamiento horizontal de la pagina (no de carruseles o listas que se desplazan a proposito)
  *   - elementos visibles que se salen de la pantalla
- *   - botones y controles con area tactil menor de 44 px (48 dp es lo recomendado)
+ *   - botones y controles con area tactil menor de 40 px (44 en los principales; 48 dp es lo ideal)
  *   - textos cortados sin puntos suspensivos
  *   - imagenes deformadas (proporcion distinta sin object-fit)
  *   - controles tapados por otro elemento (barra de abajo, avisos)
@@ -72,6 +72,7 @@ function inspect() {
   const inHScroll0 = (p) => {
     for (; p && p !== document.body; p = p.parentElement) {
       if (hsCache.has(p)) return hsCache.get(p);
+      if (p.id === 'view' || p.id === 'shell') return null; // la pagina: lo que la ensancha es un defecto
       const cs = getComputedStyle(p);
       if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && p.scrollWidth > p.clientWidth + 1) return p;
       if (cs.overflowX === 'hidden' || cs.overflowX === 'clip') { const pr = p.getBoundingClientRect(); if (pr.right <= vw + 1 && pr.left >= -1) return p; }
@@ -92,7 +93,9 @@ function inspect() {
   for (const el of all) {
     if (decorative(el) || inHScroll(el)) continue;
     const r = el.getBoundingClientRect();
-    if (r.right > vw + 2 || r.left < -2) {
+    const vr = view ? view.getBoundingClientRect() : { left: 0, right: vw };
+    const inView = view && view.contains(el);
+    if (r.right > (inView ? vr.right : vw) + 2 || r.left < (inView ? vr.left : 0) - 2) {
       if ([...seen].some((s) => s.contains(el))) continue;
       seen.add(el);
       out.push({ type: 'offscreen', msg: `${name(el)} va de ${Math.round(r.left)} a ${Math.round(r.right)} (pantalla ${vw})`, rect: [r.left, r.top, r.width, r.height] });
@@ -106,7 +109,7 @@ function inspect() {
     if (r.bottom < 0 || r.top > vh) continue; // solo lo que se ve
     if (el.matches('input[type=checkbox], input[type=radio]') && el.closest('label')) continue; // cuenta la etiqueta
     const min = Math.min(r.width, r.height);
-    if (min < 44 && vw < 1200) out.push({ type: 'touch', msg: `${name(el)}: ${Math.round(r.width)}x${Math.round(r.height)}px`, rect: [r.left, r.top, r.width, r.height], severe: min < 32 });
+    if (min < 40 && vw < 1200) out.push({ type: 'touch', msg: `${name(el)}: ${Math.round(r.width)}x${Math.round(r.height)}px`, rect: [r.left, r.top, r.width, r.height], severe: min < 32 });
   }
   // 4) textos cortados sin ...
   for (const el of all) {

@@ -110,3 +110,31 @@
 .pt-clash { display: flex; align-items: center; gap: 6px; color: var(--warn); }
 .pt-clash svg { width: 14px; height: 14px; flex: none; }
 .pt-item > div { flex: 1; min-width: 0; }
+
+/* Avisos: escena completa (entra, se queda, sale) y posicion en la tele */
+.ntv-screen.big { aspect-ratio: 16 / 9; max-height: none; border-radius: 10px; background: radial-gradient(120% 120% at 50% 0%, #1d2a1b, #070a07 70%); padding: 14px; }
+.ntv-screen[data-pos^="top"] { align-items: flex-start; padding-top: 14px; }
+.ntv-screen[data-pos$="left"] { justify-content: flex-start; }
+.ntv-screen[data-pos$="right"] { justify-content: flex-end; }
+.ntoast.seq { animation: nseqIn .5s cubic-bezier(.2,.9,.3,1.2) both, nseqOut .45s ease-in 3.4s forwards; }
+.ntoast.seq .ntoast-logo { animation: nseqLogo .45s cubic-bezier(.2,.9,.3,1.4) both; }
+.ntoast.seq .ntoast-text { animation: nseqText .4s ease .25s both; }
+.ntv-screen[data-pos^="top"] .ntoast.seq { animation-name: nseqInTop, nseqOutTop; }
+@keyframes nseqIn { from { transform: translateY(46px) scaleX(.35); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes nseqOut { to { transform: translateY(46px) scale(.9); opacity: 0; } }
+@keyframes nseqInTop { from { transform: translateY(-46px) scaleX(.35); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes nseqOutTop { to { transform: translateY(-46px) scale(.9); opacity: 0; } }
+@keyframes nseqLogo { from { transform: scale(.2) rotate(-90deg); } to { transform: none; } }
+@keyframes nseqText { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+.nsk-big { display: grid; gap: 12px; } .nsk-big h2 { margin: 0; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .ntoast.seq, .ntoast.seq * { animation-duration: .01s !important; } }
+
+/* DashLaunch: las rutas no ensanchan la pagina en pantallas estrechas */
+@media (max-width: 900px) {
+  .path-field { min-width: 0; width: 100%; flex-wrap: wrap; }
+  .path-field input { flex: 1 1 160px; width: auto; min-width: 0; }
+}
+/* colores de los temas de la tienda: se pueden tocar */
+.android .swatch { width: 32px; height: 32px; }
+.android #updateBadge { min-height: var(--touch); }
+.android .tabs button, .android .subpivot button { min-height: 40px; }

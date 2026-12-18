@@ -992,12 +992,18 @@ Object.assign(window.I18N.en, {
 Object.assign(window.I18N.es, {
   'pt.liveTip': 'Poner o quitar este parche ahora, con el juego en marcha', 'pt.liveOn': 'Puesto', 'pt.liveOff': 'Quitado', 'pt.restartOnly': 'Al reiniciar', 'pt.restartOnlyTip': 'Este parche solo se puede poner o quitar al abrir el juego: cambiarlo en marcha puede dejar el juego parado.',
   'pt.clash': 'No se puede junto con: {list}', 'pt.liveDoneOn': '«{name}» puesto en el juego', 'pt.liveDoneOff': '«{name}» quitado del juego',
+  'nsk.replay': 'Ver otra vez', 'nsk.posHint': 'Dónde sale en la tele:', 'nsk.import': 'Importar un plugin de avisos (.xex)', 'nsk.importHint': 'Los que importes quedan en la app junto a los incluidos y se ponen igual (con copia de launch.ini).', 'nsk.imported': 'Plugin de avisos añadido',
+  'lay.import': 'Importar un layout (.cfljson)', 'lay.imported': 'Layout añadido: cópialo a Aurora con su botón', 'lay.pickT': 'Elegir el layout que se usa',
+  'lay.pickBody': 'El layout activo se elige en Aurora (Ajustes > Portadas > Layout). Aurora lo guarda con un identificador propio que la app no puede calcular sin riesgo de dejar Aurora sin layout, así que no lo cambia sola. Después de copiar, reinicia Aurora para que aparezcan en su lista.',
   'nav.more': 'Más', 'more.settingsSub': 'Tema, idioma, enlace y app', 'more.patreonSub': 'Apoya el proyecto',
   'back.again': 'Vuelve a tocar atrás para salir', 'back.busy': 'Hay una transferencia en curso: espera a que termine o cancélala',
 });
 Object.assign(window.I18N.en, {
   'pt.liveTip': 'Turn this patch on or off now, while the game runs', 'pt.liveOn': 'On', 'pt.liveOff': 'Off', 'pt.restartOnly': 'On restart', 'pt.restartOnlyTip': 'This patch can only be turned on or off when the game starts: changing it while running can freeze the game.',
   'pt.clash': 'Cannot be used with: {list}', 'pt.liveDoneOn': '«{name}» turned on in the game', 'pt.liveDoneOff': '«{name}» turned off in the game',
+  'nsk.replay': 'Play again', 'nsk.posHint': 'Where it shows on the TV:', 'nsk.import': 'Import a notification plugin (.xex)', 'nsk.importHint': 'Imported ones stay in the app next to the included ones and are applied the same way (with a launch.ini backup).', 'nsk.imported': 'Notification plugin added',
+  'lay.import': 'Import a layout (.cfljson)', 'lay.imported': 'Layout added: copy it to Aurora with its button', 'lay.pickT': 'Choosing the layout in use',
+  'lay.pickBody': 'The active layout is picked in Aurora (Settings > Covers > Layout). Aurora stores it with its own identifier that the app cannot compute without risking leaving Aurora with no layout, so it does not change it. After copying, restart Aurora so they show in its list.',
   'nav.more': 'More', 'more.settingsSub': 'Theme, language, link and app', 'more.patreonSub': 'Support the project',
   'back.again': 'Press back again to exit', 'back.busy': 'A transfer is running: wait for it to finish or cancel it',
 });

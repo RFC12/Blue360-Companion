@@ -139,6 +139,22 @@
     return close;
   };
 
+  /** Elegir un archivo del equipo (PC o Android) y leerlo: { name, data (base64) } o null si se cancela. */
+  App.pickFileB64 = (accept) => new Promise((resolve) => {
+    const input = h('input', { type: 'file', accept, style: 'display:none' });
+    input.onchange = () => {
+      const f = input.files && input.files[0];
+      input.remove();
+      if (!f) { resolve(null); return; }
+      const rd = new FileReader();
+      rd.onload = () => resolve({ name: f.name, data: String(rd.result).replace(/^data:[^,]*,/, '') });
+      rd.onerror = () => resolve(null);
+      rd.readAsDataURL(f);
+    };
+    document.body.append(input);
+    input.click();
+  });
+
   /* ---------- Menu contextual ---------- */
   App.menu = (x, y, items) => {
     const m = $('#ctx');
