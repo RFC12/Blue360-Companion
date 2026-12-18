@@ -12,6 +12,91 @@
     statusP.catch(() => { statusAt = 0; });
     return statusP;
   };
+  /** Nota sobre 100 -> estrellas (de 0 a 5, en medias). */
+  const stars = (score) => {
+    const v = Math.round((score / 20) * 2) / 2;
+    return h('span', { class: 'stars', 'aria-label': `${v} / 5` }, ...[0, 1, 2, 3, 4].map((k) => h('i', { class: v >= k + 1 ? 'f' : v >= k + 0.5 ? 'h' : '' })));
+  };
+  /** Fondo difuminado barato: la portada reducida a 24x16 en un canvas y estirada (sin filter: blur). */
+  function blurBg(bg, cover) {
+    const im = new Image();
+    im.onload = () => {
+      const wide = im.naturalWidth > im.naturalHeight * 1.15;
+      const c = document.createElement('canvas'); c.width = 24; c.height = 16;
+      const x = c.getContext('2d'); x.filter = 'brightness(0.5) saturate(1.2)';
+      x.drawImage(im, wide ? im.naturalWidth / 2 : 0, 0, wide ? im.naturalWidth / 2 : im.naturalWidth, im.naturalHeight, 0, 0, 24, 16);
+      try { bg.style.backgroundImage = `url("${c.toDataURL()}")`; bg.classList.remove('raw'); } catch (_) { bg.style.backgroundImage = `url("${cover}")`; bg.classList.add('raw'); }
+    };
+    im.src = cover;
+  }
+  /**
+   * Destacado del inicio: el juego en marcha o, si no hay, va cambiando entre juegos de tu biblioteca con su resumen,
+   * generos, ano y nota de la critica (Wikidata / Wikipedia; se guardan en el equipo).
+   */
+  App.spotlight = (games, playing) => {
+    const spot = h('div', { class: 'home-spot' });
+    if (!games.length) return spot;
+    const bg = h('div', { class: 'spot-bg', 'aria-hidden': 'true' });
+    const coverBox = h('button', { class: 'spot-cover' });
+    const kicker = h('span', { class: 'spot-kicker' });
+    const name = h('b', { class: 'spot-name' });
+    const meta = h('div', { class: 'spot-meta' });
+    const summary = h('p', { class: 'spot-sum' });
+    const openBtn = h('button', { class: 'btn primary small' });
+    const nextBtn = h('button', { class: 'icon-btn spot-next', 'aria-label': t('common.next'), title: t('common.next') }, icon('fwd'));
+    const copy = h('div', { class: 'spot-copy' }, kicker, name, meta, summary, h('div', { class: 'spot-btns' }, openBtn, playing ? null : nextBtn));
+    spot.append(bg, coverBox, copy);
+    // orden aleatorio, primero los que tienen nombre oficial (mas facil encontrar su ficha)
+    const pool = games.slice().sort(() => Math.random() - 0.5).sort((a, b) => Number(!!b.officialName) - Number(!!a.officialName));
+    let idx = 0; let timer = null; let token = 0;
+    const show = (g, isPlaying) => {
+      const my = ++token;
+      spot.classList.add('swap');
+      setTimeout(() => {
+        if (my !== token) return;
+        const title = g.officialName || g.name || g.titleId;
+        coverBox.replaceChildren(App.coverEl(g));
+        coverBox.onclick = () => App.go('games', { open: g.path });
+        coverBox.setAttribute('aria-label', title);
+        kicker.textContent = isPlaying ? t('play.now') : t('home3.featured');
+        name.textContent = title;
+        meta.replaceChildren(h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)));
+        summary.textContent = '';
+        summary.classList.add('loading');
+        openBtn.replaceChildren(icon(isPlaying ? 'chart' : 'play'), t('home3.open'));
+        openBtn.onclick = () => App.go('games', { open: g.path });
+        spot.classList.remove('swap');
+        if (App.perfTier !== 'low') App.art(g.titleId).then((a) => { if (my === token && a && a.cover) blurBg(bg, a.cover); }).catch(() => {});
+        App.call(App.api.art.info({ titleId: g.titleId, name: title })).then((info) => {
+          if (my !== token) return;
+          summary.classList.remove('loading');
+          if (!info) { summary.textContent = t('home3.noInfo'); return; }
+          const bits = [];
+          if (info.score) bits.push(h('span', { class: 'spot-score', title: `${info.score.by}: ${info.score.raw}` }, stars(info.score.score), h('b', {}, String(info.score.score)), h('small', {}, info.score.by)));
+          (info.genres || []).slice(0, 3).forEach((gen) => bits.push(h('span', { class: 'chip-g' }, gen.charAt(0).toUpperCase() + gen.slice(1))));
+          if (info.year) bits.push(h('span', { class: 'chip-g' }, String(info.year)));
+          if (info.developers && info.developers[0]) bits.push(h('span', { class: 'muted small' }, info.developers[0]));
+          meta.append(...bits);
+          summary.textContent = info.summary || '';
+        }).catch(() => { if (my === token) { summary.classList.remove('loading'); summary.textContent = ''; } });
+      }, spot.childElementCount && name.textContent ? 260 : 0);
+    };
+    const next = () => { idx = (idx + 1) % pool.length; show(pool[idx], false); };
+    nextBtn.onclick = () => { next(); restart(); };
+    const restart = () => {
+      clearInterval(timer);
+      if (playing || pool.length < 2) return;
+      timer = setInterval(() => {
+        if (!spot.isConnected) { clearInterval(timer); return; }
+        if (document.hidden || spot.matches(':hover')) return;
+        next();
+      }, App.perfTier === 'low' ? 22000 : 14000);
+    };
+    if (playing) show(playing, true); else show(pool[0], false);
+    restart();
+    return spot;
+  };
+
   App.views.home = async () => {
     App.dropTarget = { text: t('installer.dropText'), onDrop: (paths) => App.go('install', { paths }) };
     const lib = await call(api.library.get()).catch(() => ({ items: [] }));
@@ -23,8 +108,6 @@
 
     const playing = App.state.live && App.state.live.running && !App.state.live.running.isDash ? App.state.live.running : null;
     const pick = playing ? (games.find((g) => (g.titleId || '').toUpperCase() === String(playing.titleId || '').toUpperCase()) || null) : null;
-    // destacado: el juego en marcha o uno al azar de la biblioteca (con portada si se puede)
-    const feat = pick || games[Math.floor(Math.random() * Math.max(1, games.length))] || null;
 
     const dot = (on, label, id) => h('span', { class: 'hs' + (on ? ' on' : ''), id }, h('i'), label);
     const status = h('div', { class: 'home-status' },
@@ -38,30 +121,7 @@
       act('bolt', t('mnt.tile'), () => App.maintenance()),
       act('power', t('pw.short'), () => App.powerSheet()));
 
-    const spot = h('div', { class: 'home-spot' });
-    if (feat) {
-      const bg = h('div', { class: 'spot-bg', 'aria-hidden': 'true' });
-      const cov = App.coverEl(feat);
-      spot.append(bg, h('button', { class: 'spot-cover', onclick: () => App.go('games', { open: feat.path }), 'aria-label': feat.officialName || feat.name }, cov),
-        h('div', { class: 'spot-copy' },
-          h('span', { class: 'spot-kicker' }, pick ? t('play.now') : t('home3.featured')),
-          h('b', {}, feat.officialName || feat.name || feat.titleId),
-          h('span', { class: 'muted small' }, [App.kindLabel(feat.kind), feat.titleId].filter(Boolean).join(' · ')),
-          h('div', { class: 'spot-btns' },
-            h('button', { class: 'btn primary small', onclick: () => App.go('games', { open: feat.path }) }, icon(pick ? 'chart' : 'play'), pick ? t('home3.details') : t('home3.open')))));
-      // fondo difuminado barato: la portada reducida a 24x16 en un canvas y estirada (sin filter: blur, que en moviles es caro)
-      if (App.perfTier !== 'low') App.art(feat.titleId).then((a) => {
-        if (!a || !a.cover) return;
-        const im = new Image();
-        im.onload = () => {
-          const c = document.createElement('canvas'); c.width = 24; c.height = 16;
-          const x = c.getContext('2d'); x.filter = 'brightness(0.5) saturate(1.2)';
-          x.drawImage(im, im.naturalWidth > im.naturalHeight * 1.15 ? im.naturalWidth / 2 : 0, 0, im.naturalWidth > im.naturalHeight * 1.15 ? im.naturalWidth / 2 : im.naturalWidth, im.naturalHeight, 0, 0, 24, 16);
-          try { bg.style.backgroundImage = `url("${c.toDataURL()}")`; } catch (_) { bg.style.backgroundImage = `url("${a.cover}")`; bg.classList.add('raw'); }
-        };
-        im.src = a.cover;
-      }).catch(() => {});
-    }
+    const spot = App.spotlight(games, pick);
 
     const top = h('section', { class: 'home-top' },
       h('div', { class: 'home-main' },

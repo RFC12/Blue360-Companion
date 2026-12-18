@@ -236,6 +236,7 @@
           h('span', { class: `badge ${g.kind}` }, App.kindLabel(g.kind)),
           h('h2', {}, title(g)),
           g.officialName && g.name && g.officialName !== g.name ? h('p', { class: 'muted' }, g.name) : null,
+          App.isApp(g) ? null : infoBox(g),
           h('dl', {},
             h('dt', {}, 'TitleID'), h('dd', { class: 'mono' }, g.titleId || '—'),
             h('dt', {}, t('games.path')), h('dd', { class: 'mono' }, g.path),
@@ -252,6 +253,23 @@
             h('span', { class: 'grow' }),
             h('button', { class: 'btn ghost', onclick: close }, t('common.close')))));
     });
+  }
+
+  /** Ficha del juego en el detalle: nota, generos, ano, estudio y resumen (Wikidata / Wikipedia). */
+  function infoBox(g) {
+    const box = h('div', { class: 'game-info' }, h('p', { class: 'spot-sum loading' }));
+    call(api.art.info({ titleId: g.titleId, name: title(g) })).then((info) => {
+      if (!info) { box.remove(); return; }
+      const chips = h('div', { class: 'spot-meta' });
+      if (info.score) chips.append(h('span', { class: 'spot-score', title: `${info.score.by}: ${info.score.raw}` }, h('b', {}, String(info.score.score)), h('small', {}, info.score.by)));
+      (info.genres || []).slice(0, 3).forEach((x) => chips.append(h('span', { class: 'chip-g' }, x.charAt(0).toUpperCase() + x.slice(1))));
+      if (info.year) chips.append(h('span', { class: 'chip-g' }, String(info.year)));
+      [...(info.developers || []).slice(0, 1), ...(info.publishers || []).slice(0, 1)].filter((v, i, a) => a.indexOf(v) === i).forEach((x) => chips.append(h('span', { class: 'muted small' }, x)));
+      const sum = info.summary ? h('p', { class: 'spot-sum full' }, info.summary) : null;
+      const src = info.wiki ? h('a', { class: 'muted small', href: '#', onclick: (e) => { e.preventDefault(); api.app.open(info.wiki.url); } }, 'Wikipedia') : null;
+      box.replaceChildren(chips, sum, src);
+    }).catch(() => box.remove());
+    return box;
   }
 
   async function rootsSheet() {

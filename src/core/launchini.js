@@ -166,4 +166,54 @@ function setPluginEnabled(text, lineIndex, enabled) {
   return lines.map((x) => x.text + x.eol).join('');
 }
 
-module.exports = { listPlugins, patchForBlue360, setPluginEnabled, toFtpPath, isOurs, isConflict, MAX_SLOT };
+/**
+ * Pone un plugin "de la app" (p. ej. el diseno de avisos): si ya hay una linea (activa o comentada) cuyo valor cumple
+ * `match`, se cambia por la nueva ruta y se activa; si no, va en la primera ranura libre. Solo una linea de ese tipo.
+ * iniPath null: quita (comenta) la linea. Devuelve { text, changed, slot }.
+ */
+function setAppPlugin(text, match, iniPath) {
+  const lines = splitLines(text);
+  const eol = (lines.find((l) => l.eol) || { eol: '\r\n' }).eol || '\r\n';
+  let inPlugins = false; let hasPlugins = false;
+  const used = new Set(); const empty = new Set();
+  let mine = -1; let mineSlot = 0;
+  lines.forEach((l, i) => {
+    const sec = sectionOf(l.text);
+    if (sec !== null) { inPlugins = sec === 'plugins'; hasPlugins = hasPlugins || inPlugins; return; }
+    if (!inPlugins) return;
+    const commented = /^\s*[;#]/.test(l.text);
+    const p = pluginLine(commented ? l.text.replace(/^\s*[;#]+\s*/, '') : l.text);
+    if (!p || p.slot < 1 || p.slot > MAX_SLOT) return;
+    if (match.test(p.value)) { if (mine < 0 || !commented) { mine = i; mineSlot = p.slot; } return; }
+    if (commented) return;
+    if (p.value === '') empty.add(p.slot); else used.add(p.slot);
+  });
+  if (!iniPath) {
+    if (mine < 0 || /^\s*[;#]/.test(lines[mine].text)) return { text, changed: false, slot: 0 };
+    lines[mine].text = '; ' + lines[mine].text.trim();
+    return { text: lines.map((x) => x.text + x.eol).join(''), changed: true, slot: mineSlot };
+  }
+  if (mine >= 0) {
+    if (used.has(mineSlot)) { lines[mine].text = '; ' + lines[mine].text.replace(/^\s*[;#]+\s*/, '').trim(); mine = -1; } // su ranura la ocupa otro: se busca otra
+    else { lines[mine].text = `plugin${mineSlot} = ${iniPath}`; const out = lines.map((x) => x.text + x.eol).join(''); return { text: out, changed: out !== text, slot: mineSlot }; }
+  }
+  let slot = 0;
+  for (let i = 1; i <= MAX_SLOT; i++) if (!used.has(i)) { slot = i; break; }
+  if (!slot) throw new Error('launch.ini no tiene ranuras libres (plugin1 a plugin5 ocupados): desactiva un plugin en Consola > DashLaunch');
+  const newLine = `plugin${slot} = ${iniPath}`;
+  inPlugins = false;
+  let inserted = false;
+  for (const l of lines) {
+    const sec = sectionOf(l.text);
+    if (sec !== null) { inPlugins = sec === 'plugins'; continue; }
+    if (inPlugins && !inserted) { const p = pluginLine(l.text); if (p && p.slot === slot && p.value === '') { l.text = newLine; inserted = true; } }
+  }
+  let result = lines.map((x) => x.text + x.eol).join('');
+  if (!inserted) {
+    if (hasPlugins) result = result.replace(/(^|\r\n|\n|\r)(\s*\[plugins\]\s*)(\r\n|\n|\r|$)/i, (all, pre, head, e) => `${pre}${head}${e || eol}${newLine}${eol}`);
+    else { if (result.length && !/(\r\n|\n|\r)$/.test(result)) result += eol; result += `[Plugins]${eol}${newLine}${eol}`; }
+  }
+  return { text: result, changed: result !== text, slot };
+}
+
+module.exports = { listPlugins, patchForBlue360, setPluginEnabled, setAppPlugin, toFtpPath, isOurs, isConflict, MAX_SLOT };

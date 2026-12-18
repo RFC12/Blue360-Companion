@@ -335,6 +335,13 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
     await page.screenshot({ path: path.join(outDir, `19d-juegos-${m}-pc.png`) });
   }
   await page.evaluate(() => localStorage.setItem('games.view', 'grid'));
+  for (const [tab, shot] of [['avisos', '20-avisos-pc'], ['layouts', '20b-layouts-pc']]) {
+    await page.evaluate((x) => App.go('consola', x), tab);
+    await sleep(1800);
+    await page.screenshot({ path: path.join(outDir, `${shot}.png`) });
+    if (tab === 'avisos' && !(await page.evaluate(() => document.querySelectorAll('.nsk-card').length >= 5))) errors.push('Consola > Avisos no muestra los 5 disenos');
+    if (tab === 'layouts' && !(await page.evaluate(() => document.querySelectorAll('.lay-item').length >= 40))) errors.push('Consola > Layouts no muestra el paquete');
+  }
   // tableta en vertical y en horizontal
   for (const [w, hgt] of [[800, 1280], [1280, 800]]) {
     await appE.evaluate(({ BrowserWindow }, sz) => { BrowserWindow.getAllWindows()[0].setContentSize(sz[0], sz[1]); }, [w, hgt]);

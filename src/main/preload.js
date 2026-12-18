@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld('companion', {
     scan: () => call('library:scan'), cancel: () => call('library:cancel'),
     onItem: (f) => on('library:item', f), onStatus: (f) => on('library:status', f),
   },
-  art: { get: (tid) => call('art:get', tid), variants: (tid) => call('art:variants', tid), variant: (o) => call('art:variant', o), choose: (o) => call('art:choose', o), search: (q) => call('art:search', q), setCustom: (o) => call('art:setCustom', o), preferAurora: (t) => call('art:preferAurora', t), syncAurora: (o) => call('aurora:syncCovers', o), onUpdated: (f) => on('art:updated', f), onSync: (f) => on('aurora:coverSync', f) },
+  art: { get: (tid) => call('art:get', tid), variants: (tid) => call('art:variants', tid), variant: (o) => call('art:variant', o), choose: (o) => call('art:choose', o), search: (q) => call('art:search', q), setCustom: (o) => call('art:setCustom', o), preferAurora: (t) => call('art:preferAurora', t), info: (o) => call('game:info', o), syncAurora: (o) => call('aurora:syncCovers', o), onUpdated: (f) => on('art:updated', f), onSync: (f) => on('aurora:coverSync', f) },
   patches: { ids: () => call('patches:ids'), forGame: (o) => call('patches:forGame', o), verifyLive: () => call('patches:verifyLive'), applyLive: (o) => call('patches:applyLive', o), launchWith: (o) => call('patches:launchWith', o), undoLive: () => call('patches:undoLive'), copy: (o) => call('patches:copy', o), savePrefs: (o) => call('patches:savePrefs', o), auto: (t) => call('patches:auto', t), onProgress: (f) => on('patchProgress', f) },
   perf: { start: () => call('perf:start'), stop: () => call('perf:stop'), reset: () => call('perf:reset'), benchStart: (o) => call('perf:benchStart', o), benchStop: () => call('perf:benchStop'), benchList: () => call('perf:benchList'), benchCsv: (id) => call('perf:benchCsv', id), install: () => call('perf:installXenonFps'), mini: () => call('perf:mini'), on: (f) => on('perf', f), onBench: (f) => on('perf:bench', f) },
   link: {
@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('companion', {
     unpair: (d) => call('link:unpair', d), discover: () => call('link:discover'), qr: () => call('link:qr'), pairUri: (u) => call('link:pairUri', u), mode: (m) => call('link:mode', m), emit: (type, data) => call('link:emit', { type, data }),
     onEvent: (f) => on('link:event', f), onStatus: (f) => on('link:status', f),
   },
+  looks: { notify: () => call('notifySkins:list'), applyNotify: (o) => call('notifySkins:apply', o), layouts: () => call('layouts:list'), installLayouts: (o) => call('layouts:install', o), onLayouts: (f) => on('layouts:progress', f) },
   profile: { list: () => call('profile:list'), game: (o) => call('profile:game', o) },
   trainers: { list: (o) => call('trainers:list', o), forGame: (t) => call('trainers:forGame', t), install: (t) => call('trainers:install', t), remove: (t) => call('trainers:remove', t), loaded: (t) => call('trainers:loaded', t), installAll: (o) => call('trainers:installAll', o), cancelAll: () => call('trainers:cancelAll'), onBulk: (f) => on('trainersBulk', f) },
   achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },

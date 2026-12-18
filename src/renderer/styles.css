@@ -1619,3 +1619,64 @@ html.perf-low .spot-bg { display: none; }
 .gpu-block h4 { margin: 0; font-size: 14px; }
 .gpu-block p { margin: 0; }
 .gpu-block .btn { justify-self: start; }
+/* destacado que va cambiando, con ficha */
+.home-spot .spot-cover, .home-spot .spot-copy { transition: opacity .26s ease, transform .26s ease; }
+.home-spot.swap .spot-cover, .home-spot.swap .spot-copy { opacity: 0; transform: translateX(10px); }
+.spot-name { font-size: 20px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.spot-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
+.chip-g { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+.spot-score { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 6px; border-radius: 999px; background: color-mix(in srgb, #000 35%, transparent); }
+.spot-score b { font-size: 14px; color: #ffd35a; }
+.spot-score small { font-size: 11px; color: var(--muted); }
+.stars { display: inline-flex; gap: 1px; }
+.stars i { width: 12px; height: 12px; background: color-mix(in srgb, var(--text) 25%, transparent); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.stars i.f { background: #ffd35a; }
+.stars i.h { background: linear-gradient(90deg, #ffd35a 50%, color-mix(in srgb, var(--text) 25%, transparent) 50%); }
+.spot-sum { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; color: color-mix(in srgb, var(--text) 82%, transparent); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; max-width: 60ch; }
+.spot-sum.loading { min-height: 2.9em; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 8%, transparent), transparent); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 6px; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.spot-btns { align-items: center; }
+.spot-next { width: 34px; height: 34px; }
+.home-spot .spot-cover { align-self: center; }
+@media (max-width: 760px) { .spot-sum { -webkit-line-clamp: 2; font-size: 12.5px; } .spot-name { font-size: 16px; } .chip-g { font-size: 11px; } }
+html.perf-low .home-spot .spot-cover, html.perf-low .home-spot .spot-copy { transition: none; }
+@media (prefers-reduced-motion: reduce) { .home-spot .spot-cover, .home-spot .spot-copy { transition: none; } .spot-sum.loading { animation: none; } }
+.game-info { display: grid; gap: 6px; margin: 4px 0 10px; }
+.game-info .spot-sum.full { -webkit-line-clamp: 5; max-width: none; }
+/* Avisos de la tele */
+.ntv { margin: 12px 0 6px; padding: 18px; border-radius: 14px; background: radial-gradient(120% 140% at 30% 0%, #233a1f, #0b100b 70%); border: 1px solid var(--line); }
+.ntv-screen { position: relative; aspect-ratio: 16 / 6; max-height: 210px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; overflow: hidden; }
+.ntoast { position: relative; display: flex; align-items: center; gap: 12px; width: min(420px, 92%); height: 64px; padding: 0 14px 0 8px; border-radius: 32px; color: #fff; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 55%, #fff 10%), color-mix(in srgb, var(--acc) 70%, #000 45%)); box-shadow: 0 10px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.35); border: 2px solid color-mix(in srgb, var(--acc) 80%, #fff 20%); }
+.ntoast.has-bg { background: var(--bgimg) center / cover, #111; }
+.ntoast.has-bg::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.15), rgba(0,0,0,.55)); }
+.ntoast > * { position: relative; }
+.ntoast-logo { width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff, #cfd6cf 45%, #8a958a); box-shadow: inset 0 -3px 6px rgba(0,0,0,.35); overflow: hidden; }
+.ntoast-logo img { width: 100%; height: 100%; object-fit: contain; }
+.ntoast-orb { width: 60%; height: 60%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--acc) 60%, #fff), var(--acc)); }
+.ntoast-text { display: grid; min-width: 0; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.ntoast-text b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ntoast-text small { font-size: 12px; opacity: .85; }
+.ntoast-icon { margin-left: auto; width: 40px; height: 40px; object-fit: contain; }
+.ntoast.in { animation: ntoastIn .55s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes ntoastIn { from { transform: translateY(40px) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.nsk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 12px 0; }
+.nsk-card { display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.nsk-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.nsk-prev { padding: 14px 8px; border: 0; border-radius: 10px; background: #0c120c; display: grid; place-items: center; cursor: pointer; }
+.nsk-prev .ntoast { width: 100%; height: 52px; border-radius: 26px; }
+.nsk-prev .ntoast-logo { width: 38px; height: 38px; }
+.nsk-body { display: grid; gap: 6px; }
+.nsk-title { display: flex; align-items: center; gap: 8px; }
+.nsk-sw { display: flex; gap: 4px; } .nsk-sw i { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.15); }
+.nsk-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.nsk-btns { display: flex; gap: 8px; margin-top: 4px; }
+/* Layouts */
+.lay-group h4 { margin: 14px 0 8px; font-size: 14px; }
+.lay-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.lay-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.lay-item.on { opacity: .75; }
+.lay-ico { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); flex: none; }
+.lay-ico svg { width: 16px; height: 16px; }
+.lay-txt { display: grid; min-width: 0; flex: 1; } .lay-txt b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lay-txt small { font-size: 11.5px; }
+@media (prefers-reduced-motion: reduce) { .ntoast.in { animation: none; } }

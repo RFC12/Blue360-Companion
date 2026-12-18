@@ -397,6 +397,14 @@ handle('library:scan', async () => {
   return { items, roots, cancelled: scanCancel };
 });
 handle('art:get', (tid) => art.get(tid, { files: P.name === 'android' }));
+/* Ficha del juego (resumen, generos, nota de la critica) desde Wikidata/Wikipedia, guardada por TitleID */
+const { GameInfo } = require('../core/gameinfo');
+const gameInfo = new GameInfo(path.join(dataDir(), 'fichas'));
+handle('game:info', ({ titleId = null, name = '' } = {}) => {
+  const lang = ['es', 'en', 'pt', 'fr'].includes(loadSettings().lang) ? loadSettings().lang : 'es';
+  if (!name && !titleId) return null;
+  return gameInfo.get({ titleId: titleId ? String(titleId).toUpperCase() : null, name, lang });
+});
 const okTid = (tid) => { if (!/^[0-9A-F]{8}$/i.test(tid || '')) throw new Error('TitleID no valido'); return tid.toUpperCase(); };
 handle('art:variants', (tid) => art.variants(okTid(tid)));
 handle('art:variant', ({ id, size }) => art.variant(id, size));
@@ -660,6 +668,105 @@ async function auroraDir() {
   const ini = await activeIni();
   return catalog.findAurora(ftp, ini ? [ini.text] : []);
 }
+/* ---------- Diseno de los avisos de la consola (plugins de DashLaunch) y layouts de Aurora ---------- */
+const notifySkin = require('../core/notifyskin');
+const launchIni = require('../core/launchini');
+const PACKS = path.join(__dirname, '..', '..', 'data', 'packs');
+const NOTIFY_FTP_DIR = '/Hdd1/360Companion/Avisos';
+const NOTIFY_INI_DIR = 'Hdd:\\360Companion\\Avisos';
+const NOTIFY_RE = /360Companion[\\/]Avisos[\\/]/i;
+const NOTIFY_INFO = {
+  'Notify.xex': { name: 'Azul eléctrico', credit: 'fullbanner' },
+  'Notify2.xex': { name: 'Notify 2', credit: 'fullbanner' },
+  'Beats.xex': { name: 'Beats', credit: 'its Decay (Full Banner)' },
+  'weed.xex': { name: 'Hoja verde', credit: 'its Decay (Full Banner)' },
+  'HalloweenNotify.xex': { name: 'Halloween', credit: 'IntenseMods' },
+};
+let notifyCache = null;
+function notifyPack() {
+  if (notifyCache) return notifyCache;
+  const dir = path.join(PACKS, 'avisos');
+  const files = fss.existsSync(dir) ? fss.readdirSync(dir).filter((f) => /\.xex$/i.test(f)).sort() : [];
+  notifyCache = files.map((file) => {
+    let info = null;
+    try { info = notifySkin.inspect(fss.readFileSync(path.join(dir, file))); } catch (e) { info = { error: e.message, images: {}, colors: [] }; }
+    const meta = NOTIFY_INFO[file] || { name: file.replace(/\.xex$/i, ''), credit: info.author || '' };
+    return { file, name: meta.name, credit: meta.credit, size: info.size, scene: info.scene, accent: info.accent, colors: info.colors, images: info.images, sound: info.sound ? { kind: info.sound.kind, data: info.sound.kind === 'wav' ? info.sound.data : null } : null };
+  });
+  return notifyCache;
+}
+/** Paquete de avisos incluido en la app y cual esta puesto en la consola. */
+handle('notifySkins:list', async () => {
+  const list = notifyPack();
+  let active = null; let slot = 0; let iniPath = null;
+  if (ftp.target) {
+    const ini = await activeIni().catch(() => null);
+    if (ini) {
+      iniPath = ini.path;
+      const p = launchIni.listPlugins(ini.text).find((x) => NOTIFY_RE.test(x.path));
+      if (p && p.enabled) { active = p.path.split(/[\\/]/).pop(); slot = p.slot; }
+    }
+  }
+  return { list, active, slot, iniPath };
+});
+/** Pone un diseno de avisos (o ninguno con file null): copia el plugin, cambia launch.ini (con copia) y pide reiniciar. */
+handle('notifySkins:apply', async ({ file = null } = {}) => {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  const ini = await activeIni();
+  if (!ini) throw new Error('No se encontró launch.ini de DashLaunch en la consola');
+  let iniPath = null;
+  if (file) {
+    const item = notifyPack().find((x) => x.file === file);
+    if (!item) throw new Error('Ese diseño no está en la app');
+    const buf = fss.readFileSync(path.join(PACKS, 'avisos', file));
+    await ftp.mkdir('/Hdd1/360Companion').catch(() => {});
+    await ftp.mkdir(NOTIFY_FTP_DIR).catch(() => {});
+    await ftp.upload(`${NOTIFY_FTP_DIR}/${file}`, buf);
+    const st = await ftp.stat(`${NOTIFY_FTP_DIR}/${file}`);
+    if (!st || st.size !== buf.length) throw new Error('El plugin no quedó completo en la consola; vuelve a intentarlo');
+    iniPath = `${NOTIFY_INI_DIR}\\${file}`;
+  }
+  const r = launchIni.setAppPlugin(ini.text, NOTIFY_RE, iniPath);
+  if (r.changed) await writeIni(ini, r.text, file ? `avisos_${file}` : 'avisos_quitar');
+  ftp.log(`avisos: ${file ? `diseño ${file} en plugin${r.slot}` : 'diseño de avisos quitado'} (${ini.path})`);
+  return { changed: r.changed, slot: r.slot };
+});
+
+/** Layouts de portadas de Aurora (Media/Layouts): los del paquete de la app y los que ya hay en la consola. */
+const layoutDir = async () => { const d = await auroraDir(); if (!d) throw new Error('No se encontró la carpeta de Aurora en la consola'); return `${d}/Media/Layouts`; };
+function layoutPack() {
+  const dir = path.join(PACKS, 'layouts');
+  if (!fss.existsSync(dir)) return [];
+  return fss.readdirSync(dir).filter((f) => /\.cfljson$/i.test(f)).sort((a, b) => a.localeCompare(b)).map((file) => {
+    let info = {}; let props = {}; let modes = 0;
+    try { const j = JSON.parse(fss.readFileSync(path.join(dir, file), 'utf8').replace(/^\uFEFF/, '')); info = j.info || {}; props = j.properties || {}; modes = (j.modes || []).length; } catch (_) {}
+    return { file, name: info.name || file.replace(/\.cfljson$/i, ''), author: info.author || '', rows: props.rows || 1, modes };
+  });
+}
+handle('layouts:list', async () => {
+  const pack = layoutPack();
+  let installed = [];
+  if (ftp.target) installed = (await ftp.list(await layoutDir()).catch(() => [])).filter((i) => !i.isDir && /\.cfljson$/i.test(i.name)).map((i) => i.name);
+  const low = new Set(installed.map((n) => n.toLowerCase()));
+  return { pack: pack.map((l) => ({ ...l, installed: low.has(l.file.toLowerCase()) })), installed };
+});
+/** Copia layouts a Aurora (files: lista, o todos si no se dice). Aurora los ve al volver a abrir el ajuste de portadas. */
+handle('layouts:install', async ({ files = null } = {}) => {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  const dir = await layoutDir();
+  const all = layoutPack();
+  const want = files ? all.filter((l) => files.includes(l.file)) : all;
+  let done = 0;
+  for (const l of want) {
+    const buf = fss.readFileSync(path.join(PACKS, 'layouts', l.file));
+    await ftp.upload(`${dir}/${l.file}`, buf);
+    done++;
+    send('layouts:progress', { done, total: want.length, name: l.name });
+  }
+  ftp.log(`aurora: ${done} layouts copiados a ${dir}`);
+  return { done };
+});
+
 /* ---------- Caratulas de Aurora (.asset en Data/GameData) ---------- */
 const auroraArt = require('../core/auroraart');
 const auroraSql = () => { const init = require('sql.js'); return init({ locateFile: (f) => require.resolve(`sql.js/dist/${f}`) }); };
