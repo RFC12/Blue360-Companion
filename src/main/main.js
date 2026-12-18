@@ -12,6 +12,19 @@ const { register } = require('./handlers');
 // asi se conservan consolas guardadas, biblioteca, caratulas y respaldos.
 if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'Blue360 Companion'));
 
+/*
+ * Motor grafico (Ajustes > Rendimiento de la app): Chromium dibuja la interfaz con ANGLE sobre DirectX 11 en Windows.
+ * Se puede pedir Vulkan u OpenGL. Se aplica al arrancar; si el motor elegido falla, Chromium vuelve solo al de siempre.
+ */
+const GPU_BACKENDS = { vulkan: 'vulkan', d3d11: 'd3d11', gl: 'gl' };
+const gpuPrefFile = () => path.join(app.getPath('userData'), 'motor-grafico.json');
+function readGpuPref() { try { return JSON.parse(require('node:fs').readFileSync(gpuPrefFile(), 'utf8')).backend || 'auto'; } catch (_) { return 'auto'; } }
+const gpuBackend = readGpuPref();
+if (GPU_BACKENDS[gpuBackend]) {
+  app.commandLine.appendSwitch('use-angle', GPU_BACKENDS[gpuBackend]);
+  if (gpuBackend === 'vulkan') { app.commandLine.appendSwitch('enable-features', 'Vulkan,DefaultANGLEVulkan,VulkanFromANGLE'); app.commandLine.appendSwitch('use-vulkan'); }
+}
+
 let win = null;
 let mini = null;
 
@@ -90,6 +103,19 @@ app.whenReady().then(() => {
   // Solo en las pruebas automaticas de Linux (sin llavero): permite guardar la contrasena para probar la conexion automatica
   if (process.env.COMPANION_E2E === '1' && process.platform === 'linux' && safeStorage.setUsePlainTextEncryption) safeStorage.setUsePlainTextEncryption(true);
   ctx = register(platform);
+  ipcMain.handle('gpu:get', async () => {
+    let info = null;
+    try { info = await app.getGPUInfo('basic'); } catch (_) {}
+    const dev = info && info.gpuDevice ? info.gpuDevice.find((d) => d.active) || info.gpuDevice[0] : null;
+    const st = app.getGPUFeatureStatus();
+    return { backend: gpuBackend, saved: readGpuPref(), status: st, vulkan: st.vulkan || null, gl: st.webgl, renderer: info && info.auxAttributes ? info.auxAttributes.glRenderer || null : null, device: dev ? { vendor: dev.vendorString || dev.vendorId, name: dev.deviceString || dev.deviceId } : null };
+  });
+  ipcMain.handle('gpu:set', (_e, backend) => {
+    const b = GPU_BACKENDS[backend] ? backend : 'auto';
+    require('node:fs').writeFileSync(gpuPrefFile(), JSON.stringify({ backend: b }));
+    return { backend: b, restart: b !== gpuBackend };
+  });
+  ipcMain.handle('app:relaunch', () => { app.relaunch(); app.exit(0); });
   createWindow();
   updater.init((p) => platform.send('update', p));
 });

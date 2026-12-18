@@ -1615,3 +1615,7 @@ html.perf-low .spot-bg { display: none; }
 .shelf.list .game-name { margin: 0; -webkit-line-clamp: 1; font-size: 14px; }
 .shelf.list .game-meta { margin: 0; }
 .view select.sort-sel { width: auto; flex: none; min-width: 0; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+.gpu-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.gpu-block h4 { margin: 0; font-size: 14px; }
+.gpu-block p { margin: 0; }
+.gpu-block .btn { justify-self: start; }

@@ -67,7 +67,7 @@ contextBridge.exposeInMainWorld('companion', {
   achievements: { get: () => call('achievements:get'), refresh: () => call('achievements:refresh'), on: (f) => on('achievement', f), onState: (f) => on('achievements:state', f) },
   catalog: { load: () => call('catalog:load'), install: (o) => call('catalog:install', o) },
   backups: { list: () => call('backups:list'), open: (d) => call('backups:open', d), restore: (o) => call('backups:restore', o) },
-  app: { open: (u) => call('app:open', u), info: () => call('app:info'), fullscreen: () => call('app:fullscreen') },
+  app: { open: (u) => call('app:open', u), info: () => call('app:info'), fullscreen: () => call('app:fullscreen'), gpu: () => call('gpu:get'), setGpu: (b) => call('gpu:set', b), relaunch: () => call('app:relaunch') },
   setZoom: (f) => { try { webFrame.setZoomFactor(f); } catch (_) { /* nada */ } },
   update: {
     check: () => call('update:check'), download: () => call('update:download'), install: () => call('update:install'),

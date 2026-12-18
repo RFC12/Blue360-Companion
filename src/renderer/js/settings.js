@@ -211,6 +211,26 @@
     };
     ['auto', 'low', 'mid', 'high'].forEach((v) => row.append(h('button', { 'data-v': v, onclick: async () => { await App.setPerfMode(v); paint(); } }, t(`perfm.${v}`))));
     paint();
-    return h('section', { class: 'card' }, h('h3', {}, t('perfm.title')), h('p', { class: 'muted' }, t('perfm.sub')), row, note);
+    return h('section', { class: 'card' }, h('h3', {}, t('perfm.title')), h('p', { class: 'muted' }, t('perfm.sub')), row, note, gpuBlock());
+  }
+
+  /** Motor grafico (solo PC): DirectX 11, Vulkan u OpenGL. Se aplica al reiniciar la app. */
+  function gpuBlock() {
+    if (App.isAndroid || !api.app.gpu) return h('p', { class: 'muted small' }, t('gpu.android'));
+    const box = h('div', { class: 'gpu-block' }, h('h4', {}, t('gpu.title')), h('p', { class: 'muted small' }, t('gpu.sub')));
+    const row = h('div', { class: 'seg' });
+    const info = h('p', { class: 'muted small' });
+    const restart = h('button', { class: 'btn primary small', hidden: true, onclick: () => call(api.app.relaunch()) }, icon('refresh'), t('gpu.restart'));
+    const paint = (g) => {
+      row.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === g.saved));
+      const active = g.backend === 'auto' ? t('gpu.auto') : t(`gpu.${g.backend}`);
+      const vk = g.vulkan ? ` · Vulkan: ${g.vulkan}` : '';
+      info.textContent = t('gpu.now', { engine: active, gpu: g.device ? g.device.name : (g.renderer || '—') }) + vk;
+      restart.hidden = g.saved === g.backend;
+    };
+    ['auto', 'vulkan', 'd3d11', 'gl'].forEach((v) => row.append(h('button', { 'data-v': v, onclick: async () => { await call(api.app.setGpu(v)); paint(await call(api.app.gpu())); } }, t(`gpu.${v}`))));
+    call(api.app.gpu()).then(paint).catch(() => {});
+    box.append(row, info, restart);
+    return box;
   }
 })();
