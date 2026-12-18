@@ -43,13 +43,14 @@ async function findItem(name, lang) {
   let fallback = null;
   for (const l of [lang, 'en']) {
     const r = await api({ action: 'wbsearchentities', search: name, language: l, uselang: l, type: 'item', limit: '12' });
+    const descOf = Object.fromEntries((r.search || []).map((x) => [x.id, String(x.description || '')]));
     const ids = (r.search || []).map((s) => s.id).filter((id) => !seen.has(id));
     ids.forEach((id) => seen.add(id));
     if (!ids.length) continue;
     const ents = await api({ action: 'wbgetentities', ids: ids.join('|'), props: 'claims|labels|sitelinks', languages: `${lang}|en` });
     const onX360 = (e) => (e.claims.P400 || []).some((c) => c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === XBOX360);
     // videojuego (Q7889) o version de videojuego; los de Xbox 360 delante
-    const isGame = (e) => onX360(e) || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433' || id === 'Q1066707');
+    const isGame = (e) => onX360(e) || /video ?game|videojuego|jeu vid|videogame/i.test(descOf[e.id] || '') || claimIds(e, 'P31').some((id) => id === 'Q7889' || id === 'Q21125433');
     const cands = ids.map((id) => ents.entities && ents.entities[id]).filter(Boolean).filter(isGame);
     if (!cands.length) continue;
     // el de nombre mas parecido
