@@ -1435,3 +1435,14 @@ html.perf-low .ach-pop { animation-duration: .2s; }
   .settings > .tvn-card, .settings > .np-card, .settings > .achs-card, .settings > .about-card { grid-column: 1 / -1; }
 }
 @media (min-width: 1280px) { .np-card .np-tv { max-width: 620px; } }
+
+.fit-frame { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.fit-frame .check small { display: block; }
+.btn.small { padding: 5px 10px; font-size: 12.5px; }
+
+/* Ficha: la portada es un boton para cambiar la carátula */
+.detail-cover { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; }
+.detail-cover-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,.72); color: #fff; font-size: 12.5px; font-weight: 600; opacity: 0; transition: opacity .15s; white-space: nowrap; pointer-events: none; }
+.detail-cover:hover .detail-cover-hint, .detail-cover:focus-visible .detail-cover-hint { opacity: 1; }
+.detail-cover:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (hover: none) { .detail-cover-hint { opacity: 1; } }

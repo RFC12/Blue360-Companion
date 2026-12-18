@@ -263,10 +263,13 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   const wrapFile = process.env.WRAP || '';
   if (wrapFile && fs.existsSync(wrapFile)) {
     const durl = 'data:image/jpeg;base64,' + fs.readFileSync(wrapFile).toString('base64');
+    await page.evaluate(() => localStorage.setItem('coverFrame.on', '1'));
     await page.evaluate((u) => { App.fitCoverSheet(u).then((r) => { window.__fit = r ? r.width + 'x' + r.height : 'null'; }); }, durl);
     await page.waitForSelector('.fit-out', { timeout: 8000 }).catch(() => errors.push('no se abrio el ajuste de caratula'));
     await sleep(800);
     await page.screenshot({ path: path.join(outDir, '17-ajuste-caratula.png') });
+    const out = await page.evaluate(() => document.querySelector('.fit-out').toDataURL('image/png'));
+    fs.writeFileSync(path.join(outDir, '17b-aurora-900x600.png'), Buffer.from(out.split(',')[1], 'base64'));
     await page.evaluate(() => [...document.querySelectorAll('.fit-sheet .btn.primary')].pop().click());
     await sleep(500);
     const fit = await page.evaluate(() => window.__fit);

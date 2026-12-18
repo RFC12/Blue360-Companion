@@ -202,14 +202,24 @@
       { icon: 'info', label: t('games.details'), run: () => openGame(g) },
       { icon: 'folder', label: t('games.openFolder'), run: () => App.go('files', { path: g.dir }) },
       { icon: 'pkg', label: t('games.addTu'), run: () => App.go('install', { hint: g.titleId }) },
-      g.titleId ? { icon: 'image', label: t('cov.change'), run: async () => { if (await App.pickCoverVariant(g.titleId, title(g))) { App.toast(t('cov.changed')); App.go('games'); } } } : null,
+      g.titleId ? { icon: 'image', label: t('cov.change'), run: () => changeCover(g) } : null,
     ].filter(Boolean));
+  }
+
+  /** Elegir carátula (XboxUnity, buscador o imagen propia), guardarla en la app y ponerla en Aurora. */
+  async function changeCover(g) {
+    const v = await App.pickCoverVariant(g.titleId, title(g));
+    if (!v) return;
+    App.toast(t('cov.changed'));
+    if (v.cover) await App.applyCoverToAurora(g.titleId, v.cover).catch((e) => App.toast(e.message, true));
+    App.go('games');
   }
 
   function openGame(g) {
     App.sheet((close) => {
       const cover = App.coverEl(g);
-      const wrap = h('div', { style: 'perspective:900px' }, cover);
+      // tocar la portada tambien abre el cambio de carátula
+      const wrap = h('button', { class: 'detail-cover', style: 'perspective:900px', title: t('cov.change'), 'aria-label': t('cov.change'), onclick: () => { if (g.titleId) { close(); setTimeout(() => changeCover(g), 120); } } }, cover, g.titleId ? h('span', { class: 'detail-cover-hint' }, icon('image'), t('cov.change')) : null);
       App.tilt(wrap, cover, 10);
       return h('div', { class: 'detail' }, wrap,
         h('div', {},
@@ -227,6 +237,7 @@
             h('button', { class: 'btn primary', onclick: () => { close(); launch(g); } }, icon('play'), t('games.launch')),
             h('button', { class: 'btn', onclick: () => { close(); App.go('files', { path: g.dir }); } }, icon('folder'), t('games.openFolder')),
             h('button', { class: 'btn', onclick: () => { close(); App.go('install', { hint: g.titleId }); } }, icon('pkg'), t('games.addTu')),
+            g.titleId ? h('button', { class: 'btn', onclick: () => { close(); setTimeout(() => changeCover(g), 120); } }, icon('image'), t('cov.change')) : null,
             g.titleId ? h('button', { class: 'btn ghost', onclick: () => api.app.open('https://xboxunity.net/') }, icon('link'), 'XboxUnity') : null,
             h('span', { class: 'grow' }),
             h('button', { class: 'btn ghost', onclick: close }, t('common.close')))));

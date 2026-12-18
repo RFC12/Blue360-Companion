@@ -101,7 +101,51 @@
       drawFine(g, img, R.spine.x, R.spine.y, R.spine.w, R.spine.h, A.spineX, 0, A.spineW, A.height);
     }
     drawCover(g, img, R.front, fx, 0, A.width - fx, A.height);
+    if (a.frame) drawFrame(g, A, a.frameImgs || {});
     return c;
+  }
+  /**
+   * Marco estilo Xbox 360: franja verde arriba de la portada y bloque verde arriba del lomo. Tapa la cabecera de otras
+   * consolas (p. ej. la de PlayStation 2). Lo dibuja la app (sin logos de Microsoft); si el usuario guardó sus propias
+   * imágenes de franja y de lomo, se usan esas.
+   */
+  function drawFrame(g, A, imgs) {
+    const fx = A.spineX + A.spineW; const fw = A.width - fx;
+    const bh = Math.round(A.height * 0.095);
+    if (imgs.banner) g.drawImage(imgs.banner, fx, 0, fw, bh);
+    else {
+      const gr = g.createLinearGradient(0, 0, 0, bh);
+      gr.addColorStop(0, '#f4f4f4'); gr.addColorStop(0.55, '#dcdcdc'); gr.addColorStop(1, '#b9b9b9');
+      g.fillStyle = gr; g.fillRect(fx, 0, fw, bh);
+      g.fillStyle = '#5dc21e'; g.fillRect(fx, bh - 4, fw, 4);
+      // orbe verde y texto
+      const cy = bh / 2 - 1; const r = bh * 0.3;
+      const og = g.createRadialGradient(fx + 22 + r * 0.6, cy - r * 0.4, r * 0.1, fx + 22 + r, cy, r * 1.2);
+      og.addColorStop(0, '#d8ff9a'); og.addColorStop(0.5, '#6ccf22'); og.addColorStop(1, '#2f7d0b');
+      g.fillStyle = og; g.beginPath(); g.arc(fx + 22 + r, cy, r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#4a4a4a'; g.font = `600 ${Math.round(bh * 0.44)}px "Segoe UI", Arial, sans-serif`; g.textBaseline = 'middle';
+      g.fillText('XBOX 360', fx + 30 + r * 2, cy + 1);
+    }
+    const sh = Math.round(A.height * 0.27);
+    if (imgs.spine) g.drawImage(imgs.spine, A.spineX, 0, A.spineW, sh);
+    else {
+      const sg = g.createLinearGradient(A.spineX, 0, A.spineX + A.spineW, 0);
+      sg.addColorStop(0, '#2f7d0b'); sg.addColorStop(0.5, '#6ccf22'); sg.addColorStop(1, '#2f7d0b');
+      g.fillStyle = sg; g.fillRect(A.spineX, 0, A.spineW, sh);
+      g.save(); g.translate(A.spineX + A.spineW / 2, sh / 2); g.rotate(Math.PI / 2);
+      g.fillStyle = '#fff'; g.font = `700 ${Math.round(A.spineW * 0.42)}px "Segoe UI", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('XBOX 360', 0, 1); g.restore();
+    }
+  }
+  /** Imágenes de marco guardadas por el usuario (franja y lomo), como data: URL. */
+  const frameStore = {
+    get: (k) => { try { return localStorage.getItem(`coverFrame.${k}`); } catch (_) { return null; } },
+    set: (k, v) => { try { if (v) localStorage.setItem(`coverFrame.${k}`, v); else localStorage.removeItem(`coverFrame.${k}`); } catch (_) { /* sin almacenamiento */ } },
+  };
+  async function frameImages() {
+    const out = {};
+    for (const k of ['banner', 'spine']) { const v = frameStore.get(k); if (v) out[k] = await loadImage(v).catch(() => null); }
+    return out;
   }
   /**
    * Hoja para ajustar una imagen propia: muestra lo que se detectó (trasera, lomo y portada), deja moverlo y
@@ -117,7 +161,9 @@
     const sg = sc.getContext('2d', { willReadFrequently: true }); sg.drawImage(img, 0, 0, sc.width, sc.height);
     const found = window.CoverFit.analyze({ width: sc.width, height: sc.height, data: sg.getImageData(0, 0, sc.width, sc.height).data });
     const a = found.kind === 'front' ? { kind: 'front', spine: null } : { kind: 'wrap', spine: { x: Math.round(found.spine.x / k), w: Math.max(4, Math.round(found.spine.w / k)) } };
-    const autoA = JSON.parse(JSON.stringify(a));
+    a.frame = frameStore.get('on') === '1';
+    a.frameImgs = await frameImages();
+    const autoA = { kind: a.kind, spine: a.spine ? { ...a.spine } : null };
     return new Promise((resolve) => {
       let done = false;
       const finish = (v) => { if (!done) { done = true; resolve(v); } };
@@ -131,6 +177,19 @@
         const wid = h('input', { type: 'range', min: '1', max: '14', step: '0.1' });
         const sliders = h('div', { class: 'fit-sliders' }, h('label', {}, h('span', {}, t('fit.spinePos')), pos), h('label', {}, h('span', {}, t('fit.spineW')), wid));
         const mode = h('div', { class: 'seg' });
+        const frameCb = h('input', { type: 'checkbox', checked: a.frame });
+        frameCb.addEventListener('change', async () => { a.frame = frameCb.checked; frameStore.set('on', a.frame ? '1' : ''); paint(); });
+        const pickFrame = (k) => async () => {
+          const src2 = await pickFile();
+          if (!src2) return;
+          frameStore.set(k, src2); a.frameImgs = await frameImages(); a.frame = true; frameCb.checked = true; paint();
+        };
+        const frameRow = h('div', { class: 'fit-frame' },
+          h('label', { class: 'check' }, frameCb, h('span', {}, h('b', {}, t('fit.frame')), h('small', { class: 'muted' }, t('fit.frameSub')))),
+          h('div', { class: 'toolbar' },
+            h('button', { class: 'btn ghost small', onclick: pickFrame('banner') }, icon('image'), t('fit.frameBanner')),
+            h('button', { class: 'btn ghost small', onclick: pickFrame('spine') }, icon('image'), t('fit.frameSpine')),
+            h('button', { class: 'btn ghost small', onclick: async () => { frameStore.set('banner', null); frameStore.set('spine', null); a.frameImgs = {}; paint(); } }, icon('refresh'), t('fit.frameDefault'))));
         const paint = () => {
           mode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === a.kind));
           sliders.hidden = a.kind === 'front';
@@ -152,16 +211,32 @@
         mode.append(h('button', { 'data-v': 'wrap', onclick: () => setKind('wrap') }, t('fit.wrap')), h('button', { 'data-v': 'front', onclick: () => setKind('front') }, t('fit.frontBtn')));
         const upd = () => { const w = Math.max(2, Math.round((Number(wid.value) / 100) * W0)); const cx = (Number(pos.value) / 100) * W0; a.spine = { x: Math.max(1, Math.round(cx - w / 2)), w }; paint(); };
         pos.addEventListener('input', upd); wid.addEventListener('input', upd);
-        const reset = h('button', { class: 'btn ghost', onclick: () => { Object.assign(a, JSON.parse(JSON.stringify(autoA))); paint(); } }, icon('refresh'), t('fit.reset'));
+        const reset = h('button', { class: 'btn ghost', onclick: () => { a.kind = autoA.kind; a.spine = autoA.spine ? { ...autoA.spine } : null; paint(); } }, icon('refresh'), t('fit.reset'));
         const ok = h('button', { class: 'btn primary', onclick: () => { const c = composeAurora(img, a); finish({ dataUrl: c.toDataURL('image/jpeg', 0.92), width: 900, height: 600 }); close(); } }, icon('check'), t('fit.use'));
         paint();
         return h('div', { class: 'fit-sheet' }, h('h2', {}, t('fit.title')), h('p', { class: 'muted' }, t('fit.sub')),
-          mode, h('div', { class: 'fit-grid' }, h('div', {}, h('b', { class: 'small' }, t('fit.yours')), srcBox, sliders), h('div', {}, h('b', { class: 'small' }, t('fit.aurora')), out)),
+          mode, frameRow, h('div', { class: 'fit-grid' }, h('div', {}, h('b', { class: 'small' }, t('fit.yours')), srcBox, sliders), h('div', {}, h('b', { class: 'small' }, t('fit.aurora')), out)),
           note, h('div', { class: 'dialog-actions' }, reset, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel')), ok));
       }, { onClose: () => finish(null) });
     });
   }
   App.fitCoverSheet = fitSheet;
+
+  /**
+   * Pone una carátula (data: URL) también en Aurora si el juego está en su base de datos, y ofrece reiniciar Aurora
+   * para verla (Aurora solo vuelve a leer las carátulas al cargar). Necesita el FTP de Aurora.
+   */
+  App.applyCoverToAurora = async (titleId, src) => {
+    let list;
+    try { list = await call(api.consola.auroraCovers()); } catch (e) { App.toast(t('cov.auroraLater'), true); return false; }
+    const g = (list.games || list || []).find((x) => String(x.titleId).toUpperCase() === String(titleId).toUpperCase());
+    if (!g) { App.toast(t('cov.notInAurora'), true); return false; }
+    await setCover(g, src);
+    if (App.state.xbdm && await App.confirm(t('cov.reloadQ'), t('cov.reloadBody'), t('cov.reloadBtn'))) {
+      try { await call(api.consola.reloadAurora()); App.toast(t('cov.reloading')); } catch (e) { App.toast(e.message, true); }
+    } else App.toast(t('cov.inAurora'));
+    return true;
+  };
 
   /**
    * Elegir caratula: las variantes de XboxUnity del juego (oficiales primero), un buscador por nombre (para homebrew,

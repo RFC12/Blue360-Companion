@@ -626,8 +626,21 @@ handle('console:reboot', async ({ cold = true } = {}) => {
   const host = ftp.target.host;
   // primero la orden a la consola: el FTP puede estar colgado si hay un juego abierto
   const r = await xbdm.reboot(host, { cold });
-  ftp.disconnect().catch(() => {});
+  // solo se cierra la sesion FTP: la consola (y su contraseña) se recuerdan para reconectar sola cuando arranque.
+  // Antes se usaba disconnect(), que olvidaba la consola, y la app se quedaba en "Reiniciando…" para siempre.
+  ftp.dropSession();
   return r;
+});
+/** Vuelve a cargar Aurora aunque ya este abierto (para que lea las caratulas nuevas). Solo desde el panel. */
+handle('aurora:reload', async () => {
+  if (!ftp.target) throw new Error('No hay consola conectada');
+  const p = await dashPath();
+  if (!p) throw new Error('No se conoce la ruta de Aurora');
+  const run = await xbdm.running(ftp.target.host);
+  if (!run || !run.isDash) throw new Error('Hay un juego abierto: la carátula se verá al volver a Aurora.');
+  await xbdm.xamLaunchEx(ftp.target.host, p);
+  ftp.dropSession();
+  return true;
 });
 handle('console:restartDash', async (hint) => {
   const p = await dashPath();
