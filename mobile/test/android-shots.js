@@ -150,7 +150,9 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
     await page.evaluate(() => App.go('games')); await sleep(2500);
     out.scrollJuegos = await frames("async () => { const v = document.querySelector('#view'); for (let i = 0; i < 40; i++) { v.scrollTop += 120; await new Promise((r) => requestAnimationFrame(r)); } }", 600);
     await page.evaluate(() => App.go('home')); await sleep(2500);
-    out.inicioQuieto = await frames('async () => {}', 3000);
+    out.inicioQuieto = await frames('async () => {}', 7000);
+    out.abrirInicio = await frames("async () => { App.go('games'); await new Promise((r) => setTimeout(r, 1200)); App.go('home'); }", 2500);
+    out.buscar = await frames("async () => { const i = document.querySelector('.home .pal-field input'); i.focus(); for (const ch of 'gear') { i.value += ch; i.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 120)); } }", 1500);
     out.scrollInicio = await frames("async () => { const v = document.querySelector('#view'); for (let i = 0; i < 30; i++) { v.scrollTop += 90; await new Promise((r) => requestAnimationFrame(r)); } }", 600);
     out.abrirFicha = await frames("async () => { App.go('games'); await new Promise((r) => setTimeout(r, 1500)); document.querySelector('button.game').click(); }", 1500);
     out.tier = await page.evaluate(() => document.documentElement.className);

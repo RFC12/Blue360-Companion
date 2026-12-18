@@ -365,6 +365,7 @@
         const subEl = head.querySelector('p');
         if (subEl) subEl.textContent = t('games.count', { n: items.length });
         paint();
+        App.syncAuroraCovers(true);
       }
     }
     const matches = (g) => visible().includes(g) || (filter === 'all' && !query);

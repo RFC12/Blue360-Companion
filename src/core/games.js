@@ -205,15 +205,21 @@ class Art {
   }
 
   /** {icon, cover} como data: URL. Descarga lo que falte una sola vez (las faltas quedan anotadas). */
-  async get(tid) {
+  async get(tid, { files = false } = {}) {
     if (!tid) return { icon: null, cover: null };
-    if (this.pending.has(tid)) return this.pending.get(tid);
-    const job = this._get(tid).finally(() => this.pending.delete(tid));
-    this.pending.set(tid, job);
+    const k = `${tid}:${files ? 'f' : 'd'}`;
+    if (this.pending.has(k)) return this.pending.get(k);
+    const job = this._get(tid, files).finally(() => this.pending.delete(k));
+    this.pending.set(k, job);
     return job;
   }
 
-  async _get(tid) {
+  /**
+   * files: en vez de mandar la portada como data: URL (cientos de KB en base64 por cada juego, lento por el puente
+   * de Android) se devuelve la ruta del archivo para que la interfaz la cargue directamente.
+   * Si hay portada de Aurora guardada (la que se ve en la consola, tambien las personalizadas) tiene preferencia.
+   */
+  async _get(tid, files = false) {
     await fs.mkdir(this.dir, { recursive: true });
     const out = { icon: null, cover: null };
     // Icono
@@ -228,7 +234,18 @@ class Art {
     }
     if (icon) out.icon = `data:image/png;base64,${icon.toString('base64')}`;
     // Portada: la oficial si existe, si no la mejor valorada
+    const auroraFile = this.file(tid, 'aurora.png');
+    if (!(await this._cached(this.file(tid, 'mine'))) && (await fs.stat(auroraFile).then((st) => st.size > 100).catch(() => false))) {
+      if (files) out.coverFile = auroraFile;
+      else out.cover = `data:image/png;base64,${(await fs.readFile(auroraFile)).toString('base64')}`;
+      out.source = 'aurora';
+      return out;
+    }
     const coverFile = this.file(tid, 'cover_hd.jpg'); // portada grande (la pequena se veia borrosa)
+    if (files) {
+      const ok = await fs.stat(coverFile).then((st) => st.size > 100).catch(() => false);
+      if (ok) { out.coverFile = coverFile; return out; }
+    }
     let cover = await this._cached(coverFile);
     if (!cover && !(await this._cached(coverFile + '.none'))) {
       try {
@@ -242,9 +259,21 @@ class Art {
         }
       } catch (_) { /* sin red: se intentara otro dia */ }
     }
-    if (cover && cover.length > 100) out.cover = `data:${cover[0] === 0x89 ? 'image/png' : 'image/jpeg'};base64,${cover.toString('base64')}`;
+    if (cover && cover.length > 100) {
+      if (files) out.coverFile = coverFile;
+      else out.cover = `data:${cover[0] === 0x89 ? 'image/png' : 'image/jpeg'};base64,${cover.toString('base64')}`;
+    }
     return out;
   }
+
+  /** Portada sacada de Aurora (PNG). La interfaz la prefiere a la de XboxUnity salvo que el usuario haya elegido otra. */
+  async putAurora(tid, png) {
+    await fs.mkdir(this.dir, { recursive: true });
+    await fs.writeFile(this.file(tid, 'aurora.png'), png);
+  }
+
+  /** Olvida la eleccion propia en la app: vuelve a mandar la portada de Aurora. */
+  async preferAurora(tid) { await fs.rm(this.file(tid, 'mine'), { force: true }); }
 
   /** Buscar juegos por nombre en XboxUnity (para dar caratula a homebrew o a juegos sin TitleID conocido). */
   async search(q) {
@@ -255,6 +284,7 @@ class Art {
   /** Caratula propia (imagen elegida por el usuario) para la app. */
   async setCustom(tid, buf) {
     await fs.mkdir(this.dir, { recursive: true });
+    await fs.writeFile(this.file(tid, 'mine'), '');
     await fs.writeFile(this.file(tid, 'cover_hd.jpg'), buf);
     await fs.rm(this.file(tid, 'cover_hd.jpg') + '.none', { force: true });
   }
@@ -280,6 +310,7 @@ class Art {
     const buf = await getBuffer(`https://xboxunity.net/Resources/Lib/Cover.php?size=large&cid=${cid}`, { timeout: 20000, maxBytes: 12e6 });
     await fs.mkdir(this.dir, { recursive: true });
     await fs.writeFile(this.file(tid, 'cover_hd.jpg'), buf);
+    await fs.writeFile(this.file(tid, 'mine'), '');
     await fs.rm(this.file(tid, 'cover_hd.jpg') + '.none', { force: true });
     return `data:${buf[0] === 0x89 ? 'image/png' : 'image/jpeg'};base64,${buf.toString('base64')}`;
   }

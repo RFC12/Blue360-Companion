@@ -165,8 +165,41 @@
   const artCache = new Map();
   App.art = (tid) => {
     if (!tid) return Promise.resolve({ icon: null, cover: null });
-    if (!artCache.has(tid)) artCache.set(tid, App.call(api.art.get(tid)).catch(() => ({ icon: null, cover: null })));
+    if (!artCache.has(tid)) artCache.set(tid, App.call(api.art.get(tid)).then(App.artUrls).catch(() => ({ icon: null, cover: null })));
     return artCache.get(tid);
+  };
+  /** En Android la portada llega como ruta de archivo (no en base64 por el puente): se carga directamente. */
+  let artVer = Date.now();
+  App.artUrls = (a) => {
+    if (a && a.coverFile && !a.cover) {
+      const conv = window.Capacitor && window.Capacitor.convertFileSrc;
+      a.cover = (conv ? conv('file://' + a.coverFile) : 'file://' + a.coverFile) + `?v=${artVer}`;
+    }
+    return a;
+  };
+  /** Una portada cambio (p. ej. se leyo la de Aurora): se recarga en todas las vistas abiertas. */
+  App.refreshArt = (tid) => {
+    artVer = Date.now();
+    artCache.delete(tid);
+    App.art(tid).then((a) => {
+      if (!a.cover) return;
+      document.querySelectorAll(`.cover[data-tid="${tid}"] .face.front img, .cover[data-tid="${tid}"] .face.spine img`).forEach((img) => { img.src = a.cover; });
+      document.querySelectorAll(`.cover[data-tid="${tid}"]`).forEach((box) => {
+        if (box.querySelector('.face.front img')) return;
+        const front = box.querySelector('.face.front'); if (!front) return;
+        const ph = front.querySelector('.ph');
+        const img = h('img', { src: a.cover, alt: '', draggable: 'false' });
+        img.addEventListener('load', () => { if (ph) ph.remove(); if (img.naturalWidth / img.naturalHeight > 1.15) { box.classList.add('wrap'); const sp = box.querySelector('.face.spine'); if (sp) sp.replaceChildren(h('img', { src: a.cover, alt: '', draggable: 'false' })); } });
+        front.prepend(img);
+      });
+      document.querySelectorAll(`[data-art-tid="${tid}"]`).forEach((img) => { img.src = a.cover; });
+    });
+  };
+  if (api.art.onUpdated) api.art.onUpdated((m) => { if (m && m.titleId) App.refreshArt(m.titleId); });
+  /** Lee de la consola las portadas de Aurora (tambien las personalizadas). Una vez cada 10 min como mucho. */
+  App.syncAuroraCovers = (force = false) => {
+    if (!api.art.syncAurora) return;
+    App.call(api.art.syncAurora({ force })).catch(() => {});
   };
   App.forgetArt = (tid) => artCache.delete(tid);
   /** Tras elegir otra variante: se actualiza la caratula en todas las vistas. */

@@ -187,8 +187,9 @@ function decodeTexture(header, data) {
         const pal = [a0, a1];
         if (a0 > a1) for (let k = 1; k <= 6; k++) pal.push(Math.round(((7 - k) * a0 + k * a1) / 7));
         else { for (let k = 1; k <= 4; k++) pal.push(Math.round(((5 - k) * a0 + k * a1) / 5)); pal.push(0, 255); }
-        let bits = 0n; for (let k = 0; k < 6; k++) bits |= BigInt(buf[o + 2 + k]) << BigInt(8 * k);
-        for (let i = 0; i < 16; i++) alpha[i] = pal[Number((bits >> BigInt(3 * i)) & 7n)];
+        // 48 bits de indices en dos mitades de 24 (sin BigInt: mucho mas rapido en moviles)
+        const lo = buf[o + 2] | (buf[o + 3] << 8) | (buf[o + 4] << 16); const hi = buf[o + 5] | (buf[o + 6] << 8) | (buf[o + 7] << 16);
+        for (let i = 0; i < 8; i++) { alpha[i] = pal[(lo >>> (3 * i)) & 7]; alpha[i + 8] = pal[(hi >>> (3 * i)) & 7]; }
         co = o + 8;
       }
       const c0 = buf.readUInt16LE(co); const c1 = buf.readUInt16LE(co + 2); const idx = buf.readUInt32LE(co + 4);

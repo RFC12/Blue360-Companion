@@ -3,6 +3,15 @@
 (() => {
   const { api, h, t, call, icon } = App;
 
+  let statusAt = 0; let statusP = null;
+  /** Estado de Blue360 en la consola: se lee como mucho una vez por minuto y un poco despues de abrir el inicio. */
+  App.cachedStatus = () => {
+    if (statusP && Date.now() - statusAt < 60000) return statusP;
+    statusAt = Date.now();
+    statusP = new Promise((r) => setTimeout(r, 1200)).then(() => call(api.console.status()));
+    statusP.catch(() => { statusAt = 0; });
+    return statusP;
+  };
   App.views.home = async () => {
     App.dropTarget = { text: t('installer.dropText'), onDrop: (paths) => App.go('install', { paths }) };
     const lib = await call(api.library.get()).catch(() => ({ items: [] }));
@@ -40,7 +49,18 @@
           h('span', { class: 'muted small' }, [App.kindLabel(feat.kind), feat.titleId].filter(Boolean).join(' · ')),
           h('div', { class: 'spot-btns' },
             h('button', { class: 'btn primary small', onclick: () => App.go('games', { open: feat.path }) }, icon(pick ? 'chart' : 'play'), pick ? t('home3.details') : t('home3.open')))));
-      if (App.perfTier !== 'low') App.art(feat.titleId).then((a) => { if (a && a.cover) bg.style.backgroundImage = `url("${a.cover}")`; }).catch(() => {});
+      // fondo difuminado barato: la portada reducida a 24x16 en un canvas y estirada (sin filter: blur, que en moviles es caro)
+      if (App.perfTier !== 'low') App.art(feat.titleId).then((a) => {
+        if (!a || !a.cover) return;
+        const im = new Image();
+        im.onload = () => {
+          const c = document.createElement('canvas'); c.width = 24; c.height = 16;
+          const x = c.getContext('2d'); x.filter = 'brightness(0.5) saturate(1.2)';
+          x.drawImage(im, im.naturalWidth > im.naturalHeight * 1.15 ? im.naturalWidth / 2 : 0, 0, im.naturalWidth > im.naturalHeight * 1.15 ? im.naturalWidth / 2 : im.naturalWidth, im.naturalHeight, 0, 0, 24, 16);
+          try { bg.style.backgroundImage = `url("${c.toDataURL()}")`; } catch (_) { bg.style.backgroundImage = `url("${a.cover}")`; bg.classList.add('raw'); }
+        };
+        im.src = a.cover;
+      }).catch(() => {});
     }
 
     const top = h('section', { class: 'home-top' },
@@ -71,7 +91,7 @@
       const pool = games.slice();
       for (let k = pool.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [pool[k], pool[r]] = [pool[r], pool[k]]; }
       const shown = pool.slice(0, App.perfTier === 'low' ? 12 : App.perfTier === 'mid' ? 20 : 40);
-      root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), autoplay: App.perfTier === 'low' ? 5000 : 3200, onOpen: (g) => App.go('games', { open: g.path }) }));
+      root.append(App.coverflow(shown, { start: Math.floor(shown.length / 2), autoplay: App.perfTier === 'high' ? 3200 : 5000, onOpen: (g) => App.go('games', { open: g.path }) }));
     }
 
     // cifras y perfil en una sola fila
@@ -82,10 +102,15 @@
         pill(games.length, t('home2.sGames'), 'green'), pill(count('god'), 'GOD', 'lime'), pill(count('xex'), 'XEX', 'blue'),
         pill(count('xbla'), 'Arcade', 'amber'), pill(all.filter(isApp).length, t('home2.sApps'), 'violet')));
     }
-    strip.append(App.profileCard());
+    const prof = h('div', { class: 'profile-slot' });
+    strip.append(prof);
+    // perfil y estado de Blue360 despues de pintar (leen la consola y no deben retrasar las portadas)
+    setTimeout(() => { if (prof.isConnected) prof.replaceWith(App.profileCard()); }, 900);
     root.append(strip);
 
-    call(api.console.status()).then((st) => {
+    // portadas de Aurora (las que se ven en la consola, tambien las personalizadas), en segundo plano
+    if (games.length) setTimeout(() => App.syncAuroraCovers(), 2500);
+    App.cachedStatus().then((st) => {
       const c = root.querySelector('#heroB360');
       if (!c) return;
       const ok = st.plugin && st.inLaunchIni === 'activo' && !st.conflicts.length;
@@ -123,7 +148,8 @@
         n.style.transform = tr;
         n.style.zIndex = String(100 - a);
         n.style.opacity = a > visible ? '0' : String(Math.max(0.2, 1 - a * (0.5 / visible)));
-        n.style.filter = d === 0 ? 'none' : `brightness(${Math.max(0.45, 0.85 - a * 0.07)})`;
+        // oscurecer con una capa (opacidad, la compone la GPU) en vez de filter: brightness, que repinta cada caja
+        n.style.setProperty('--dim', d === 0 ? '0' : String(Math.min(0.55, 0.15 + a * 0.07).toFixed(2)));
         n.classList.toggle('center', d === 0);
         n.style.pointerEvents = a > visible ? 'none' : '';
       });

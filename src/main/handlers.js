@@ -396,7 +396,7 @@ handle('library:scan', async () => {
   linkData('library', { count: items.length, at: l.scannedAt });
   return { items, roots, cancelled: scanCancel };
 });
-handle('art:get', (tid) => art.get(tid));
+handle('art:get', (tid) => art.get(tid, { files: P.name === 'android' }));
 const okTid = (tid) => { if (!/^[0-9A-F]{8}$/i.test(tid || '')) throw new Error('TitleID no valido'); return tid.toUpperCase(); };
 handle('art:variants', (tid) => art.variants(okTid(tid)));
 handle('art:variant', ({ id, size }) => art.variant(id, size));
@@ -695,6 +695,68 @@ handle('aurora:covers', async () => {
   out.sort((a, b) => Number(a.hasCover) - Number(b.hasCover) || a.name.localeCompare(b.name));
   return { dir, games: out };
 });
+/**
+ * Portadas que se ven en la consola (Aurora), tambien las personalizadas: se leen de Data/GameData, se convierten a
+ * PNG de 600x400 y se guardan en el PC/movil. Solo se descarga lo que cambio (por tamano y fecha del .asset).
+ * Cada portada nueva se avisa a la interfaz con 'art:updated'. Se hace de una en una para no saturar el FTP.
+ */
+const pngLib = require('../core/png');
+let auroraSyncJob = null;
+let auroraSyncAt = 0;
+async function syncAuroraCovers({ force = false } = {}) {
+  const { gameData } = await auroraGameData();
+  const keysFile = path.join(dataDir(), 'arte', 'aurora-claves.json');
+  let keys = {};
+  try { keys = JSON.parse(fss.readFileSync(keysFile, 'utf8')); } catch (_) { keys = {}; }
+  const dirs = (await ftp.list(gameData)).filter((i) => i.isDir && /^[0-9A-F]{8}_[0-9A-F]{8}$/i.test(i.name) && !/^(00000000|FFFE07D1|FFFF011D)/i.test(i.name));
+  let done = 0; let updated = 0;
+  const best = new Map(); // TitleID -> { folder, file }
+  for (const d of dirs) {
+    if (!ftp.target) break;
+    const tid = d.name.slice(0, 8).toUpperCase();
+    const want = auroraArt.assetName('cover', tid).toUpperCase();
+    const f = (await ftp.list(`${gameData}/${d.name}`).catch(() => [])).find((i) => !i.isDir && i.name.toUpperCase() === want && i.size > auroraArt.DATA_START);
+    done++;
+    if (done % 10 === 0) send('aurora:coverSync', { done, total: dirs.length, updated });
+    if (!f) continue;
+    const cur = best.get(tid);
+    if (!cur || String(f.modified || '') > String(cur.file.modified || '')) best.set(tid, { folder: d.name, file: f });
+  }
+  for (const [tid, { folder, file }] of best) {
+    if (!ftp.target) break;
+    const key = `${folder}:${file.size}:${file.modified || ''}`;
+    if (!force && keys[tid] === key && fss.existsSync(art.file(tid, 'aurora.png'))) continue;
+    try {
+      const buf = await ftp.download(`${gameData}/${folder}/${file.name}`);
+      const d = auroraArt.decodeEntry(buf);
+      if (!d) { keys[tid] = key; continue; } // formato que no se sabe leer (enlosado): se deja la de XboxUnity
+      const w = Math.min(d.width, 600); const hgt = Math.round(d.height * w / d.width);
+      const px = pngLib.resize(d.rgba, d.width, d.height, w, hgt);
+      await art.putAurora(tid, pngLib.encodePng(px, w, hgt, { opaque: pngLib.isOpaque(px) }));
+      keys[tid] = key;
+      updated++;
+      send('art:updated', { titleId: tid, source: 'aurora' });
+    } catch (e) {
+      if (e.code === 'FTP_OFFLINE') throw e;
+      ftp.log(`aurora: no se pudo leer la caratula de ${tid}: ${e.message}`);
+    }
+    await new Promise((r) => setImmediate(r));
+  }
+  fss.mkdirSync(path.dirname(keysFile), { recursive: true });
+  fss.writeFileSync(keysFile, JSON.stringify(keys));
+  ftp.log(`aurora: portadas de la consola revisadas (${best.size} con portada, ${updated} nuevas o cambiadas)`);
+  send('aurora:coverSync', { done: dirs.length, total: dirs.length, updated, finished: true });
+  return { total: best.size, updated };
+}
+handle('aurora:syncCovers', ({ force = false } = {}) => {
+  if (auroraSyncJob) return auroraSyncJob;
+  if (!force && Date.now() - auroraSyncAt < 10 * 60000) return { skipped: true };
+  auroraSyncAt = Date.now();
+  auroraSyncJob = syncAuroraCovers({ force }).finally(() => { auroraSyncJob = null; });
+  return auroraSyncJob;
+});
+/** La app vuelve a mostrar la portada de Aurora para ese juego (olvida la elegida en la app). */
+handle('art:preferAurora', (tid) => art.preferAurora(okTid(tid)));
 /** Caratula de Aurora de un juego como RGBA (solo las guardadas sin comprimir; las DXT devuelven { compressed }). */
 handle('aurora:coverGet', async ({ titleId, folder }) => {
   const { gameData } = await auroraGameData();

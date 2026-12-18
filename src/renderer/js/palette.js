@@ -63,7 +63,7 @@
           r.kind === 'game' ? h('span', { class: 'pal-thumb' }) : h('span', { class: 'pal-ico' }, icon(r.icon)),
           h('span', { class: 'pal-label' }, r.label),
           r.kind === 'game' ? h('span', { class: `badge ${r.g.kind}` }, App.kindLabel(r.g.kind)) : h('span', { class: 'pal-hint' }, t('pal.action')));
-        if (r.kind === 'game') App.art(r.g.titleId).then((a) => { if (a && a.cover) el.firstChild.append(h('img', { src: a.cover, alt: '' })); }).catch(() => {});
+        if (r.kind === 'game') App.art(r.g.titleId).then((a) => { if (a && a.cover) el.firstChild.append(h('img', { src: a.cover, alt: '', 'data-art-tid': r.g.titleId, decoding: 'async' })); }).catch(() => {});
         return el;
       };
       list.replaceChildren(...(gm.length ? [section(t('pal.games')), ...gm.map((r, i) => node(r, i))] : []),
