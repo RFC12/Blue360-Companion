@@ -23,7 +23,7 @@ jobs:
           # enlaces y logo: comprobacion basica de que lo que usa la pagina existe
           for f in logo.png social-preview.png devices-preview.png; do test -f "_site/assets/$f"; done
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with: { path: _site }
       - id: d
         uses: actions/deploy-pages@v4
