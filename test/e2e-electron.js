@@ -423,7 +423,7 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await win.evaluate(() => App.loadPatchIds());
   await win.evaluate(() => App.go('games', { open: '/Hdd1/Games/Nebula Drift/default.xex' }));
   await win.waitForSelector('dialog[open] .pt-box', { timeout: 20000 });
-  await win.locator('dialog[open] .pt-box .btn').first().click();
+  // la version se comprueba sola al abrir la ficha
   await win.waitForSelector('dialog[open] .pt-item', { timeout: 40000 });
   check(/Compatible/.test(await win.locator('dialog[open] .pt-box').textContent()), 'Nebula Drift debe salir compatible');
   await win.locator('dialog[open] .pt-item', { hasText: 'Unlock FPS' }).locator('input').check();
@@ -436,11 +436,13 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const ptImg = xeximage.loadImage(fs.readFileSync(ptCopy));
   check(ptImg.header.format.encryption === 0 && ptImg.header.format.compression === 1, 'copia sin cifrar y en compresion basica');
   check(ptImg.image.readUInt32BE(0x10100) === 0x38600001, 'la copia debe llevar el parche');
+  // la copia se reconoce: misma version que el original y los parches que lleva
+  const cinfo = await win.evaluate(() => App.call(App.api.patches.forGame({ path: '/Hdd1/Games/Nebula Drift/default parches.xex' })));
+  check(cinfo.copyOf && cinfo.files.some((f) => f.matches), 'la copia con parches debe reconocerse como el juego original');
   // Iron Harbor: los parches son de otra version -> aviso y nada que aplicar
   await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await win.evaluate(() => App.go('games', { open: '/Hdd1/Games/Iron Harbor/default.xex' }));
   await win.waitForSelector('dialog[open] .pt-box', { timeout: 20000 });
-  await win.locator('dialog[open] .pt-box .btn').first().click();
   await win.waitForFunction(() => { const b = document.querySelector('dialog[open] .pt-box'); return b && /otra versión|No se pudo/.test(b.textContent); }, null, { timeout: 40000 });
   check(!(await win.locator('dialog[open] .pt-item').count()), 'con otra version no se deben ofrecer parches');
   console.log('parches: OK', path.relative(root, ptCopy));
