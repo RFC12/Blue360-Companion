@@ -2238,6 +2238,8 @@ handle('patches:forGame', async ({ path: xexPath = null, titleId = null, live = 
   let fileHash = null;
   let kind = xexPath ? (xbdm.isPackage(xexPath) ? 'package' : 'xex') : 'running';
   let error = null;
+  // GOD y Arcade: el TitleID esta en la ruta (Content/0000000000000000/<TitleID>/...)
+  if (!tid && kind === 'package') { const m = /\/([0-9A-F]{8})\/0000[0-9A-F]000\//i.exec(xexPath); if (m) tid = m[1].toUpperCase(); }
   // copia con parches hecha por la app: cuenta la version del original, con los parches que lleva
   const cpy = xexPath ? copyOf(xexPath) : null;
   const godOk = kind === 'package' && /\/00007000\//i.test(xexPath || '');
