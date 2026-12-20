@@ -75,7 +75,7 @@ function handle(name, fn) {
 
 handle('settings:get', () => {
   const s = loadSettings();
-  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', confirmSwitch: s.confirmSwitch !== false, autoConnect: s.autoConnect !== false, achievements: s.achievements !== false, achStyle: s.achStyle || null, auroraAuto: s.auroraAuto !== false, consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
+  return { lang: s.lang || 'es', scale: s.scale || 'auto', autoUpdate: s.autoUpdate !== false, theme: s.theme || 'xbox', motion: s.motion !== false, gamesDir: s.gamesDir || '/Hdd1/Games', confirmSwitch: s.confirmSwitch !== false, autoConnect: s.autoConnect !== false, achievements: s.achievements !== false, achStyle: s.achStyle || null, auroraAuto: s.auroraAuto !== false, xexAsGod: s.xexAsGod !== false, gamesDirManual: !!s.gamesDirManual, consoles: (s.consoles || []).map(({ host, port, user, name, lastSeen, password }) => ({ host, port, user, name, lastSeen, hasPassword: !!password })), dataDir: dataDir() };
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
@@ -404,6 +404,52 @@ function phaseSender(label) {
   const t0 = Date.now();
   return (p) => send('transfer', { state: 'progress', label, ...p, elapsed: Date.now() - t0 });
 }
+/* ---- Historial de lo que se instalo / paso a GOD / se ordeno, para comprobar que esta en la consola ---- */
+const historyFile = () => path.join(dataDir(), 'historial-instalaciones.json');
+function loadHistory() { try { return JSON.parse(fss.readFileSync(historyFile(), 'utf8')); } catch (_) { return []; } }
+function addHistory(e) {
+  const h = loadHistory();
+  h.unshift({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), device: P.name, console: ftp.target ? ftp.target.host : null, ...e });
+  fss.mkdirSync(dataDir(), { recursive: true });
+  fss.writeFileSync(historyFile(), JSON.stringify(h.slice(0, 200)));
+}
+handle('history:list', () => loadHistory());
+handle('history:clear', () => { fss.writeFileSync(historyFile(), '[]'); return true; });
+/** Mira en la consola si cada cosa sigue donde se dejo (y si esta completa). */
+handle('history:verify', async (id) => {
+  const h = loadHistory();
+  const e = h.find((x) => x.id === id);
+  if (!e) throw new Error('No está en el historial');
+  const out = [];
+  for (const it of e.items || []) {
+    if (!it.dest) { out.push({ ...it, state: 'unknown' }); continue; }
+    const f = await ftpExists(it.dest).catch(() => null);
+    if (!f) { out.push({ ...it, state: 'missing' }); continue; }
+    let size = f.size || 0;
+    if (f.isDir) { const l = await ftp.list(it.dest).catch(() => []); size = l.reduce((a, x) => a + (x.size || 0), 0); if (l.some((x) => /^default\.xex$/i.test(x.name))) it.ok = true; }
+    const data = await ftp.list(`${it.dest}.data`).catch(() => null);
+    if (data) size += data.reduce((a, x) => a + (x.size || 0), 0);
+    const partial = (data && data.some((x) => /\.part$/i.test(x.name))) || (f.isDir === false && it.size && size < it.size * 0.98);
+    out.push({ ...it, state: partial ? 'partial' : 'ok', onConsole: size });
+  }
+  e.verified = { at: Date.now(), items: out };
+  fss.writeFileSync(historyFile(), JSON.stringify(h));
+  return e.verified;
+});
+
+/** Borra en la consola lo que dejo a medias una instalacion que fallo o se cancelo (solo rutas de ese historial). */
+handle('history:removePartial', async ({ id, dest }) => {
+  const e = loadHistory().find((x) => x.id === id);
+  if (!e || e.ok || !(e.items || []).some((it) => it.dest === dest)) throw new Error('Solo se borra lo de una instalación que no terminó');
+  if (!/^\/[^/]+\/.+\/.+/.test(dest) || /\/(aurora|content\/0000000000000000)$/i.test(dest)) throw new Error('Esa ruta no se borra');
+  const f = await ftpExists(dest);
+  if (f && f.isDir) await ftp.removeDir(dest); else if (f) await ftp.run((c) => c.remove(dest));
+  const d = await ftpExists(`${dest}.data`);
+  if (d) await ftp.removeDir(`${dest}.data`);
+  ftp.log(`historial: borrado lo incompleto de ${dest}`);
+  return true;
+});
+
 /** Lo comun de instalar: extraer RAR, convertir ISO/XEX a GOD y subir. Sin abrir ni cerrar la transferencia. */
 async function installCore(units, opts, { job, temps, label, started, steps = null }) {
     let list = [];
@@ -434,6 +480,9 @@ async function installCore(units, opts, { job, temps, label, started, steps = nu
       try {
         const img = await folderImage(u.local);
         const info = await iso2god.inspect(img);
+        // homebrew y ports (TitleID FFFF..., 0000...): escriben en su carpeta (partidas, swap...) y un GOD es de solo
+        // lectura, asi que se quedan como XEX
+        if (/^(FFFF|0000)/i.test(info.titleId)) throw new Error('es homebrew (escribe en su propia carpeta): va mejor como XEX');
         list[i] = { ...u, type: 'iso', src: img, titleId: info.titleId, mediaId: info.mediaId, size: info.godSize, disc: info.disc, discs: info.discs, contentType: '00007000', fromXex: true };
       } catch (e) {
         notes.push(`${u.name}: se instala como XEX (${e.message})`);
@@ -480,12 +529,15 @@ handle('content:install', async ({ units, opts }) => {
     const { r, list, destinations, notes } = await installCore(units, opts, { job, temps, label, started });
     send('transfer', { state: 'done', label, ...r });
     ftp.log(`instalar: ${list.length} elementos, ${(r.bytes / 1048576).toFixed(0)} MB -> ${destinations.join(', ')}`);
+    addHistory({ kind: 'install', ok: true, bytes: r.bytes, seconds: Math.round((Date.now() - started) / 1000), notes,
+      items: list.map((u) => ({ name: u.officialName || u.name, titleId: u.titleId || null, type: u.fromXex ? 'xex→god' : u.type === 'iso' ? 'god' : u.type === 'game' ? 'xex' : u.kind || u.type, dest: content.destinationOf(u, opts), size: u.size, from: u.from || u.local })) });
     // la biblioteca y Aurora se enteran solas
     setTimeout(() => { autoScan('instalado').catch(() => {}); }, 1500);
     return { ...r, destinations, notes, installed: list.map((u) => ({ name: u.officialName || u.name, type: u.fromXex ? 'xex→god' : u.type, titleId: u.titleId || null, dest: content.destinationOf(u, opts) })) };
   } catch (err) {
     const cancelled = job.cancelled || err.cancelled || err.code === 'CANCELLED' || /cancel/i.test(err.message);
     send('transfer', { state: cancelled ? 'cancelled' : 'error', label, error: err.message });
+    addHistory({ kind: 'install', ok: false, error: cancelled ? 'Cancelado' : err.message, items: units.map((u) => ({ name: u.name, titleId: u.titleId || null, type: u.type, dest: u.type === 'archive' ? null : content.destinationOf(u, opts), size: u.size, from: u.local })) });
     throw cancelled ? Object.assign(new Error('Cancelado'), { cancelled: true }) : err;
   } finally {
     transferBusy = false;
@@ -588,6 +640,7 @@ handle('library:toGod', async ({ paths, deleteOld = true } = {}) => {
     }
     const okN = results.filter((r) => r.ok).length;
     send('transfer', { state: 'done', label, files: okN, bytes: results.reduce((a, r) => a + (r.size || 0), 0) });
+    addHistory({ kind: 'god', ok: okN === results.length, items: results.map((r) => ({ name: r.name || r.path.split('/').slice(-2, -1)[0], type: 'xex→god', dest: r.dest || null, size: r.size, from: r.path, error: r.ok ? null : r.reason, removed: r.removed })) });
     // Aurora: los GOD de Content salen al volver a cargar; la biblioteca se actualiza sola
     if (okN) {
       setTimeout(() => { autoScan('a GOD').catch(() => {}); }, 1500);
@@ -657,14 +710,22 @@ handle('library:organize', async ({ moves = [] } = {}) => {
         cur = cur.replace(/\/[^/]+$/, '');
       }
     }
-    // Aurora: las entradas viejas fuera; las nuevas las encuentra al volver a cargar
+    // Aurora: cada entrada vieja pasa a la ruta nueva (con su caratula); asi no aparece repetido sin caratula
     try {
-      const { cdb } = await openAuroraDbs({ maxAge: 0 });
-      const olds = new Set(done.map((m) => (m.kind === 'folder' ? `${m.from}/default.xex` : m.from).toLowerCase().replace(/^\/[^/]+/, '')));
-      const ids = auroraDb.rows(cdb, 'select Id, Directory, Executable from ContentItems')
-        .filter((r) => olds.has(`${String(r.Directory).replace(/\\/g, '/').replace(/\/+$/, '')}/${r.Executable}`.toLowerCase())).map((r) => r.Id);
-      if (ids.length) queueAurora({ type: 'deleteItems', ids });
-    } catch (_) { /* se quitan solas como huerfanas */ }
+      const { cdb, sdb } = await openAuroraDbs({ maxAge: 0 });
+      const rows = auroraDb.rows(cdb, 'select Id, Directory, Executable from ContentItems');
+      const sps = sdb ? auroraDb.rows(sdb, 'select Id, Path from ScanPaths') : [];
+      const norm = (d) => String(d || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+      for (const m of done) {
+        const oldFull = (m.kind === 'folder' ? `${m.from}/default.xex` : m.from).replace(/^\/[^/]+/, '').toLowerCase();
+        const row = rows.find((r) => `${String(r.Directory).replace(/\\/g, '/').replace(/\/+$/, '')}/${r.Executable}`.toLowerCase() === oldFull);
+        if (!row) continue;
+        const newDir = (m.kind === 'folder' ? m.to : m.to.replace(/\/[^/]+$/, '')).replace(/^\/[^/]+/, '').replace(/\//g, '\\');
+        const sp = sps.filter((x) => norm(newDir).startsWith(norm(x.Path))).sort((a, b) => String(b.Path).length - String(a.Path).length)[0];
+        if (sp) queueAurora({ type: 'moveItem', id: row.Id, directory: newDir, executable: row.Executable, scanPathId: sp.Id });
+        else queueAurora({ type: 'deleteItems', ids: [row.Id] });
+      }
+    } catch (_) { /* la reparacion automatica las une despues */ }
     // la biblioteca: rutas nuevas ya
     const l = loadLib();
     for (const m of done) for (const it of l.items || []) {
@@ -673,6 +734,7 @@ handle('library:organize', async ({ moves = [] } = {}) => {
     }
     saveLib(l);
     send('transfer', { state: 'done', label, files: done.length, bytes: 0 });
+    addHistory({ kind: 'organize', ok: !failed.length, items: [...done.map((m) => ({ name: m.name, titleId: m.titleId, type: m.kind === 'folder' ? 'xex' : 'god', dest: m.to, from: m.from })), ...failed.map((m) => ({ name: m.name, titleId: m.titleId, dest: null, from: m.from, error: m.reason }))] });
     if (done.length) {
       try {
         const run = await xbdm.running(ftp.target.host);
@@ -1342,6 +1404,19 @@ async function applyAuroraPending({ force = false } = {}) {
         n++;
       }
       if (c.type === 'setScanDepth') { sdb.run('update ScanPaths set Depth = ? where Id = ?', [c.depth, c.id]); n++; }
+      if (c.type === 'moveItem' && c.id) {
+        cdb.run('delete from ContentItems where lower(Directory) = lower(?) and lower(Executable) = lower(?) and Id != ?', [c.directory, c.executable, Number(c.id)]);
+        cdb.run('update ContentItems set Directory = ?, ScanPathId = ? where Id = ?', [c.directory, Number(c.scanPathId), Number(c.id)]);
+        n++;
+      }
+      if (c.type === 'relink' && c.keep && c.drop) {
+        const keepRow = auroraDb.rows(cdb, 'select Id from ContentItems where Id = ?', [Number(c.keep)]);
+        if (keepRow.length) {
+          cdb.run('delete from ContentItems where Id = ?', [Number(c.drop)]);
+          cdb.run('update ContentItems set Directory = ?, ScanPathId = ? where Id = ?', [c.directory, Number(c.scanPathId), Number(c.keep)]);
+          n++;
+        }
+      }
       if (c.type === 'setTitleName' && c.name) { cdb.run('update ContentItems set TitleName = ? where Id = ?', [String(c.name).slice(0, 120), Number(c.id)]); n++; }
       if (c.type === 'removeScanPath') { sdb.run('delete from ScanPaths where Id = ?', [c.id]); n++; }
       if (c.type === 'setTu') {
@@ -1392,6 +1467,18 @@ async function analyzeAurora() {
     const l = await listOf(d);
     if (l && !l.some((e) => e.name.toLowerCase() === String(it.Executable).toLowerCase())) orphans.push({ id: it.Id, name: it.TitleName || '', path: `${d}/${it.Executable}` });
   }
+  // juegos movidos (Ordenar, o a mano): la entrada vieja se queda sin archivo y Aurora crea otra nueva sin caratula.
+  // Se une: la vieja (con su caratula y datos en GameData) pasa a la ruta nueva y la nueva sobra.
+  const relinks = [];
+  const orphanIdSet = new Set(orphans.map((o) => o.id));
+  for (const o of orphans) {
+    const old = items.find((i) => i.Id === o.id);
+    if (!old) continue;
+    const twin = items.find((i) => i.Id !== old.Id && !orphanIdSet.has(i.Id) && i.TitleId === old.TitleId && Number(i.FileType) === Number(old.FileType)
+      && String(i.Executable).toLowerCase() === String(old.Executable).toLowerCase() && Number(i.MediaId || 0) === Number(old.MediaId || 0)
+      && !relinks.some((r) => r.drop === i.Id));
+    if (twin) relinks.push({ keep: old.Id, drop: twin.Id, directory: twin.Directory, scanPathId: twin.ScanPathId, name: old.TitleName || twin.TitleName || '', from: o.path, to: itemPath(twin) });
+  }
   // juegos de la app que Aurora no tiene, con el motivo
   const missing = [];
   const blockers = new Map();
@@ -1439,7 +1526,7 @@ async function analyzeAurora() {
   return {
     fresh, dir,
     scanPaths: scanPaths.map((x) => ({ id: x.Id, path: x.Path, depth: x.Depth, count: items.filter((i) => i.ScanPathId === x.Id).length })),
-    total: items.length, orphans, missing, blockers: [...blockers.values()], duplicates, badNames, dupMoved: loadSettings().auroraDupMoved || [], pending: pendingAurora(),
+    total: items.length, orphans: orphans.filter((o) => !relinks.some((r) => r.keep === o.id)), relinks, missing, blockers: [...blockers.values()], duplicates: duplicates.filter((g) => !g.items.some((x) => relinks.some((r) => r.drop === x.id || r.keep === x.id))), badNames, dupMoved: loadSettings().auroraDupMoved || [], pending: pendingAurora(),
   };
 }
 handle('aurora:analyze', () => analyzeAurora());
@@ -1481,6 +1568,12 @@ async function repairAurora({ includeApps = false } = {}) {
     }
   }
   if (dropIds.length) { queueAurora({ type: 'deleteItems', ids: dropIds }); done.queued++; }
+  // juegos movidos: se une la entrada vieja (con caratula) con la nueva
+  done.relinked = 0;
+  for (const r of a.relinks || []) {
+    if (pendingAurora().some((c) => c.type === 'relink' && c.keep === r.keep)) continue;
+    queueAurora({ type: 'relink', keep: r.keep, drop: r.drop, directory: r.directory, scanPathId: r.scanPathId }); done.queued++; done.relinked++;
+  }
   // las entradas que apuntaban a esos accesos, y las huerfanas
   const orphanIds = a.orphans.map((o) => o.id);
   if (orphanIds.length) { queueAurora({ type: 'deleteItems', ids: orphanIds }); done.queued++; }
@@ -1543,6 +1636,18 @@ async function moveDuplicate(g, it, a) {
   try { const l = loadLib(); const lp = src.toLowerCase(); const before = l.items.length; l.items = l.items.filter((x) => String(x.path).toLowerCase() !== lp); if (l.items.length !== before) saveLib(l); } catch (_) { /* se ve en el siguiente escaneo */ }
   return rec;
 }
+/** Borra las copias repetidas apartadas (Hdd1/360Companion/Duplicados): libera su espacio. */
+handle('aurora:purgeDups', async () => {
+  const items = await ftp.list(DUP_DIR).catch(() => []);
+  let freed = 0;
+  const sizeOf = async (p) => { let t2 = 0; for (const e of await ftp.list(p).catch(() => [])) t2 += e.isDir ? await sizeOf(e.path) : (e.size || 0); return t2; };
+  for (const e of items) { freed += e.isDir ? await sizeOf(e.path) : (e.size || 0); }
+  await ftp.removeDir(DUP_DIR).catch((err) => { if (items.length) throw err; });
+  const s2 = loadSettings(); s2.auroraDupMoved = []; saveSettings(s2);
+  ftp.log(`aurora: repetidos apartados borrados (${(freed / 1073741824).toFixed(2)} GB)`);
+  addHistory({ kind: 'purge', ok: true, bytes: freed, items: items.map((e) => ({ name: e.name, from: e.path, dest: null })) });
+  return { freed, count: items.length };
+});
 /** Devuelve una copia apartada a su sitio (Aurora la vuelve a encontrar al escanear). */
 handle('aurora:restoreDup', async ({ at } = {}) => {
   const s = loadSettings();

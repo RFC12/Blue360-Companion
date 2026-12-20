@@ -41,7 +41,7 @@ contextBridge.exposeInMainWorld('companion', {
   tvNotify: { get: () => call('tvNotify:get'), set: (c) => call('tvNotify:set', c), preview: (g) => call('tvNotify:preview', g), launched: (g) => call('tvNotify:launched', g) },
   notifyPos: { get: () => call('notifyPos:get'), set: (o) => call('notifyPos:set', o), test: () => call('notifyPos:test') },
   aurora: {
-    analyze: () => call('aurora:analyze'), repair: (o) => call('aurora:repair', o), applyPending: () => call('aurora:applyPending'), restoreDup: (o) => call('aurora:restoreDup', o), dropDup: (o) => call('aurora:dropDup', o),
+    analyze: () => call('aurora:analyze'), repair: (o) => call('aurora:repair', o), applyPending: () => call('aurora:applyPending'), restoreDup: (o) => call('aurora:restoreDup', o), purgeDups: () => call('aurora:purgeDups'), dropDup: (o) => call('aurora:dropDup', o),
     scanPath: (o) => call('aurora:scanPath', o), pending: () => call('aurora:pending'), tus: (o) => call('aurora:tus', o), setTu: (o) => call('aurora:setTu', o),
     onPending: (f) => on('aurora:pending', f),
   },
@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('companion', {
     xbdmWizard: () => call('xbdm:wizard'), jrpc: () => call('console:jrpc'), running: () => call('console:running'), state: () => call('console:state'), recovered: () => call('console:recovered'), shutdown: () => call('console:shutdown'), notify: (m) => call('console:notify', m), officialDash: () => call('console:officialDash'), enablePlugin: (o) => call('dashlaunch:enablePlugin', o), rpcStatus: () => call('rpc:status'), installOpenRpc: () => call('rpc:installOpenRpc'), useRpc: (k) => call('rpc:use', k), setName: (n) => call('xbdm:setName', n),
   },
   content: { pick: (k) => call('content:pick', k), analyze: (p, passwords) => call('content:analyze', passwords ? { paths: p, passwords } : p), install: (o) => call('content:install', o), drives: (o) => call('content:drives', o) },
+  history: { list: () => call('history:list'), verify: (id) => call('history:verify', id), clear: () => call('history:clear'), removePartial: (o) => call('history:removePartial', o) },
   local: { roots: () => call('local:roots'), list: (d) => call('local:list', d), access: (o) => call('local:access', o) },
   library: { organizePlan: () => call('library:organizePlan'), organize: (o) => call('library:organize', o), toGod: (o) => call('library:toGod', o), toGodCheck: () => call('library:toGodCheck'),
     get: () => call('library:get'), roots: () => call('library:roots'), setRoots: (o) => call('library:setRoots', o),

@@ -113,7 +113,7 @@
     };
     // la carpeta guardada solo si de verdad tiene juegos (o la escribiste tu); si no, la que ya usas (XPLAY 500)
     const savedOk = s.gamesDir && (s.gamesDirManual || lib.some((g) => String(g.path).toLowerCase().startsWith(`${s.gamesDir.toLowerCase()}/`)));
-    if (!opts) opts = { drive: 'Hdd1', gamesDir: savedOk ? s.gamesDir : guessGames(), folder: '/Hdd1', xexAsGod: !!s.xexAsGod };
+    if (!opts) opts = { drive: 'Hdd1', gamesDir: savedOk ? s.gamesDir : guessGames(), folder: '/Hdd1', xexAsGod: s.xexAsGod !== false };
     let drives = [];
     const zone = h('div', { class: 'dropzone' });
     const list = h('div', { class: 'units' });
@@ -294,11 +294,52 @@
     const timer = setInterval(() => { if (!driveBox.isConnected) { clearInterval(timer); return; } if (!document.hidden) loadDrives(true); }, 20000);
     if (arg && arg.paths) setTimeout(() => add(arg.paths), 30);
 
+    // Historial: lo que se instalo, paso a GOD u ordeno, y donde quedo; "Comprobar" mira la consola
+    const histBox = h('div', { class: 'hist' });
+    async function paintHistory() {
+      let hist = [];
+      try { hist = await call(api.history.list()); } catch (_) { hist = []; }
+      histBox.replaceChildren(...(!hist.length ? [h('p', { class: 'muted small' }, t('hist.empty'))] : hist.slice(0, 25).map((e) => {
+        const res = h('div', { class: 'hist-items' });
+        const paintItems = (verified) => {
+          const byDest = new Map(((verified && verified.items) || []).map((v) => [v.dest, v]));
+          res.replaceChildren(...(e.items || []).map((it) => {
+            const v = byDest.get(it.dest);
+            const st = v ? v.state : (it.error ? 'error' : null);
+            return h('div', { class: 'hist-item' },
+              st ? h('span', { class: `pill ${st === 'ok' ? 'good' : st === 'partial' ? 'warn' : 'off'}` }, icon(st === 'ok' ? 'ok' : 'warn'), t(`hist.s_${st}`)) : null,
+              h('b', {}, it.name || '—'), it.type ? h('span', { class: 'badge' }, String(it.type).toUpperCase()) : null,
+              it.dest ? h('small', { class: 'mono muted' }, it.dest) : null,
+              it.error ? h('small', { class: 'warn' }, it.error) : null,
+              !e.ok && it.dest && (st === 'partial' || st === 'ok') ? h('button', { class: 'btn small danger', onclick: async (ev) => {
+                if (!(await App.confirm(t('hist.rmQ'), t('hist.rmB', { p: it.dest }), t('hist.rm'), { danger: true }))) return;
+                ev.target.disabled = true;
+                try { await call(api.history.removePartial({ id: e.id, dest: it.dest })); App.toast(t('hist.rmDone')); paintItems(await call(api.history.verify(e.id))); } catch (err) { App.toast(err.message, true); ev.target.disabled = false; }
+              } }, icon('trash'), t('hist.rm')) : null);
+          }));
+        };
+        paintItems(e.verified);
+        const check = h('button', { class: 'btn', onclick: async () => {
+          check.disabled = true;
+          try { paintItems(await call(api.history.verify(e.id))); } catch (err) { App.toast(err.message, true); } finally { check.disabled = false; }
+        } }, icon('search'), t('hist.check'));
+        return h('div', { class: 'card hist-entry' },
+          h('div', { class: 'row-head' }, h('div', {}, h('b', {}, t(`hist.k_${e.kind}`)), ' ', h('span', { class: `pill ${e.ok ? 'good' : 'off'}` }, e.ok ? t('hist.ok') : t('hist.fail')),
+            h('div', { class: 'muted small' }, `${new Date(e.at).toLocaleString()}${e.bytes ? ` · ${App.size(e.bytes)}` : ''}${e.seconds ? ` · ${Math.round(e.seconds / 60)} min` : ''}${e.device === 'android' ? ` · ${t('hist.phone')}` : ''}`)), check),
+          e.error ? h('p', { class: 'warn small' }, e.error) : null, res);
+      })));
+    }
+    paintHistory();
+    const offT = (p) => { if (p && /^(done|error|cancelled)$/.test(p.state) && histBox.isConnected) setTimeout(paintHistory, 600); };
+    App._histRefresh = offT;
+    if (!App._histHook && api.transfer && api.transfer.on) { App._histHook = true; api.transfer.on((p) => App._histRefresh && App._histRefresh(p)); }
+
     return h('div', {},
       App.pageHead(t('installer.title'), t('installer.sub')),
       hint, zone, list,
       h('section', { class: 'card', style: 'margin-top:14px' }, h('div', { class: 'row-head' }, h('h3', {}, t('installer.drivesT')), h('button', { class: 'btn ghost', onclick: () => loadDrives(true) }, icon('refresh'), t('installer.refresh'))), driveBox),
       barBox,
+      h('section', { class: 'card', style: 'margin-top:14px' }, h('div', { class: 'row-head' }, h('h3', {}, t('hist.title')), h('button', { class: 'btn ghost', onclick: paintHistory }, icon('refresh'), t('installer.refresh'))), histBox),
       h('p', { class: 'muted', style: 'font-size:12.5px;margin-top:18px' }, t('installer.legal')));
   };
 })();

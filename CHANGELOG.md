@@ -2,6 +2,21 @@
 
 Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
 
+## 360 Companion 2.16.0
+
+### Sin juegos repetidos en Aurora
+- Tras mover juegos (con *Ordenar* o a mano), Aurora creaba una entrada nueva **sin carátula** y dejaba la vieja apuntando a donde ya no hay nada: salían repetidos (en tu consola, 356). Ahora la reparación automática los **une**: la entrada vieja, con su carátula, pasa a la ruta nueva y la de más se quita. Se aplica al abrir el siguiente juego (Aurora tiene su base abierta mientras está en pantalla).
+- *Ordenar* ya mueve también la entrada de Aurora de cada juego, así que no vuelve a pasar.
+- Las copias repetidas que se apartaban a `360Companion\Duplicados` se pueden **borrar** desde *Consola › Aurora* para liberar su espacio.
+
+### Historial de instalaciones
+- En *Instalar* hay un **historial**: qué se instaló, pasó a GOD u ordenó, cuándo, desde qué equipo, cuánto ocupa y **dónde quedó en la consola**. «Comprobar en la consola» mira si sigue ahí y si está completo; lo que quedó a medias de una instalación cancelada se puede borrar desde ahí.
+
+### Instalar
+- **GOD por defecto:** los juegos XEX se instalan como GOD en `Content\0000000000000000` (la ruta de la consola); se puede quitar.
+- **Homebrew y ports se quedan como XEX** (TitleID FFFF…/0000…): escriben partidas y archivos en su carpeta y un GOD es de solo lectura. Ejemplo: Dragon Ball Z Budokai Tenkaichi 4.
+- Juegos con miles de archivos pequeños (como Forza Horizon en XEX): varias conexiones a la vez y cada archivo pequeño en una sola orden (antes eran cuatro).
+
 ## 360 Companion 2.15.0
 
 ### Pasar a GOD, sin errores y sabiendo qué hace

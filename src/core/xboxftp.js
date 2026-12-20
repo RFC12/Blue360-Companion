@@ -382,13 +382,17 @@ class XboxFtp {
     this._cancel = false;
     for (const d of plan.dirs) await this.mkdir(d);
     const files = plan.files.map((f, i) => ({ ...f, i }));
+    // varios archivos grandes, o muchos pequenos (un juego XEX tiene miles: cada uno son varias ordenes de ida y vuelta)
     const big = files.filter((f) => f.size >= 8 * 1048576).length;
-    const workers = Math.max(1, Math.min(parallel, big || 1, files.length));
+    const workers = Math.max(1, Math.min(parallel, files.length > 24 ? parallel : (big || 1), files.length));
     if (workers === 1 || !this._password || !this.target) return this._uploadSerial(plan, files, onProgress);
     return this._pool({ files, total: plan.total, onProgress, workers, verb: 'subida' }, async (c, f, cdOn) => {
       const name = posix.basename(f.remote);
       await cdOn(c, posix.dirname(f.remote));
-      await c.uploadFrom(f.stream ? f.stream() : fs.createReadStream(f.local, { highWaterMark: 1048576 }), `${name}.part`);
+      const src = f.stream ? f.stream() : fs.createReadStream(f.local, { highWaterMark: 1048576 });
+      // los pequenos van directos (sin .part ni renombrar: 3 ordenes menos por archivo); los grandes, con .part
+      if (f.size < 4 * 1048576 && !f.last) { await c.uploadFrom(src, name); return; }
+      await c.uploadFrom(src, `${name}.part`);
       try { await c.remove(name); } catch (_) { /* no existia */ }
       await c.rename(`${name}.part`, name);
     });
@@ -509,7 +513,7 @@ class XboxFtp {
     let doneBefore = 0;
     for (const d of plan.dirs) await fsp.mkdir(d, { recursive: true });
     const big = plan.files.filter((f) => f.size >= 8 * 1048576).length;
-    const workers = Math.max(1, Math.min(parallel, big || 1, plan.files.length));
+    const workers = Math.max(1, Math.min(parallel, plan.files.length > 24 ? parallel : (big || 1), plan.files.length));
     if (workers > 1 && this._password && this.target) {
       return this._pool({ files: plan.files, total: plan.total, onProgress, workers, verb: 'descarga' }, async (c, f, cdOn) => {
         await fsp.mkdir(path.dirname(f.local), { recursive: true });

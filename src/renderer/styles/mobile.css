@@ -255,3 +255,9 @@
 .org-row { grid-template-columns: 44px 1fr 0; padding: 6px 12px 6px 0; }
 .org-txt { display: grid; gap: 2px; min-width: 0; }
 .org-txt small { word-break: break-all; }
+.hist { display: grid; gap: 10px; margin-top: 10px; }
+.hist-entry { padding: 12px 14px; display: grid; gap: 8px; }
+.hist-items { display: grid; gap: 6px; }
+.hist-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.hist-item small { flex-basis: 100%; word-break: break-all; }
+.pill.off svg, .pill.good svg, .pill.warn svg { width: 13px; height: 13px; }

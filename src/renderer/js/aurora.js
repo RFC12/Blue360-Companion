@@ -25,7 +25,8 @@
     const apps = a.missing.filter((m) => m.app || m.risky);
     const dupFix = a.duplicates.filter((g) => g.kind !== 'similar');
     const badN = a.badNames || [];
-    const fixable = a.orphans.length + a.blockers.length + dupFix.length + badN.length + games.filter((m) => m.reason !== 'pending').length;
+    const rel = a.relinks || [];
+    const fixable = a.orphans.length + a.blockers.length + dupFix.length + badN.length + rel.length + games.filter((m) => m.reason !== 'pending').length;
     const fixBtn = h('button', { class: 'btn primary', disabled: !fixable }, icon('bolt'), fixable ? t('aur.fix') : t('aur.allOk'));
     fixBtn.onclick = async () => {
       fixBtn.disabled = true;
@@ -71,8 +72,15 @@
               : g.kind === 'entry' ? h('span', { class: 'muted small' }, t('aur.dupEntry'))
                 : h('button', { class: 'btn small ghost', onclick: async (e) => { e.target.disabled = true; try { await call(api.aurora.dropDup({ id: it.id })); App.toast(t('aur.dupsMoved', { n: 1 })); App.go('consola', 'aurora'); } catch (err) { App.toast(err.message, true); e.target.disabled = false; } } }, icon('folder'), t('aur.dupMove')))))))) : null,
       (a.dupMoved || []).length ? h('section', { class: 'card' }, h('h3', {}, t('aur.dupMovedT', { n: a.dupMoved.length })), h('p', { class: 'muted small' }, t('aur.dupMovedSub')),
+        h('button', { class: 'btn danger', onclick: async (e) => {
+          if (!(await App.confirm(t('aur.purgeQ'), t('aur.purgeB', { n: a.dupMoved.length }), t('aur.purge'), { danger: true }))) return;
+          e.target.disabled = true;
+          try { const r = await call(api.aurora.purgeDups()); App.toast(t('aur.purged', { size: App.size(r.freed) })); App.go('consola', 'aurora'); } catch (err) { App.toast(err.message, true); e.target.disabled = false; }
+        } }, icon('trash'), t('aur.purge')),
         h('div', { class: 'aur-list' }, a.dupMoved.slice().reverse().map((r) => h('div', { class: 'aur-miss' }, icon('folder'), h('div', { class: 'aur-miss-txt' }, h('b', {}, r.name || r.titleId), h('small', { class: 'muted mono' }, r.moves[0][0])),
           h('button', { class: 'btn small ghost', onclick: async (e) => { e.target.disabled = true; try { await call(api.aurora.restoreDup({ at: r.at })); App.toast(t('aur.dupRestored')); App.go('consola', 'aurora'); } catch (err) { App.toast(err.message, true); e.target.disabled = false; } } }, icon('back'), t('aur.dupRestore')))))) : null,
+      rel.length ? h('section', { class: 'card' }, h('h3', {}, t('aur.relinkT', { n: rel.length })), h('p', { class: 'muted small' }, t('aur.relinkSub')),
+        h('div', { class: 'aur-list' }, rel.slice(0, 60).map((r) => h('div', { class: 'aur-miss' }, icon('link'), h('div', { class: 'aur-miss-txt' }, h('b', {}, r.name || '—'), h('small', { class: 'muted mono' }, `${r.from} → ${r.to}`)))))) : null,
       badN.length ? h('section', { class: 'card' }, h('h3', {}, t('aur.namesT', { n: badN.length })), h('p', { class: 'muted small' }, t('aur.namesSub')),
         h('div', { class: 'aur-list' }, badN.map((b) => h('div', { class: 'aur-miss' }, icon('edit'), h('div', { class: 'aur-miss-txt' }, h('b', {}, `${b.from || '—'} → ${b.to}`), h('small', { class: 'muted mono' }, b.path)))))) : null,
       a.orphans.length ? h('section', { class: 'card' }, h('h3', {}, t('aur.orphansT', { n: a.orphans.length })), h('p', { class: 'muted small' }, t('aur.orphansSub')), h('div', { class: 'aur-list' }, a.orphans.map((o) => h('div', { class: 'aur-miss' }, icon('x'), h('div', { class: 'aur-miss-txt' }, h('b', {}, o.name || '—'), h('small', { class: 'muted mono' }, o.path)))))) : null);
@@ -87,7 +95,7 @@
       const st = await call(api.settings.get()).catch(() => ({}));
       if (st.auroraAuto === false) return;
       const a = await call(api.aurora.analyze());
-      const need = a.orphans.length || a.blockers.length || (a.badNames || []).length || a.duplicates.some((g) => g.kind !== 'similar') || a.missing.some((m) => !m.app && !m.risky && m.reason !== 'pending');
+      const need = a.orphans.length || a.blockers.length || (a.badNames || []).length || (a.relinks || []).length || a.duplicates.some((g) => g.kind !== 'similar') || a.missing.some((m) => !m.app && !m.risky && m.reason !== 'pending');
       if (!need) return;
       const r = await call(api.aurora.repair({}));
       const n = a.missing.filter((m) => !m.app && !m.risky).length;

@@ -41,6 +41,14 @@ test('RAR en partes con contrasena: se extrae, se sube el juego a su carpeta y s
   assert.ok(!fs.existsSync(path.join(dl, '360 Companion - extraido')), 'lo extraido se borra');
   assert.ok(events.some((e) => e.ch === 'transfer' && /Extrayendo/.test(e.p.label || '')), 'se ve el progreso de la extraccion');
   assert.ok(events.some((e) => e.ch === 'transfer' && e.p.state === 'done'));
+  // queda en el historial y se puede comprobar en la consola
+  const hist = await H['history:list']();
+  assert.strictEqual(hist[0].kind, 'install');
+  assert.ok(hist[0].ok);
+  assert.strictEqual(hist[0].items[0].dest, '/Hdd1/XPLAY 500/Juego Prueba');
+  const v = await H['history:verify'](hist[0].id);
+  assert.strictEqual(v.items[0].state, 'ok');
+  await assert.rejects(H['history:removePartial']({ id: hist[0].id, dest: '/Hdd1/XPLAY 500/Juego Prueba' }), /no termin/);
 });
 
 test('ISO de Xbox 360: se instala como GOD en Content/0000000000000000/<TID>/00007000 y se puede leer', async () => {
