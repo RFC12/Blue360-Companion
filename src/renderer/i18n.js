@@ -399,7 +399,7 @@ Object.assign(window.I18N.en, { 'connect.lede': 'Your games, files, themes and B
 Object.assign(window.I18N.es, {
   'upd.badge': 'Nueva versión {v}', 'upd.new': 'Actualización disponible', 'upd.from': 'Tienes la {cur}', 'upd.now': 'Actualizar y reiniciar', 'upd.download': 'Descargar', 'upd.later': 'Más tarde',
   'upd.downloading': 'Descargando…', 'upd.restarting': 'Instalando; la app se cerrará y volverá a abrirse sola…', 'upd.noNotes': 'Mejoras y correcciones.',
-  'upd.now@android': 'Descargar e instalar', 'upd.restarting@android': 'Abriendo el instalador de Android… Pulsa «Actualizar» en la ventana que aparece.',
+  'upd.now@android': 'Descargar e instalar', 'upd.restarting@android': 'Abriendo el instalador de Android… Pulsa «Actualizar» en la ventana que aparece. Si Google Play Protect pide analizarla, toca «Analizar app»: tarda unos segundos y luego instala.',
   'upd.portable': 'Usas la versión portable: descarga la nueva y reemplaza el archivo. La versión instalada (Setup) se actualiza sola.', 'upd.manual': 'Descarga el instalador nuevo para actualizar.',
   'upd.upToDate': 'Tienes la última versión ({v})', 'upd.checkFail': 'No se pudo buscar actualizaciones: {err}', 'upd.title': 'Actualizaciones', 'upd.sub': 'Versión instalada: {v}. Cuando haya una nueva verás sus novedades y podrás instalarla sin salir de la app.',
   'upd.check': 'Buscar actualizaciones', 'upd.auto': 'Avisarme al abrir la app',
@@ -412,7 +412,7 @@ Object.assign(window.I18N.es, {
 Object.assign(window.I18N.en, {
   'upd.badge': 'New version {v}', 'upd.new': 'Update available', 'upd.from': 'You have {cur}', 'upd.now': 'Update and restart', 'upd.download': 'Download', 'upd.later': 'Later',
   'upd.downloading': 'Downloading…', 'upd.restarting': 'Installing; the app will close and open again by itself…', 'upd.noNotes': 'Improvements and fixes.',
-  'upd.now@android': 'Download and install', 'upd.restarting@android': 'Opening the Android installer… Tap «Update» in the window that appears.',
+  'upd.now@android': 'Download and install', 'upd.restarting@android': 'Opening the Android installer… Tap «Update» in the window that appears. If Google Play Protect asks to scan it, tap «Scan app»: it takes a few seconds and then installs.',
   'upd.portable': 'You are using the portable version: download the new one and replace the file. The installed (Setup) version updates itself.', 'upd.manual': 'Download the new installer to update.',
   'upd.upToDate': 'You have the latest version ({v})', 'upd.checkFail': 'Could not check for updates: {err}', 'upd.title': 'Updates', 'upd.sub': 'Installed version: {v}. When a new one is out you will see what changed and can install it without leaving the app.',
   'upd.check': 'Check for updates', 'upd.auto': 'Tell me when the app opens',

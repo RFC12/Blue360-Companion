@@ -68,6 +68,20 @@ fs.mkdirSync(path.join(res, 'xml'), { recursive: true });
 fs.writeFileSync(path.join(res, 'xml', 'file_paths.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="actualizacion" path="actualizacion/" />\n</paths>\n');
 fs.cpSync(path.join(MOB, 'res'), res, { recursive: true });
 
+// Verificacion de desarrollador de Android (Play Protect): Google entrega un fragmento que debe ir en
+// assets/adi-registration.properties de un APK firmado con la clave de release para registrar el paquete.
+// Se toma del secreto ANDROID_ADI_SNIPPET o del archivo mobile/adi-registration.properties.
+{
+  const repoFile = path.join(MOB, 'adi-registration.properties');
+  const snippet = (process.env.ANDROID_ADI_SNIPPET || (fs.existsSync(repoFile) ? fs.readFileSync(repoFile, 'utf8') : '')).trim();
+  if (snippet) {
+    const assets = path.join(APP, 'src', 'main', 'assets');
+    fs.mkdirSync(assets, { recursive: true });
+    fs.writeFileSync(path.join(assets, 'adi-registration.properties'), snippet + '\n');
+    console.log('Fragmento de verificacion de Android incluido (assets/adi-registration.properties)');
+  }
+}
+
 // nombre visible
 const strings = path.join(res, 'values', 'strings.xml');
 let s = fs.readFileSync(strings, 'utf8');

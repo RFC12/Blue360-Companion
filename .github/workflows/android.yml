@@ -25,6 +25,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_ADI_SNIPPET: ${{ secrets.ANDROID_ADI_SNIPPET }}
       - uses: actions/upload-artifact@v4
         with:
           name: apk
