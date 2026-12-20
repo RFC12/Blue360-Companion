@@ -278,6 +278,28 @@ class XboxFtp {
     });
   }
 
+  /** Un trozo de un archivo (REST): [start, start+length). Para leer el disco de un GOD sin bajarlo entero. */
+  downloadRange(file, start, length) {
+    return this.run(async (c) => {
+      const chunks = []; let total = 0; let aborted = false;
+      const sink = new Writable({
+        write(chunk, _enc, cb) {
+          if (total < length) { chunks.push(chunk); total += chunk.length; }
+          if (total >= length && !aborted) { aborted = true; cb(new Error('__enough__')); return; }
+          cb();
+        },
+      });
+      try {
+        await this._cd(c, posix.dirname(file));
+        await c.downloadTo(sink, posix.basename(file), start);
+      } catch (err) {
+        if (!aborted) throw err;
+        await this._reopen();
+      }
+      return Buffer.concat(chunks).subarray(0, length);
+    });
+  }
+
   async _reopen() {
     try { this.client.close(); } catch (_) { /* nada */ }
     await this._open();

@@ -79,7 +79,7 @@
       box.replaceChildren(head(), h('div', { class: 'pt-wait' }, sp));
       progressFn = (p) => sp.set(p);
       try {
-        const q = live ? { live: true } : { path: opts.kind === 'package' ? null : opts.path, titleId: opts.titleId, live: true };
+        const q = live ? { live: true } : { path: opts.path || null, titleId: opts.titleId, live: true };
         data = await call(api.patches.forGame(q));
         const needLive = data.running && !data.liveHash && (verify || live || data.kind !== 'xex' || !data.files.some((f) => f.matches) || data.tu);
         if (needLive) {
@@ -93,6 +93,8 @@
             data.liveErr = err.message;
           }
         }
+        // GOD con el juego cerrado y sin FTP (o Arcade): no hay version que mirar todavia
+        if (!data.liveHash && !data.fileHash && !data.tuHash && data.kind === 'package') { busy = false; start(); return; }
         const pref = data.prefs;
         const f0 = pref && data.files.find((f) => f.path === pref.file && f.matches);
         sel = new Set(f0 ? pref.ids : []);
@@ -136,6 +138,10 @@
         box.replaceChildren(...parts.filter(Boolean)); return;
       }
       parts.push(h('div', { class: 'pt-ok' }, h('span', { class: 'pill ok' }, icon('check'), t('pt.compatible')), h('span', { class: 'muted mono small' }, `${match.name} · ${hash}`)));
+      if (data.copyOf) {
+        const names = (data.copyOf.ids || []).map((id) => (match.patches.find((p) => p.id === Number(id)) || {}).name).filter(Boolean);
+        parts.push(h('p', { class: 'callout small' }, icon('info'), h('span', {}, t('pt.isCopy', { list: names.join(', ') || '—' }))));
+      }
       if (data.liveErr) parts.push(h('p', { class: 'muted small' }, t('pt.liveErr', { e: data.liveErr })));
       if (match.viaTu && !data.liveHash) parts.push(h('div', { class: 'note' }, icon('check'), h('span', { class: 'small' }, t('pt.tuOk', { tu: match.viaTu }))));
       else if (data.tu && data.kind === 'xex' && !data.liveHash) parts.push(h('div', { class: 'note' }, icon('pkg'), h('span', { class: 'small' }, t('pt.tuNote'))));
@@ -285,7 +291,8 @@
       } catch (err) { App.toast(err.message, true); } finally { busy = false; }
     }
 
-    start();
+    // se comprueba solo al abrir la ficha (la version queda guardada: la siguiente vez es inmediato)
+    if (live || opts.path) load(); else start();
     return box;
   };
 

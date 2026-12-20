@@ -145,6 +145,15 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); });
   App.state.live = { ftp: true, running: null };
   let liveBusy = false;
+  // estado de la consola: cada 2 s en Aurora; con un juego abierto cada 4 s (la consola trabaja lo menos posible)
+  let lastLive = 0;
+  function liveTick() {
+    if (document.hidden || $('#shell').hidden) return;
+    const r = App.state.live && App.state.live.running;
+    if (Date.now() - lastLive < (r && !r.isDash ? 4000 : 2000)) return;
+    lastLive = Date.now();
+    App.refreshLive();
+  }
   App.refreshLive = async () => {
     if (!App.state.conn || liveBusy) return;
     let s;
@@ -161,7 +170,7 @@
       document.documentElement.classList.add('console-lost');
       lostBanner(true);
       clearInterval(stateTimer);
-      stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 2000);
+      stateTimer = setInterval(liveTick, 1000);
     } else if (!gone && App.state.lost) {
       // Al arrancar, xbdm contesta antes que Aurora: se espera a que la consola este lista de verdad (FTP de Aurora
       // abierto, o un juego en marcha) dos veces seguidas antes de reconectar.
@@ -176,7 +185,7 @@
         lostBanner(false);
         App.toast(t('live.back'));
         clearInterval(stateTimer);
-        stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 3000);
+        stateTimer = setInterval(liveTick, 1000);
         App.checkXbdm();
         setTimeout(() => App.refresh(), 300); // la vista vuelve a leer la consola
       }
@@ -239,13 +248,13 @@
     document.documentElement.classList.add('console-lost');
     const el = $('#xbdmState'); el.textContent = t('live.lostPill'); el.className = 'xbdm lost';
     clearInterval(stateTimer);
-    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 2000);
+    stateTimer = setInterval(liveTick, 1000);
     // cuando vuelva, refreshLive restaura el ritmo normal
   };
 
   App.showShell = () => {
     clearInterval(stateTimer);
-    stateTimer = setInterval(() => { if (!document.hidden && !$('#shell').hidden) App.refreshLive(); }, 2000);
+    stateTimer = setInterval(liveTick, 1000);
     setTimeout(App.refreshLive, 1500);
     setTimeout(() => App.auroraAuto && App.auroraAuto(), 6000);
     $('#connect').hidden = true;

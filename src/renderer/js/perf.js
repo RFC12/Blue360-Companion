@@ -81,6 +81,37 @@
       h('div', { class: 'dialog-actions' }, h('button', { class: 'btn primary', onclick: close }, t('common.close')))));
   }
 
+  let optSink = null;
+  api.perf2.onOptimize((p) => { if (optSink) optSink(p); });
+  /** Optimizar todos mis juegos: parches que aligeran la consola, comprobados sin abrir cada juego. */
+  function optimizerCard() {
+    const list = h('div', { class: 'opt-res' });
+    const bar = h('div', { class: 'opt-prog', hidden: true }, h('i'));
+    const btn = h('button', { class: 'btn primary' }, icon('bolt'), t('opt.run'));
+    optSink = (p) => { bar.hidden = false; bar.firstChild.style.width = `${Math.round((p.done / p.total) * 100)}%`; btn.lastChild.textContent = t('opt.running', { n: p.done, total: p.total }); };
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const r = await call(api.perf2.optimizeAll({}));
+        const ok = r.rows.filter((x) => x.status === 'optimized');
+        App.toast(t('opt.done', { n: ok.length }));
+        const order = ['optimized', 'fine', 'kept', 'later', 'nolight', 'nomatch', 'unknown', 'error'];
+        const rows = r.rows.filter((x) => x.status !== 'none').sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+        list.replaceChildren(
+          h('p', { class: 'small' }, t('opt.summary', { ok: ok.length, total: r.rows.length, none: r.rows.filter((x) => x.status === 'none').length })),
+          r.inGame ? h('p', { class: 'callout small' }, icon('info'), h('span', {}, t('opt.inGame'))) : null,
+          ...rows.map((x) => h('div', { class: `opt-row ${x.status}` }, h('b', {}, x.name), h('span', { class: 'chip-g' }, t(`opt.st.${x.status}`)),
+            h('small', { class: 'muted' }, x.patches ? x.patches.join(' · ') : x.why || x.error || ''),
+            x.status === 'optimized' ? h('button', { class: 'btn small ghost', onclick: async (e) => { await call(api.perf2.unoptimize({ titleId: x.titleId })); e.target.closest('.opt-row').classList.add('undone'); e.target.remove(); } }, t('opt.undo')) : null)));
+      } catch (err) { App.toast(err.message, true); } finally { btn.disabled = false; btn.lastChild.textContent = t('opt.run'); bar.hidden = true; }
+    };
+    const card = h('section', { class: 'card perf-opt' },
+      h('div', { class: 'pg-head' }, h('b', {}, t('opt.title'))),
+      h('p', { class: 'muted small' }, t('opt.sub')),
+      h('div', { class: 'toolbar' }, btn), bar, list,
+      h('details', { class: 'opt-tips' }, h('summary', {}, t('opt.tipsT')), h('ul', {}, ['opt.t1', 'opt.t2', 'opt.t3', 'opt.t4', 'opt.t5'].map((k) => h('li', { class: 'small' }, t(k))))));
+    return card;
+  }
   App.views.perf = async () => {
     App.dropTarget = null;
     subscribe();
@@ -177,6 +208,7 @@
         h('div', { class: 'card perf-sensors' }, h('b', {}, t('perf.sensors')), temps, h('p', { class: 'muted small' }, t('perf.naWhy'))),
         h('div', { class: 'card perf-bench' }, h('div', { class: 'pg-head' }, h('b', {}, t('perf.bench')), h('span', { class: 'grow' }), benchSecs, benchBtn), h('p', { class: 'muted small' }, t('perf.benchHelp')), benchList),
         h('div', { class: 'card perf-patches' }, App.patchBox({ live: true }))),
+      optimizerCard(),
       h('p', { class: 'muted small' }, t('perf.credit')));
     const setIdle = (p) => root.classList.toggle('is-idle', !p || !p.titleId);
     listeners.add(setIdle);
