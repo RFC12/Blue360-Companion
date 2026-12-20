@@ -108,6 +108,7 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
         if (name === 'CapacitorNodeJS') return { addListener: (ev, cb) => { (L[ev] = L[ev] || []).push(cb); }, whenReady: async () => {}, send: ({ eventName, args }) => window.__toNode(eventName, args) };
         if (name === 'CapacitorHttp') return { request: async ({ url }) => window.__http(url) };
         if (name === 'SecureStorage') return { internalGetItem: async ({ prefixedKey }) => ({ data: mem[prefixedKey] || null }), internalSetItem: async ({ prefixedKey, data }) => { mem[prefixedKey] = data; } };
+        if (name === 'StorageAccess') return { status: async () => ({ granted: true, kind: 'all-files' }), request: async () => ({ granted: true }) };
         if (name === 'ApkUpdater') {
           const PL = {};
           return {
@@ -247,6 +248,43 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   if (!det) errors.push('no se abrio la ficha del juego');
   else if (det.w > det.cw + 1) errors.push(`la ficha del juego se sale por la derecha (${det.w} > ${det.cw})`);
   await page.evaluate(() => document.querySelector('#sheet').close());
+  // buscar y borrar deprisa en la biblioteca: no se traba (antes se rehacian 200 tarjetas por tecla)
+  await page.evaluate(() => App.go('games'));
+  await page.waitForSelector('.page-head input[type=search], .search input', { timeout: 8000 });
+  const typing = await page.evaluate(async () => {
+    const inp = document.querySelector('.search input');
+    const t0 = performance.now(); let worst = 0;
+    const step = async (v) => { const a = performance.now(); inp.value = v; inp.dispatchEvent(new Event('input')); worst = Math.max(worst, performance.now() - a); await new Promise((r) => setTimeout(r, 15)); };
+    for (const v of ['g', 'ge', 'gea', 'gear', 'gears']) await step(v);
+    for (const v of ['gear', 'gea', 'ge', 'g', '']) await step(v);
+    await new Promise((r) => setTimeout(r, 400));
+    return { worst, total: performance.now() - t0, cards: document.querySelectorAll('.shelf .game').length };
+  });
+  if (typing.worst > 50) errors.push(`escribir en el buscador traba: ${typing.worst.toFixed(0)} ms por tecla`);
+  if (!typing.cards) errors.push('al borrar la busqueda no vuelven los juegos');
+  console.log('buscador:', JSON.stringify(typing));
+  // Instalar desde el telefono: explorador de archivos, RAR con contrasena, discos con espacio
+  const dl = fs.mkdtempSync(path.join(os.tmpdir(), 'Download-'));
+  for (const f of fs.readdirSync(path.join(ROOT, 'test', 'fixtures', 'rar'))) fs.copyFileSync(path.join(ROOT, 'test', 'fixtures', 'rar', f), path.join(dl, f));
+  await page.evaluate((d) => { localStorage.setItem('lp.last', d); App.go('install'); }, dl);
+  await page.waitForSelector('.dropzone', { timeout: 8000 });
+  await sleep(500);
+  await page.screenshot({ path: path.join(outDir, '20-instalar.png') });
+  await page.evaluate(() => document.querySelector('.dropzone .btn.primary').click());
+  await page.waitForSelector('.lp-row', { timeout: 8000 }).catch(() => errors.push('el explorador de archivos del telefono no se abrio'));
+  await sleep(300);
+  await page.screenshot({ path: path.join(outDir, '20b-explorar-telefono.png') });
+  await page.evaluate(() => { const r = [...document.querySelectorAll('.lp-row')].find((x) => /clave\.part1/.test(x.textContent)); r.querySelector('input').click(); });
+  await page.evaluate(() => [...document.querySelectorAll('.lp-foot .btn.primary')][0].click());
+  await page.waitForSelector('.pw-row', { timeout: 10000 }).catch(() => errors.push('el RAR con contrasena no pide la clave'));
+  await sleep(300);
+  await page.screenshot({ path: path.join(outDir, '20c-rar-clave.png') });
+  await page.evaluate(() => { const i = document.querySelector('.pw-row input'); i.value = 'AnDreX'; document.querySelector('.pw-row .btn').click(); });
+  await page.waitForFunction(() => !document.querySelector('.pw-row') && /juego XEX/.test(document.querySelector('.units').textContent), null, { timeout: 10000 }).catch(() => errors.push('con la clave correcta no dice que trae el RAR'));
+  await sleep(300);
+  await page.screenshot({ path: path.join(outDir, '20d-rar-listo.png'), fullPage: false });
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (wide > 1) errors.push(`Instalar se sale por la derecha (${wide}px)`);
   // menu de energia (boton de arriba a la derecha)
   await page.evaluate(() => document.querySelector('#disconnect').click());
   await page.waitForSelector('.pw-tile', { timeout: 5000 }).catch(() => errors.push('el boton de energia no abre el menu'));
