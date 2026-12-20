@@ -79,7 +79,7 @@ handle('settings:get', () => {
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
-  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements', 'achStyle', 'auroraAuto'].includes(key)) throw new Error('Ajuste desconocido');
+  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements', 'achStyle', 'auroraAuto', 'xexAsGod'].includes(key)) throw new Error('Ajuste desconocido');
   const s = loadSettings(); s[key] = value; saveSettings(s);
   if (key === 'achievements') achievementsOn = value !== false;
   return value;
@@ -256,7 +256,7 @@ async function runTransfer(label, fn) {
     transferBusy = false;
   }
 }
-handle('transfer:cancel', () => { ftp.cancel(); return true; });
+handle('transfer:cancel', () => { ftp.cancel(); if (installJob) { installJob.cancelled = true; if (installJob.extraction) installJob.extraction.cancel(); } return true; });
 
 handle('files:uploadPaths', async ({ paths, dest }) => {
   const plan = await FtpClass.planUpload(paths, dest);
@@ -354,12 +354,179 @@ handle('content:pick', async (kind) => {
   });
   return r.canceled ? null : r.filePaths;
 });
-handle('content:analyze', (paths) => content.analyze(paths));
+handle('content:analyze', (arg) => (Array.isArray(arg) ? content.analyze(arg) : content.analyze(arg.paths || [], { passwords: arg.passwords || {} })));
+
+/* ---- Instalar: RAR -> extraer, ISO -> GOD al vuelo, y todo a su sitio en la consola ---- */
+const archiveLib = require('../core/archive');
+const iso2god = require('../core/iso2god');
+const { folderImage } = require('../core/folderimage');
+let installJob = null; // { cancelled, extraction }
+async function freeSpace(dir) {
+  try { const st = await fs.statfs(dir); return st.bavail * st.bsize; } catch (_) { return null; }
+}
+/** Carpeta donde extraer un RAR: junto al archivo si cabe; si no, en la carpeta de datos de la app. */
+async function extractDir(u) {
+  const need = u.size * 1.02 + 64 * 1048576;
+  const name = content.fatxName(u.name);
+  const cands = [path.join(path.dirname(u.local), '360 Companion - extraido', name), path.join(dataDir(), 'extraido', name)];
+  for (const c of cands) {
+    try {
+      await fs.mkdir(c, { recursive: true });
+      const free = await freeSpace(c);
+      if (free === null || free >= need) return c;
+      await fs.rm(c, { recursive: true, force: true }).catch(() => {});
+    } catch (_) { /* sin permiso de escritura */ }
+  }
+  const e = new Error(`No hay espacio para extraer ${u.name}: hacen falta ${(need / 1073741824).toFixed(1)} GB libres en ${P.name === 'android' ? 'el teléfono' : 'el PC'}.`);
+  e.code = 'NO_SPACE'; throw e;
+}
+function phaseSender(label) {
+  const t0 = Date.now();
+  return (p) => send('transfer', { state: 'progress', label, ...p, elapsed: Date.now() - t0 });
+}
 handle('content:install', async ({ units, opts }) => {
-  const plan = await content.plan(units, opts);
-  const r = await runTransfer('Instalando en la consola', (onP) => ftp.uploadPlan(plan, onP));
-  return { ...r, destinations: units.filter((u) => u.type !== 'unsupported').map((u) => content.destinationOf(u, opts)) };
+  if (transferBusy) throw new Error('Ya hay una transferencia en curso; espera a que termine o cancelala');
+  installJob = { cancelled: false, extraction: null };
+  const job = installJob;
+  const temps = [];
+  const label = 'Instalando en la consola';
+  transferBusy = true;
+  send('transfer', { state: 'start', label });
+  const started = Date.now();
+  try {
+    let list = [];
+    // 1) RAR: extraer y ver que traen
+    for (const u of units) {
+      if (u.type !== 'archive') { list.push(u); continue; }
+      if (u.needsPassword && !u.password) throw new Error(`${u.name} tiene contraseña: escríbela antes de instalar.`);
+      const dir = await extractDir(u);
+      temps.push(dir);
+      ftp.log(`instalar: extrayendo ${u.local} en ${dir}`);
+      const onP = phaseSender(`Extrayendo ${u.name}`);
+      job.extraction = archiveLib.extract(u.local, dir, { password: u.password, total: u.size, onProgress: (p) => onP({ done: p.done, total: u.size, file: p.file }) });
+      await job.extraction;
+      job.extraction = null;
+      if (job.cancelled) throw Object.assign(new Error('Cancelado'), { cancelled: true });
+      const tops = (await fs.readdir(dir)).map((n) => path.join(dir, n));
+      const inner = await content.analyze(tops.length === 1 && (await fs.stat(tops[0])).isDirectory() && !(await fs.readdir(tops[0])).some((n) => /^default\.xex$/i.test(n)) ? (await fs.readdir(tops[0])).map((n) => path.join(tops[0], n)) : tops);
+      for (const x of inner) { if (x.type === 'game' && x.local === dir) x.name = u.name; x.from = u.name; }
+      list.push(...inner);
+    }
+    list = list.filter((u) => u.type !== 'unsupported');
+    // juegos XEX como GOD (si se pidio): la carpeta se ve como un disco y se convierte igual que una ISO
+    const notes = [];
+    for (let i = 0; i < list.length; i++) {
+      const u = list[i];
+      const wantGod = u.type === 'game' && (u.asGod === true || (u.asGod !== false && opts.xexAsGod));
+      if (!wantGod) continue;
+      try {
+        const img = await folderImage(u.local);
+        const info = await iso2god.inspect(img);
+        list[i] = { ...u, type: 'iso', src: img, titleId: info.titleId, mediaId: info.mediaId, size: info.godSize, disc: info.disc, discs: info.discs, contentType: '00007000', fromXex: true };
+      } catch (e) {
+        notes.push(`${u.name}: se instala como XEX (${e.message})`);
+        ftp.log(`instalar: ${u.name} no se pudo convertir a GOD: ${e.message}`);
+      }
+    }
+    if (!list.length) throw new Error('No hay nada que instalar: el archivo no trae juegos, GOD, ISO ni paquetes de Xbox 360.');
+    // 2) ISO: primera pasada para el GOD (se lee la ISO entera una vez)
+    const godPrepared = {};
+    for (const u of list.filter((x) => x.type === 'iso')) {
+      const info = await iso2god.inspect(u.src || u.local);
+      const onP = phaseSender(`Preparando GOD de ${u.name}`);
+      const masters = await iso2god.masterHashes(info, { onProgress: (done, total) => onP({ done, total, file: u.name }), cancelled: () => job.cancelled });
+      const official = await art.titleName(info.titleId).catch(() => null);
+      const icon = await art.get(info.titleId).then((a) => (a && a.icon ? Buffer.from(String(a.icon).split(',')[1] || '', 'base64') : null)).catch(() => null);
+      godPrepared[u.local] = { info, masters, header: iso2god.header(info, masters, { title: official || u.name, icon: icon && icon.length < 0x3F00 ? icon : null }) };
+      u.officialName = official || null;
+    }
+    // 3) espacio en la consola
+    const total = list.reduce((a, u) => a + (u.size || 0), 0);
+    const dr = await consoleDrives().catch(() => []);
+    const d = dr.find((x) => x.name.toLowerCase() === String(opts.drive || 'Hdd1').toLowerCase());
+    if (d && d.free != null && d.free < total + 16 * 1048576) {
+      const e = new Error(`No cabe en ${d.name}: hacen falta ${(total / 1073741824).toFixed(1)} GB y quedan ${(d.free / 1073741824).toFixed(1)} GB libres.`); e.code = 'NO_SPACE'; throw e;
+    }
+    // 4) subir
+    const plan = await content.plan(list, { ...opts, godPrepared });
+    const onUp = (p) => send('transfer', { state: 'progress', label, ...p, elapsed: Date.now() - started });
+    const r = await ftp.uploadPlan(plan, onUp);
+    const destinations = list.map((u) => content.destinationOf(u, opts));
+    send('transfer', { state: 'done', label, ...r });
+    ftp.log(`instalar: ${list.length} elementos, ${(r.bytes / 1048576).toFixed(0)} MB -> ${destinations.join(', ')}`);
+    // la biblioteca y Aurora se enteran solas
+    setTimeout(() => { autoScan('instalado').catch(() => {}); }, 1500);
+    return { ...r, destinations, notes, installed: list.map((u) => ({ name: u.officialName || u.name, type: u.fromXex ? 'xex→god' : u.type, titleId: u.titleId || null, dest: content.destinationOf(u, opts) })) };
+  } catch (err) {
+    const cancelled = job.cancelled || err.cancelled || err.code === 'CANCELLED' || /cancel/i.test(err.message);
+    send('transfer', { state: cancelled ? 'cancelled' : 'error', label, error: err.message });
+    throw cancelled ? Object.assign(new Error('Cancelado'), { cancelled: true }) : err;
+  } finally {
+    transferBusy = false;
+    installJob = null;
+    for (const t of temps) await fs.rm(t, { recursive: true, force: true }).catch(() => {});
+    for (const t of temps) await fs.rmdir(path.dirname(t)).catch(() => {}); // "360 Companion - extraido" si quedo vacia
+  }
 });
+
+/* ---- Discos de la consola con su espacio (lo que este conectado ahora) ---- */
+let drivesCache = { at: 0, list: [] };
+async function consoleDrives({ fresh = false } = {}) {
+  if (!fresh && Date.now() - drivesCache.at < 8000) return drivesCache.list;
+  if (!ftp.target) return [];
+  let names = [];
+  try { names = (await ftp.list('/')).filter((i) => i.isDir && /^(hdd|usb|flash|ext)/i.test(i.name)).map((i) => i.name); } catch (_) { /* FTP sin abrir */ }
+  let space = [];
+  try { space = (await xbdm.info(ftp.target.host)).drives || []; } catch (_) { /* sin xbdm */ }
+  const byName = new Map(space.map((x) => [x.name.toLowerCase(), x]));
+  if (!names.length) names = space.filter((x) => /^(hdd|usb)/i.test(x.name)).map((x) => x.name);
+  const list = names.map((n) => {
+    const sp = byName.get(n.toLowerCase());
+    return { name: n, kind: /^usb/i.test(n) ? 'usb' : 'hdd', free: sp ? sp.free : null, total: sp ? sp.total : null };
+  });
+  drivesCache = { at: Date.now(), list };
+  return list;
+}
+handle('content:drives', (o) => consoleDrives(o || {}));
+
+/* ---- Archivos de este equipo (PC o telefono) para elegir que instalar ---- */
+const os = require('node:os');
+handle('local:roots', async () => {
+  const out = [];
+  const add = async (p, label, kind) => { try { if ((await fs.stat(p)).isDirectory()) out.push({ path: p, label, kind, free: await freeSpace(p) }); } catch (_) { /* no existe */ } };
+  if (P.name === 'android') {
+    const base = '/storage/emulated/0';
+    await add(path.join(base, 'Download'), 'Descargas', 'download');
+    await add(base, 'Almacenamiento interno', 'phone');
+    try { for (const n of await fs.readdir('/storage')) if (!/^(self|emulated)$/.test(n)) await add(`/storage/${n}`, `Tarjeta SD (${n})`, 'sd'); } catch (_) { /* sin permiso */ }
+  } else {
+    const home = os.homedir();
+    await add(path.join(home, 'Downloads'), 'Descargas', 'download');
+    await add(path.join(home, 'Desktop'), 'Escritorio', 'desktop');
+    await add(path.join(home, 'Documents'), 'Documentos', 'doc');
+    if (process.platform === 'win32') for (const l of 'CDEFGHIJKLMNOPQRSTUVWXYZ') await add(`${l}:\\`, `Disco ${l}:`, 'drive');
+    else await add('/', 'Raíz', 'drive');
+  }
+  return out;
+});
+handle('local:list', async (dir) => {
+  let names;
+  try { names = await fs.readdir(dir, { withFileTypes: true }); } catch (e) {
+    if (e.code === 'EACCES' || e.code === 'EPERM') { const er = new Error(P.name === 'android' ? 'Sin permiso para ver los archivos: permite «Acceso a todos los archivos» para 360 Companion.' : `Sin permiso para abrir ${dir}`); er.code = 'NO_ACCESS'; throw er; }
+    throw e;
+  }
+  const out = [];
+  for (const e of names) {
+    if (e.name.startsWith('.')) continue;
+    const p = path.join(dir, e.name);
+    let st = null;
+    try { st = await fs.stat(p); } catch (_) { continue; }
+    out.push({ name: e.name, path: p, isDir: st.isDirectory(), size: st.isDirectory() ? 0 : st.size, mtime: st.mtimeMs });
+  }
+  out.sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) : a.isDir ? -1 : 1));
+  return { dir, parent: path.dirname(dir) !== dir ? path.dirname(dir) : null, entries: out, free: await freeSpace(dir) };
+});
+handle('local:access', () => ({ granted: true }));
 
 /* ---------------- Biblioteca ---------------- */
 const art = new games.Art(path.join(dataDir(), 'arte'));
@@ -476,6 +643,7 @@ async function autoScan(reason) {
   } catch (e) { ftp.log(`biblioteca: revision automatica sin terminar: ${e.message}`); return null; } finally { autoScanning = false; }
 }
 handle('library:autoScan', () => autoScan('a peticion'));
+handle('art:name', (tid) => (/^[0-9A-F]{8}$/i.test(tid || '') ? art.titleName(String(tid).toUpperCase()) : null));
 handle('art:get', (tid, opts = {}) => art.get(tid, { files: P.name === 'android' && !(opts && opts.inline) }));
 /* Ficha del juego: la que tiene Aurora (datos del Marketplace de Xbox: descripcion, nota de Xbox Live, genero, fecha) */
 handle('game:info', async ({ titleId = null } = {}) => {

@@ -202,3 +202,53 @@
 .ident { display: grid; gap: 6px; }
 .ident-row { display: grid; grid-template-columns: minmax(110px, auto) minmax(0, 1fr); gap: 10px; font-size: 14px; }
 .ident-row b { font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- Instalar: discos, RAR con contrasena, explorador de archivos ---------- */
+.pill.good { color: var(--accent); }
+.pill svg { width: 13px; height: 13px; }
+.unit-main { min-width: 0; display: grid; gap: 4px; }
+.unit-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.pw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.pw-row > svg { width: 16px; height: 16px; color: var(--warn); }
+.pw-row input { flex: 1 1 160px; min-width: 0; min-height: 40px; }
+.row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.row-head h3 { margin: 0; }
+.drive-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 10px; margin-top: 10px; }
+.drive-card { display: grid; grid-template-columns: 30px 1fr; grid-template-rows: auto auto auto; gap: 4px 10px; align-items: center; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; min-height: 44px; }
+.drive-card > svg { width: 26px; height: 26px; color: var(--muted); grid-row: span 2; }
+.drive-card .dc-txt { display: grid; gap: 2px; min-width: 0; }
+.drive-card .dc-txt small { color: var(--muted); }
+.drive-card .dc-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--bg-2); overflow: hidden; }
+.drive-card .dc-bar i { display: block; height: 100%; background: var(--accent); }
+.drive-card .dc-warn { grid-column: 1 / -1; color: var(--danger); font-weight: 600; }
+.drive-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--glow) inset; }
+.drive-card.on > svg { color: var(--accent); }
+.drive-card.short .dc-bar i { background: var(--danger); }
+.lp { display: grid; gap: 10px; min-width: min(640px, 92vw); max-height: min(78vh, 760px); grid-template-rows: auto auto auto 1fr auto; }
+.lp-head h3 { margin: 0; }
+.lp-roots { flex-wrap: wrap; }
+.lp-roots .chip svg { width: 15px; height: 15px; }
+.lp-crumb { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); word-break: break-all; }
+.lp-list { overflow: auto; border: 1px solid var(--line); border-radius: 12px; min-height: 180px; }
+.lp-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 4px; padding-right: 12px; border-bottom: 1px solid var(--line); }
+.lp-row:last-child { border-bottom: 0; }
+.lp-row.good .lp-name span:first-of-type { color: var(--text); font-weight: 600; }
+.lp-check { display: grid; place-items: center; min-height: 44px; }
+.lp-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.lp-name { display: flex; align-items: center; gap: 10px; min-height: 44px; min-width: 0; background: none; border: 0; color: var(--muted); text-align: left; cursor: pointer; font: inherit; padding: 0; }
+.lp-name > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lp-name svg { width: 20px; height: 20px; flex: none; }
+.lp-empty { padding: 24px; text-align: center; }
+.lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+@media (max-width: 599px) {
+  .lp { min-width: 0; max-height: 82vh; }
+  .lp-foot .toolbar { width: 100%; }
+  .lp-foot .toolbar .btn { flex: 1 1 auto; }
+  .unit { grid-template-columns: 44px 1fr auto; gap: 10px; }
+  .unit .ico { width: 44px; height: 44px; }
+}
+.toggle-pill { cursor: pointer; }
+.toggle-pill input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+.xex-god { cursor: pointer; align-items: flex-start; }
+.xex-god input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.xex-god p { margin: 2px 0 0; }

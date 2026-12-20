@@ -63,6 +63,8 @@ function parseXex(buf) {
       version: buf.readUInt32BE(execOff + 4),
       baseVersion: buf.readUInt32BE(execOff + 8),
       titleId: buf.readUInt32BE(execOff + 12),
+      platform: buf[execOff + 16],
+      executableType: buf[execOff + 17],
       discNumber: buf[execOff + 18],
       discCount: buf[execOff + 19],
     };

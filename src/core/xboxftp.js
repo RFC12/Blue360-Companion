@@ -387,7 +387,7 @@ class XboxFtp {
         const name = posix.basename(f.remote);
         try {
           await this._cd(c, posix.dirname(f.remote));
-          await c.uploadFrom(fs.createReadStream(f.local), `${name}.part`);
+          await c.uploadFrom(f.stream ? f.stream() : fs.createReadStream(f.local), `${name}.part`);
         } finally {
           c.trackProgress((info) => { if (this.onProgress) this.onProgress(info); });
         }

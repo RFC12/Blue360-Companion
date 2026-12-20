@@ -82,7 +82,15 @@
   const emit = (ch, payload) => (listeners.get(ch) || []).forEach((fn) => { try { fn(null, payload); } catch (err) { console.error(err); } });
   const errText = (err) => String((err && (err.message || err.errorMessage)) || err);
   const IrPower = Cap.registerPlugin('IrPower');
+  const Storage = Cap.registerPlugin('StorageAccess');
   const native = {
+    // archivos del telefono (Descargas, SD) para instalar en la consola: «Acceso a todos los archivos»
+    'local:access': async (o) => {
+      try {
+        const r = o && o.request ? await Storage.request() : await Storage.status();
+        return { ok: true, data: { granted: !!r.granted, kind: r.kind, opened: !!r.opened } };
+      } catch (err) { return { ok: true, data: { granted: false, error: errText(err) } }; }
+    },
     // encender la Xbox 360 con el emisor de infrarrojos del telefono (si lo tiene)
     'power:phoneInfo': async () => { try { return { ok: true, data: await IrPower.info() }; } catch (_) { return { ok: true, data: { hasEmitter: false } }; } },
     'power:phoneSend': async (o) => {

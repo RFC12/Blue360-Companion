@@ -42,6 +42,8 @@ const javaDir = path.join(APP, 'src', 'main', 'java', 'io', 'github', 'rfc12', '
 fs.copyFileSync(path.join(MOB, 'native', 'ApkUpdaterPlugin.java'), path.join(javaDir, 'ApkUpdaterPlugin.java'));
 // encender la Xbox 360 con el emisor de infrarrojos del telefono
 fs.copyFileSync(path.join(MOB, 'native', 'IrPowerPlugin.java'), path.join(javaDir, 'IrPowerPlugin.java'));
+// leer los juegos, RAR e ISO del telefono (Descargas, SD) para instalarlos en la consola
+fs.copyFileSync(path.join(MOB, 'native', 'StorageAccessPlugin.java'), path.join(javaDir, 'StorageAccessPlugin.java'));
 fs.writeFileSync(path.join(javaDir, 'MainActivity.java'), `package io.github.rfc12.companion360;
 
 import android.os.Bundle;
@@ -52,13 +54,16 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkUpdaterPlugin.class);
         registerPlugin(IrPowerPlugin.class);
+        registerPlugin(StorageAccessPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
 `);
 const manifestPath = path.join(APP, 'src', 'main', 'AndroidManifest.xml');
 let mf = fs.readFileSync(manifestPath, 'utf8');
-if (!mf.includes('REQUEST_INSTALL_PACKAGES')) mf = mf.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-permission android:name="android.permission.TRANSMIT_IR" />\n    <uses-feature android:name="android.hardware.consumerir" android:required="false" />');
+if (!mf.includes('REQUEST_INSTALL_PACKAGES')) mf = mf.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-permission android:name="android.permission.TRANSMIT_IR" />\n    <uses-feature android:name="android.hardware.consumerir" android:required="false" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />');
+// Android 10: acceso clasico a /storage/emulated/0 (en 11+ lo da «Acceso a todos los archivos»)
+if (!mf.includes('requestLegacyExternalStorage')) mf = mf.replace('<application', '<application\n        android:requestLegacyExternalStorage="true"');
 if (!mf.includes('REQUEST_INSTALL_PACKAGES')) throw new Error('No se pudo anadir el permiso de instalar actualizaciones al manifiesto');
 fs.writeFileSync(manifestPath, mf);
 

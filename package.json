@@ -18,6 +18,7 @@
     "electron-updater": "^6.8.11",
     "fflate": "^0.8.4",
     "hash-wasm": "^4.13.0",
+    "node-unrar-js": "^2.0.2",
     "qrcode": "^1.5.4",
     "smol-toml": "^1.9.1",
     "sql.js": "^1.17.0",
@@ -31,6 +32,9 @@
   "build": {
     "appId": "io.github.rfc12.blue360companion",
     "productName": "360 Companion",
+    "asarUnpack": [
+      "node_modules/node-unrar-js/**"
+    ],
     "files": [
       "src/**/*",
       "data/**/*",
