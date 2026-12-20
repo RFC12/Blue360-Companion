@@ -44,6 +44,7 @@
   });
   NodeJS.addListener('event', (e) => {
     const m = e.args[0];
+    if (m && m.ch === 'transfer') onTransferBg(m.payload);
     (listeners.get(m.ch) || []).forEach((fn) => { try { fn(null, m.payload); } catch (err) { console.error(err); } });
   });
   // Descargas de Internet pedidas por Node: las hace Android
@@ -115,6 +116,32 @@
         return { ok: true, data: true };
       } catch (err) { return { ok: false, error: errText(err) }; }
     },
+  };
+
+  // Transferencias largas: siguen con la app en segundo plano (servicio con aviso y progreso) y avisan al terminar
+  const Bg = Cap.registerPlugin('BackgroundWork');
+  let bgOn = false; let bgLast = 0;
+  const mb = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(2)} GB` : `${(b / 1048576).toFixed(0)} MB`);
+  const onTransferBg = (p) => {
+    try {
+      if (!p) return;
+      if (p.state === 'start') { bgOn = true; Bg.start({ title: p.label || '360 Companion', text: 'Preparando…' }).catch(() => {}); return; }
+      if (p.state === 'progress' && bgOn) {
+        if (Date.now() - bgLast < 1500) return;
+        bgLast = Date.now();
+        const pct = p.total ? Math.floor((p.done / p.total) * 100) : -1;
+        const speed = p.elapsed && p.done ? p.done / (p.elapsed / 1000) : 0;
+        const left = speed && p.total > p.done ? Math.round((p.total - p.done) / speed / 60) : null;
+        const text = `${p.total ? `${mb(p.done)} de ${mb(p.total)}` : ''}${speed ? ` · ${(speed / 1048576).toFixed(1)} MB/s` : ''}${left !== null ? ` · faltan ${left < 1 ? 'menos de 1' : left} min` : ''}`;
+        Bg.update({ title: p.label || '360 Companion', text: text || 'Trabajando…', percent: pct }).catch(() => {});
+        return;
+      }
+      if (/^(done|error|cancelled)$/.test(p.state) && bgOn) {
+        bgOn = false;
+        const ok = p.state === 'done';
+        Bg.finish({ ok, title: ok ? `Terminado: ${p.label || 'transferencia'}` : p.state === 'cancelled' ? 'Cancelado' : `Falló: ${p.label || 'transferencia'}`, text: ok ? (p.bytes ? `${mb(p.bytes)} en la consola` : 'Listo') : (p.error || '') }).catch(() => {});
+      }
+    } catch (_) { /* sin plugin */ }
   };
 
   const ipcRenderer = {

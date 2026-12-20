@@ -119,3 +119,21 @@ test('encuentra un juego dentro de una carpeta "00007000" y un GOD sin carpeta d
   assert.ok(fc && fc.kind === 'god', 'el GOD suelto en FC24/00007000 aparece');
   assert.strictEqual(found.filter((g) => g.titleId === '545107D1').length, 1, 'sin duplicados');
 });
+
+test('ordenar: los GOD sueltos van a Content y la carpeta "00007000" toma el nombre del juego', () => {
+  const organize = require('../src/core/organize');
+  const m = organize.plan([
+    { path: '/Hdd1/XPLAY 500/FC24/00007000/EC764352C729B0F0D50D', kind: 'god', titleId: '454109F4', name: 'FC 24' },
+    { path: '/Hdd1/XPLAY 500/LEFT 4 DEAD/Content/0000000000000000/45410830/00007000/DFB19F72249033F55D09', kind: 'god', titleId: '45410830' },
+    { path: '/Hdd1/XPLAY 500/RE2/content/0000000000000000/5841144C/000D0000/8F6A9A98', kind: 'xbla', titleId: '5841144C' },
+    { path: '/Hdd1/Content/0000000000000000/4D53082D/00007000/C3F9141EEEAB02D2FE3C', kind: 'god', titleId: '4D53082D' },
+    { path: '/Hdd1/XPLAY 500/00007000/Default.xex', kind: 'xex', titleId: '43430841', officialName: 'Resident Evil' },
+    { path: '/Hdd1/XPLAY 500/Halo 3/default.xex', kind: 'xex', titleId: '4D5307E6', officialName: 'Halo 3' },
+  ]);
+  const to = Object.fromEntries(m.map((x) => [x.from, x.to]));
+  assert.strictEqual(to['/Hdd1/XPLAY 500/FC24/00007000/EC764352C729B0F0D50D'], '/Hdd1/Content/0000000000000000/454109F4/00007000/EC764352C729B0F0D50D');
+  assert.strictEqual(to['/Hdd1/XPLAY 500/LEFT 4 DEAD/Content/0000000000000000/45410830/00007000/DFB19F72249033F55D09'], '/Hdd1/Content/0000000000000000/45410830/00007000/DFB19F72249033F55D09');
+  assert.strictEqual(to['/Hdd1/XPLAY 500/RE2/content/0000000000000000/5841144C/000D0000/8F6A9A98'], '/Hdd1/Content/0000000000000000/5841144C/000D0000/8F6A9A98');
+  assert.strictEqual(to['/Hdd1/XPLAY 500/00007000'], '/Hdd1/XPLAY 500/Resident Evil');
+  assert.strictEqual(m.length, 4, 'lo que ya esta bien no se mueve');
+});

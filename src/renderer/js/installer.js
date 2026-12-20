@@ -111,7 +111,9 @@
       for (const g of lib) if (g.kind === 'xex' && !App.isApp(g)) { const parts = g.path.split('/'); if (parts.length >= 4) { const k = parts.slice(0, 3).join('/'); count.set(k, (count.get(k) || 0) + 1); } }
       return [...count.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k)[0] || '/Hdd1/Games';
     };
-    if (!opts) opts = { drive: 'Hdd1', gamesDir: s.gamesDir || guessGames(), folder: '/Hdd1', xexAsGod: !!s.xexAsGod };
+    // la carpeta guardada solo si de verdad tiene juegos (o la escribiste tu); si no, la que ya usas (XPLAY 500)
+    const savedOk = s.gamesDir && (s.gamesDirManual || lib.some((g) => String(g.path).toLowerCase().startsWith(`${s.gamesDir.toLowerCase()}/`)));
+    if (!opts) opts = { drive: 'Hdd1', gamesDir: savedOk ? s.gamesDir : guessGames(), folder: '/Hdd1', xexAsGod: !!s.xexAsGod };
     let drives = [];
     const zone = h('div', { class: 'dropzone' });
     const list = h('div', { class: 'units' });
@@ -254,7 +256,7 @@
       const blocked = units.some((u) => u.type === 'archive' && (u.needsPassword || u.error));
       const short = d && d.free != null && sum > d.free;
       const gamesIn = h('input', { value: opts.gamesDir, style: 'width:220px', spellcheck: 'false', 'aria-label': t('installer.gamesDir') });
-      gamesIn.addEventListener('change', () => { opts.gamesDir = gamesIn.value.trim() || '/Hdd1/Games'; call(api.settings.set('gamesDir', opts.gamesDir)); paint(); });
+      gamesIn.addEventListener('change', () => { opts.gamesDir = gamesIn.value.trim() || guessGames(); call(api.settings.set('gamesDir', opts.gamesDir)); call(api.settings.set('gamesDirManual', true)); paint(); });
       const goBtn = h('button', { class: 'btn primary big', disabled: !sum || blocked || short }, icon('upload'), t('installer.go', { size: App.size(sum) }));
       goBtn.addEventListener('click', async () => {
         goBtn.disabled = true;
@@ -276,14 +278,14 @@
       const hasXex = units.some((u) => u.type === 'game' || (u.type === 'archive' && u.inner && (u.inner.kinds || []).includes('xex')));
       const godCb = h('input', { type: 'checkbox', checked: !!opts.xexAsGod });
       godCb.addEventListener('change', () => { opts.xexAsGod = godCb.checked; units.forEach((u) => { delete u.asGod; }); call(api.settings.set('xexAsGod', opts.xexAsGod)); paint(); });
-      barBox.append(
+      barBox.append(...[
         hasXex ? h('label', { class: 'callout info xex-god' }, godCb, h('div', {}, h('b', {}, t('installer.xexGodT')), h('p', { class: 'small' }, t('installer.xexGodSub')))) : null,
         short ? h('div', { class: 'callout warn' }, icon('warn'), h('div', {}, t('installer.noRoomLong', { need: App.size(sum), free: App.size(d.free), d: d.name }))) : null,
         blocked ? h('div', { class: 'callout info' }, icon('shield'), h('div', {}, t('installer.blocked'))) : null,
         h('div', { class: 'install-bar' },
           h('label', { class: 'check' }, t('installer.gamesDir'), gamesIn),
           h('button', { class: 'btn ghost', onclick: () => { units = []; paint(); } }, t('installer.clear')),
-          goBtn));
+          goBtn)].filter(Boolean));
     }
 
     paint();

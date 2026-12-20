@@ -338,6 +338,13 @@
         $('#dockFile').textContent = p.state === 'cancelled' ? t('dock.cancelled') : p.error || '';
       }
       hideTimer = setTimeout(() => { dock.hidden = true; }, p.state === 'done' ? 3500 : 7000);
+      // con la ventana en segundo plano, aviso del sistema al terminar (en Android lo da el servicio de transferencias)
+      if (!App.isAndroid && (document.hidden || !document.hasFocus()) && (Date.now() - tStart) > 20000 && typeof Notification !== 'undefined') {
+        try {
+          const ok = p.state === 'done';
+          new Notification(ok ? `Terminado: ${p.label || ''}` : p.state === 'cancelled' ? t('dock.cancelled') : `Falló: ${p.label || ''}`, { body: ok ? t('dock.done', { s: Math.max(1, Math.round((Date.now() - tStart) / 1000)) }) : (p.error || ''), silent: false });
+        } catch (_) { /* sin avisos */ }
+      }
     }
   };
   App.lastTransfer = () => lastP;

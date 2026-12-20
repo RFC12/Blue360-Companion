@@ -252,3 +252,6 @@
 .xex-god { cursor: pointer; align-items: flex-start; }
 .xex-god input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
 .xex-god p { margin: 2px 0 0; }
+.org-row { grid-template-columns: 44px 1fr 0; padding: 6px 12px 6px 0; }
+.org-txt { display: grid; gap: 2px; min-width: 0; }
+.org-txt small { word-break: break-all; }

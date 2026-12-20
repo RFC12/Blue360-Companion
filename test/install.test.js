@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { start, xexWithTitle } = require('./helpers/xboxserver');
+const { start, xexWithTitle, stfs } = require('./helpers/xboxserver');
 const { buildXiso } = require('./helpers/xiso');
 
 const FX = path.join(__dirname, 'fixtures', 'rar');
@@ -93,6 +93,38 @@ test('un juego XEX que ya esta en la consola pasa a GOD y su carpeta XEX se borr
   assert.ok(!fs.existsSync(old), 'la carpeta XEX se borro');
   const lib = await H['library:get']();
   assert.ok(!lib.items.some((x) => /Juego Viejo/.test(x.path)), 'fuera de la biblioteca (el GOD entra en el siguiente escaneo)');
+});
+
+test('varios archivos grandes se suben por varias conexiones a la vez y llegan enteros', async () => {
+  const dir = path.join(tmp, 'Juego Grande');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'default.xex'), xexWithTitle(0x4D5307F0, 0x2000));
+  const sums = {};
+  for (let i = 0; i < 4; i++) { const b = crypto.randomBytes(9 * 1048576 + i * 1000); fs.writeFileSync(path.join(dir, `parte${i}.bin`), b); sums[`parte${i}.bin`] = crypto.createHash('sha1').update(b).digest('hex'); }
+  const units = await H['content:analyze']([dir]);
+  const r = await H['content:install']({ units, opts: { drive: 'Hdd1', gamesDir: '/Hdd1/XPLAY 500', folder: '/Hdd1' } });
+  assert.ok(r.streams >= 2, `varias conexiones: ${r.streams}`);
+  for (const [n, h] of Object.entries(sums)) assert.strictEqual(crypto.createHash('sha1').update(fs.readFileSync(path.join(root, 'Hdd1', 'XPLAY 500', 'Juego Grande', n))).digest('hex'), h, n);
+  assert.ok(!fs.readdirSync(path.join(root, 'Hdd1', 'XPLAY 500', 'Juego Grande')).some((n) => /\.part$/.test(n)));
+});
+
+test('ordenar: un GOD suelto en XPLAY 500 pasa a Content y su carpeta vacia desaparece', async () => {
+  const base = path.join(root, 'Hdd1', 'XPLAY 500', 'FC24', '00007000');
+  fs.mkdirSync(path.join(base, 'EC764352C729B0F0D50D.data'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'EC764352C729B0F0D50D'), stfs({ titleId: 0x454109f4, name: 'EA SPORTS FC 24' }));
+  fs.writeFileSync(path.join(base, 'EC764352C729B0F0D50D.data', 'Data0000'), Buffer.alloc(4096, 1));
+  await H['library:scan']();
+  const moves = (await H['library:organizePlan']()).filter((m) => /FC24/.test(m.from));
+  assert.strictEqual(moves.length, 1);
+  const r = await H['library:organize']({ moves });
+  assert.strictEqual(r.done.length, 1, JSON.stringify(r.failed));
+  const dest = path.join(root, 'Hdd1', 'Content', '0000000000000000', '454109F4', '00007000');
+  assert.ok(fs.existsSync(path.join(dest, 'EC764352C729B0F0D50D')));
+  assert.ok(fs.existsSync(path.join(dest, 'EC764352C729B0F0D50D.data', 'Data0000')));
+  assert.ok(!fs.existsSync(path.join(root, 'Hdd1', 'XPLAY 500', 'FC24')), 'la carpeta vacia se quita');
+  assert.ok(fs.existsSync(path.join(root, 'Hdd1', 'XPLAY 500')), 'la carpeta de juegos se queda');
+  const lib = await H['library:get']();
+  assert.ok(lib.items.some((x) => x.path === '/Hdd1/Content/0000000000000000/454109F4/00007000/EC764352C729B0F0D50D'));
 });
 
 test('los discos de la consola salen del FTP (sin xbdm, sin espacio)', async () => {

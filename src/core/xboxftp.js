@@ -373,21 +373,112 @@ class XboxFtp {
    * Antes de reemplazar, cada archivo se sube como .part y se renombra al final: si se corta, no queda un juego roto
    * con el nombre bueno.
    */
-  async uploadPlan(plan, onProgress) {
+  /**
+   * Sube un plan. Con varios archivos grandes usa varias conexiones a la vez (la consola acepta varias sesiones y
+   * por Wi-Fi una sola conexion se queda muy por debajo de lo que da la red). Los archivos marcados `last` (la
+   * cabecera de un GOD) se suben al final, cuando todo lo demas ya esta. Cada archivo va como .part y se renombra.
+   */
+  async uploadPlan(plan, onProgress, { parallel = this.parallel || 3 } = {}) {
     this._cancel = false;
-    let doneBefore = 0;
     for (const d of plan.dirs) await this.mkdir(d);
-    for (let i = 0; i < plan.files.length; i++) {
+    const files = plan.files.map((f, i) => ({ ...f, i }));
+    const big = files.filter((f) => f.size >= 8 * 1048576).length;
+    const workers = Math.max(1, Math.min(parallel, big || 1, files.length));
+    if (workers === 1 || !this._password || !this.target) return this._uploadSerial(plan, files, onProgress);
+    return this._pool({ files, total: plan.total, onProgress, workers, verb: 'subida' }, async (c, f, cdOn) => {
+      const name = posix.basename(f.remote);
+      await cdOn(c, posix.dirname(f.remote));
+      await c.uploadFrom(f.stream ? f.stream() : fs.createReadStream(f.local, { highWaterMark: 1048576 }), `${name}.part`);
+      try { await c.remove(name); } catch (_) { /* no existia */ }
+      await c.rename(`${name}.part`, name);
+    });
+  }
+
+  /**
+   * Varias conexiones FTP a la vez sobre una lista de archivos (los mas grandes primero; los `last`, al final).
+   * job(client, archivo, cdOn) hace la transferencia; el progreso suma lo de todas las conexiones.
+   */
+  async _pool({ files, total, onProgress, workers, verb }, job) {
+    const finished = { bytes: 0, count: 0 };
+    const live = new Map();
+    const report = (f) => {
+      if (!onProgress) return;
+      let cur = 0; for (const v of live.values()) cur += v;
+      onProgress({ done: finished.bytes + cur, total, file: f.remote, index: finished.count + 1, count: files.length, streams: live.size });
+    };
+    const clients = [];
+    const open = async () => {
+      const c = this._newClient(30000);
+      await c.access({ host: this.target.host, port: this.target.port || 21, user: this.target.user, password: this._password, secure: false });
+      c.availableListCommands = ['LIST'];
+      clients.push(c);
+      return c;
+    };
+    const cdOn = async (c, dir) => {
+      const target = posix.normalize(dir || '/').replace(/\/+$/, '') || '/';
+      if (c.__cwd === target) return;
+      c.__cwd = null;
+      let ok = false;
+      try { await c.cd(target); const p = (await c.pwd()).replace(/\/+$/, '') || '/'; ok = p.toLowerCase() === target.toLowerCase(); } catch (_) { ok = false; }
+      if (!ok) { await c.cd('/'); for (const part of target.split('/').filter(Boolean)) await c.cd(part); }
+      c.__cwd = target;
+    };
+    const run1 = async (c, f, w) => {
+      c.trackProgress((info) => { live.set(w, info.bytes); report(f); });
+      try { await job(c, f, cdOn); } finally { c.trackProgress(); live.delete(w); }
+    };
+    const queue = files.filter((f) => !f.last).sort((x, y) => y.size - x.size);
+    const tail = files.filter((f) => f.last);
+    this.log(`--- ${verb} con ${workers} conexiones (${files.length} archivos)`);
+    let opened = 0;
+    const worker = async (w) => {
+      let c = null;
+      try { c = await open(); opened++; } catch (e) { if (w === 0) throw e; this.log(`... conexion extra ${w} no disponible: ${e.message}`); return; }
+      for (;;) {
+        if (this._cancel) throw new Cancelled();
+        const f = queue.shift();
+        if (!f) break;
+        try { await run1(c, f, w); } catch (err) {
+          if (this._cancel) throw new Cancelled();
+          this.log(`... ${f.remote}: ${err.message}; se repite`);
+          try { c.close(); } catch (_) { /* nada */ }
+          c = await open();
+          await run1(c, f, w);
+        }
+        finished.bytes += f.size; finished.count++;
+        report(f);
+      }
+    };
+    const stopAll = () => { for (const c of clients) { try { c.close(); } catch (_) { /* nada */ } } };
+    const onCancel = setInterval(() => { if (this._cancel) stopAll(); }, 300);
+    try {
+      await Promise.all(Array.from({ length: workers }, (_, w) => worker(w)));
+      if (queue.length) throw new Error('No se pudieron pasar todos los archivos');
+      for (const f of tail) {
+        const c = clients.find((x) => !x.closed) || await open();
+        await run1(c, f, 0);
+        finished.bytes += f.size; finished.count++; report(f);
+      }
+    } catch (err) {
+      throw this._cancel ? new Cancelled() : err;
+    } finally { clearInterval(onCancel); stopAll(); }
+    return { files: files.length, bytes: total, streams: opened };
+  }
+
+  async _uploadSerial(plan, files, onProgress) {
+    let doneBefore = 0;
+    const order = [...files.filter((f) => !f.last), ...files.filter((f) => f.last)];
+    for (let i = 0; i < order.length; i++) {
       if (this._cancel) throw new Cancelled();
-      const f = plan.files[i];
+      const f = order[i];
       await this.run(async (c) => {
         c.trackProgress((info) => {
-          if (onProgress) onProgress({ done: doneBefore + info.bytes, total: plan.total, file: f.remote, index: i + 1, count: plan.files.length });
+          if (onProgress) onProgress({ done: doneBefore + info.bytes, total: plan.total, file: f.remote, index: i + 1, count: order.length });
         });
         const name = posix.basename(f.remote);
         try {
           await this._cd(c, posix.dirname(f.remote));
-          await c.uploadFrom(f.stream ? f.stream() : fs.createReadStream(f.local), `${name}.part`);
+          await c.uploadFrom(f.stream ? f.stream() : fs.createReadStream(f.local, { highWaterMark: 1048576 }), `${name}.part`);
         } finally {
           c.trackProgress((info) => { if (this.onProgress) this.onProgress(info); });
         }
@@ -395,9 +486,9 @@ class XboxFtp {
         await c.rename(`${name}.part`, name);
       }).catch((err) => { throw this._cancel ? new Cancelled() : err; });
       doneBefore += f.size;
-      if (onProgress) onProgress({ done: doneBefore, total: plan.total, file: f.remote, index: i + 1, count: plan.files.length });
+      if (onProgress) onProgress({ done: doneBefore, total: plan.total, file: f.remote, index: i + 1, count: order.length });
     }
-    return { files: plan.files.length, bytes: plan.total };
+    return { files: order.length, bytes: plan.total };
   }
 
   /** Plan de descarga recursivo desde la consola. */
@@ -413,10 +504,20 @@ class XboxFtp {
     return { files, dirs, total: files.reduce((a, f) => a + f.size, 0) };
   }
 
-  async downloadPlan(plan, onProgress) {
+  async downloadPlan(plan, onProgress, { parallel = this.parallel || 3 } = {}) {
     this._cancel = false;
     let doneBefore = 0;
     for (const d of plan.dirs) await fsp.mkdir(d, { recursive: true });
+    const big = plan.files.filter((f) => f.size >= 8 * 1048576).length;
+    const workers = Math.max(1, Math.min(parallel, big || 1, plan.files.length));
+    if (workers > 1 && this._password && this.target) {
+      return this._pool({ files: plan.files, total: plan.total, onProgress, workers, verb: 'descarga' }, async (c, f, cdOn) => {
+        await fsp.mkdir(path.dirname(f.local), { recursive: true });
+        await cdOn(c, posix.dirname(f.remote));
+        await c.downloadTo(f.local + '.part', posix.basename(f.remote));
+        await fsp.rename(f.local + '.part', f.local);
+      });
+    }
     for (let i = 0; i < plan.files.length; i++) {
       if (this._cancel) throw new Cancelled();
       const f = plan.files[i];

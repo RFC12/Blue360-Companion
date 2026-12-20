@@ -56,7 +56,7 @@ contextBridge.exposeInMainWorld('companion', {
   },
   content: { pick: (k) => call('content:pick', k), analyze: (p, passwords) => call('content:analyze', passwords ? { paths: p, passwords } : p), install: (o) => call('content:install', o), drives: (o) => call('content:drives', o) },
   local: { roots: () => call('local:roots'), list: (d) => call('local:list', d), access: (o) => call('local:access', o) },
-  library: { toGod: (o) => call('library:toGod', o), toGodCheck: () => call('library:toGodCheck'),
+  library: { organizePlan: () => call('library:organizePlan'), organize: (o) => call('library:organize', o), toGod: (o) => call('library:toGod', o), toGodCheck: () => call('library:toGodCheck'),
     get: () => call('library:get'), roots: () => call('library:roots'), setRoots: (o) => call('library:setRoots', o),
     scan: () => call('library:scan'), cancel: () => call('library:cancel'), autoScan: () => call('library:autoScan'), onChanged: (f) => on('library:changed', f),
     onItem: (f) => on('library:item', f), onStatus: (f) => on('library:status', f),

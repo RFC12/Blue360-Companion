@@ -202,13 +202,14 @@ async function plan(units, opts) {
         files.push({ remote: `${dest}.data/Data${String(pi).padStart(4, '0')}`, size: iso2god.partSize(info, pi), stream: () => iso2god.partStream(info, masters, pi), label: `${u.name} (GOD ${pi + 1}/${info.parts})` });
       }
       // la cabecera al final: si se corta la subida, Aurora no ve un GOD a medias
-      files.push({ remote: dest, size: header.length, stream: () => require('node:stream').Readable.from([header]), label: u.name });
+      files.push({ remote: dest, size: header.length, stream: () => require('node:stream').Readable.from([header]), label: u.name, last: true });
       continue;
     }
     if (u.type === 'stfs') {
       dirs.add(posix.dirname(dest));
-      files.push({ local: u.local, remote: dest, size: (await fs.stat(u.local)).size });
+      // la cabecera de un paquete al final: Aurora no ve un GOD a medias
       if (u.dataDir) await walk(u.dataDir, `${dest}.data`);
+      files.push({ local: u.local, remote: dest, size: (await fs.stat(u.local)).size, last: !!u.dataDir });
     } else {
       await walk(u.local, dest);
     }

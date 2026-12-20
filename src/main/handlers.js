@@ -79,7 +79,7 @@ handle('settings:get', () => {
 });
 handle('settings:lang', (lang) => { const s = loadSettings(); s.lang = lang; saveSettings(s); return lang; });
 handle('settings:set', ({ key, value }) => {
-  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements', 'achStyle', 'auroraAuto', 'xexAsGod'].includes(key)) throw new Error('Ajuste desconocido');
+  if (!['theme', 'motion', 'gamesDir', 'scale', 'confirmSwitch', 'autoConnect', 'achievements', 'achStyle', 'auroraAuto', 'xexAsGod', 'gamesDirManual'].includes(key)) throw new Error('Ajuste desconocido');
   const s = loadSettings(); s[key] = value; saveSettings(s);
   if (key === 'achievements') achievementsOn = value !== false;
   return value;
@@ -364,28 +364,48 @@ let installJob = null; // { cancelled, extraction }
 async function freeSpace(dir) {
   try { const st = await fs.statfs(dir); return st.bavail * st.bsize; } catch (_) { return null; }
 }
+/** Se puede escribir ahi (en Android /tmp no se puede: daba EACCES). */
+async function writable(dir) {
+  try {
+    await fs.mkdir(dir, { recursive: true });
+    const probe = path.join(dir, `.360c-${process.pid}`);
+    await fs.writeFile(probe, 'ok'); await fs.unlink(probe);
+    return true;
+  } catch (_) { return false; }
+}
+/** Carpeta de trabajo con espacio para `need` bytes: la temporal del PC o la de la app (en Android, la de la app). */
+async function workDir(sub, need, what) {
+  const cands = P.name === 'android'
+    ? [path.join(dataDir(), sub), path.join('/storage/emulated/0', '360 Companion', 'temporal', sub)]
+    : [path.join(os.tmpdir(), `360c-${sub}`), path.join(dataDir(), sub)];
+  let best = null;
+  for (const c of cands) {
+    if (!(await writable(c))) continue;
+    const free = await freeSpace(c);
+    if (free === null || free >= need) return c;
+    best = Math.max(best || 0, free);
+  }
+  const e = new Error(`No hay espacio en ${P.name === 'android' ? 'el teléfono' : 'el PC'} para ${what}: hacen falta ${(need / 1073741824).toFixed(1)} GB${best != null ? ` y hay ${(best / 1073741824).toFixed(1)} GB libres` : ''}.`);
+  e.code = 'NO_SPACE'; throw e;
+}
 /** Carpeta donde extraer un RAR: junto al archivo si cabe; si no, en la carpeta de datos de la app. */
 async function extractDir(u) {
   const need = u.size * 1.02 + 64 * 1048576;
   const name = content.fatxName(u.name);
-  const cands = [path.join(path.dirname(u.local), '360 Companion - extraido', name), path.join(dataDir(), 'extraido', name)];
-  for (const c of cands) {
-    try {
-      await fs.mkdir(c, { recursive: true });
-      const free = await freeSpace(c);
-      if (free === null || free >= need) return c;
-      await fs.rm(c, { recursive: true, force: true }).catch(() => {});
-    } catch (_) { /* sin permiso de escritura */ }
+  const beside = path.join(path.dirname(u.local), '360 Companion - extraido', name);
+  if (await writable(beside)) {
+    const free = await freeSpace(beside);
+    if (free === null || free >= need) return beside;
+    await fs.rm(beside, { recursive: true, force: true }).catch(() => {});
   }
-  const e = new Error(`No hay espacio para extraer ${u.name}: hacen falta ${(need / 1073741824).toFixed(1)} GB libres en ${P.name === 'android' ? 'el teléfono' : 'el PC'}.`);
-  e.code = 'NO_SPACE'; throw e;
+  return path.join(await workDir('extraido', need, `extraer ${u.name}`), name);
 }
 function phaseSender(label) {
   const t0 = Date.now();
   return (p) => send('transfer', { state: 'progress', label, ...p, elapsed: Date.now() - t0 });
 }
 /** Lo comun de instalar: extraer RAR, convertir ISO/XEX a GOD y subir. Sin abrir ni cerrar la transferencia. */
-async function installCore(units, opts, { job, temps, label, started }) {
+async function installCore(units, opts, { job, temps, label, started, steps = null }) {
     let list = [];
     // 1) RAR: extraer y ver que traen
     for (const u of units) {
@@ -425,7 +445,7 @@ async function installCore(units, opts, { job, temps, label, started }) {
     const godPrepared = {};
     for (const u of list.filter((x) => x.type === 'iso')) {
       const info = await iso2god.inspect(u.src || u.local);
-      const onP = phaseSender(`Preparando GOD de ${u.name}`);
+      const onP = phaseSender(steps ? steps.hash : `Preparando GOD de ${u.name}`);
       const masters = await iso2god.masterHashes(info, { onProgress: (done, total) => onP({ done, total, file: u.name }), cancelled: () => job.cancelled });
       const official = await art.titleName(info.titleId).catch(() => null);
       const icon = await art.get(info.titleId).then((a) => (a && a.icon ? Buffer.from(String(a.icon).split(',')[1] || '', 'base64') : null)).catch(() => null);
@@ -441,7 +461,8 @@ async function installCore(units, opts, { job, temps, label, started }) {
     }
     // 4) subir
     const plan = await content.plan(list, { ...opts, godPrepared });
-    const onUp = (p) => send('transfer', { state: 'progress', label, ...p, elapsed: Date.now() - started });
+    const t1 = Date.now();
+    const onUp = (p) => send('transfer', { state: 'progress', label: steps ? steps.upload : label, ...p, elapsed: Date.now() - (steps ? t1 : started) });
     const r = await ftp.uploadPlan(plan, onUp);
     const destinations = list.map((u) => content.destinationOf(u, opts));
     return { r, list, destinations, notes };
@@ -477,7 +498,8 @@ handle('content:install', async ({ units, opts }) => {
 /* ---- Pasar a GOD los juegos XEX que ya estan en la consola (y borrar la carpeta XEX para ahorrar espacio) ---- */
 /** Si un juego de la biblioteca se puede pasar a GOD; si no, el motivo. */
 function toGodReason(g, lib) {
-  if (!g || g.kind !== 'xex') return 'No es un juego XEX';
+  if (!g) return 'Ya no está en la consola como XEX (¿ya es GOD?)';
+  if (g.kind !== 'xex') return 'No es un juego XEX';
   if (!/\/default\.xex$/i.test(g.path)) return 'Solo juegos con default.xex';
   if (APP_RE.test(g.path) || RISKY_TOOL.test(`${g.path} ${g.name}`) || App_like(g)) return 'Es una app o herramienta';
   if (!g.titleId || /^(FFFF|0000)/i.test(g.titleId)) return 'Homebrew sin TitleID de juego: se queda como XEX';
@@ -514,27 +536,25 @@ handle('library:toGod', async ({ paths, deleteOld = true } = {}) => {
       const temps = [];
       try {
         // 1) traer la carpeta a este equipo (una vez; la conversion la lee de aqui mientras sube el GOD)
-        let dlPlan = null; let tempBase = null;
-        for (const c of [path.join(os.tmpdir(), '360c-a-god'), path.join(dataDir(), 'a-god')]) {
-          await fs.mkdir(c, { recursive: true }).catch(() => {});
-          const pl = dlPlan ? { ...dlPlan, files: dlPlan.files.map((f) => ({ ...f, local: path.join(c, path.relative(tempBase, f.local)) })), dirs: dlPlan.dirs.map((d) => path.join(c, path.relative(tempBase, d))) } : await ftp.planDownload([{ path: folder, isDir: true, size: 0 }], c);
-          dlPlan = pl; tempBase = c;
-          const free = await freeSpace(c);
-          if (free === null || free > pl.total * 1.02 + 64e6) break;
-          if (c.includes('a-god') && c.startsWith(dataDir())) { const e = new Error(`No hay espacio en ${P.name === 'android' ? 'el teléfono' : 'el PC'} para pasar ${name} (${(pl.total / 1073741824).toFixed(1)} GB).`); e.code = 'NO_SPACE'; throw e; }
-        }
+        // la lista de archivos una vez; luego se elige donde cabe la copia
+        const probe = await ftp.planDownload([{ path: folder, isDir: true, size: 0 }], path.join(dataDir(), '_plan'));
+        const tempBase = await workDir('a-god', probe.total * 1.02 + 64e6, name);
+        const remap = (p2) => path.join(tempBase, path.relative(path.join(dataDir(), '_plan'), p2));
+        const dlPlan = { ...probe, files: probe.files.map((f) => ({ ...f, local: remap(f.local) })), dirs: probe.dirs.map(remap) };
         const local = path.join(tempBase, folder.split('/').pop());
         temps.push(local);
         const dr = (await consoleDrives({ fresh: true }).catch(() => [])).find((x) => x.name.toLowerCase() === drive.toLowerCase());
         if (dr && dr.free != null && dr.free < dlPlan.total * 1.01 + 32e6) {
           const e = new Error(`No cabe el GOD de ${name} junto a la carpeta XEX en ${drive} (hacen falta ${(dlPlan.total / 1073741824).toFixed(1)} GB libres; luego se libera lo mismo). Libera espacio o pásalo a otro disco.`); e.code = 'NO_SPACE'; throw e;
         }
-        const onDl = phaseSender(`Copiando ${name} de la consola`);
+        const n = (paths || []).length; const idx = (paths || []).indexOf(gp) + 1;
+        const pre = n > 1 ? `Juego ${idx} de ${n} · ${name} · ` : `${name} · `;
+        const onDl = phaseSender(`${pre}paso 1 de 3: copiando de la consola`);
         await ftp.downloadPlan(dlPlan, (p) => onDl({ ...p }));
         if (job.cancelled) throw Object.assign(new Error('Cancelado'), { cancelled: true });
         // 2) convertir y subir como GOD (misma logica que Instalar)
         const unit = { type: 'game', local, name, titleId: g.titleId, asGod: true, kind: 'xex' };
-        const res = await installCore([unit], { drive, gamesDir: `/${drive}/Games`, folder: `/${drive}`, xexAsGod: true }, { job, temps, label: `${label}: ${name}`, started: Date.now() });
+        const res = await installCore([unit], { drive, gamesDir: `/${drive}/Games`, folder: `/${drive}`, xexAsGod: true }, { job, temps, label: `${label}: ${name}`, started: Date.now(), steps: { hash: `${pre}paso 2 de 3: preparando el GOD`, upload: `${pre}paso 3 de 3: subiendo el GOD a la consola` } });
         const u = res.list[0];
         if (!u || u.type !== 'iso') throw new Error(res.notes[0] || 'No se pudo convertir a GOD');
         // 3) comprobar en la consola que el GOD esta entero antes de borrar nada
@@ -583,6 +603,70 @@ handle('library:toGod', async ({ paths, deleteOld = true } = {}) => {
     send('transfer', { state: cancelled ? 'cancelled' : 'error', label, error: err.message });
     throw cancelled ? Object.assign(new Error('Cancelado'), { cancelled: true }) : err;
   } finally { transferBusy = false; installJob = null; }
+});
+
+/* ---- Ordenar: cada paquete a Content\0000000000000000\<TitleID>\<tipo>, y carpetas XEX con nombre de verdad ---- */
+const organize = require('../core/organize');
+handle('library:organizePlan', () => organize.plan(loadLib().items || [], { appRe: APP_RE }));
+handle('library:organize', async ({ moves = [] } = {}) => {
+  if (transferBusy) throw new Error('Ya hay una transferencia en curso; espera a que termine o cancelala');
+  if (!ftp.target || !(await portOpen(ftp.target.host, ftp.target.port || 21, 2000))) throw new Error('El FTP de Aurora no responde: vuelve a Aurora para ordenar los juegos.');
+  const label = 'Ordenando juegos';
+  transferBusy = true;
+  send('transfer', { state: 'start', label });
+  const done = []; const failed = []; const oldDirs = new Set();
+  try {
+    let i = 0;
+    for (const m of moves) {
+      i++;
+      send('transfer', { state: 'progress', label, done: i - 1, total: moves.length, file: m.name, index: i, count: moves.length });
+      try {
+        if (await ftpExists(m.to)) throw new Error('ya hay algo con ese nombre en el destino');
+        await mkdirs(m.to.replace(/\/[^/]+$/, ''));
+        await ftp.rename(m.from, m.to);
+        if (m.data && (await ftpExists(m.data))) await ftp.rename(m.data, `${m.to}.data`);
+        ftp.log(`ordenar: ${m.from} -> ${m.to}`);
+        done.push(m);
+        oldDirs.add(m.from.replace(/\/[^/]+$/, ''));
+      } catch (e) { failed.push({ ...m, reason: e.message }); }
+    }
+    // carpetas que quedaron vacias (solo si estan vacias: RMD no borra nada con contenido)
+    for (const d of [...oldDirs].sort((a, b) => b.length - a.length)) {
+      let cur = d;
+      for (let k = 0; k < 4 && cur.split('/').length > 3; k++) {
+        const ok = await ftp.run(async (c) => { await c.send(`RMD ${cur}`); return true; }).catch(() => false);
+        if (!ok) break;
+        cur = cur.replace(/\/[^/]+$/, '');
+      }
+    }
+    // Aurora: las entradas viejas fuera; las nuevas las encuentra al volver a cargar
+    try {
+      const { cdb } = await openAuroraDbs({ maxAge: 0 });
+      const olds = new Set(done.map((m) => (m.kind === 'folder' ? `${m.from}/default.xex` : m.from).toLowerCase().replace(/^\/[^/]+/, '')));
+      const ids = auroraDb.rows(cdb, 'select Id, Directory, Executable from ContentItems')
+        .filter((r) => olds.has(`${String(r.Directory).replace(/\\/g, '/').replace(/\/+$/, '')}/${r.Executable}`.toLowerCase())).map((r) => r.Id);
+      if (ids.length) queueAurora({ type: 'deleteItems', ids });
+    } catch (_) { /* se quitan solas como huerfanas */ }
+    // la biblioteca: rutas nuevas ya
+    const l = loadLib();
+    for (const m of done) for (const it of l.items || []) {
+      if (m.kind === 'package' && it.path === m.from) it.path = m.to;
+      if (m.kind === 'folder' && it.path.toLowerCase().startsWith(`${m.from.toLowerCase()}/`)) it.path = m.to + it.path.slice(m.from.length);
+    }
+    saveLib(l);
+    send('transfer', { state: 'done', label, files: done.length, bytes: 0 });
+    if (done.length) {
+      try {
+        const run = await xbdm.running(ftp.target.host);
+        const dash = await dashPath();
+        if (run && run.isDash && dash) { await xbdm.xamLaunchEx(ftp.target.host, dash); ftp.dropSession(); }
+      } catch (_) { /* al volver a Aurora */ }
+    }
+    return { done, failed };
+  } catch (err) {
+    send('transfer', { state: 'error', label, error: err.message });
+    throw err;
+  } finally { transferBusy = false; }
 });
 
 /* ---- Discos de la consola con su espacio (lo que este conectado ahora) ---- */

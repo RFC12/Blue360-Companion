@@ -108,6 +108,7 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
         if (name === 'CapacitorNodeJS') return { addListener: (ev, cb) => { (L[ev] = L[ev] || []).push(cb); }, whenReady: async () => {}, send: ({ eventName, args }) => window.__toNode(eventName, args) };
         if (name === 'CapacitorHttp') return { request: async ({ url }) => window.__http(url) };
         if (name === 'SecureStorage') return { internalGetItem: async ({ prefixedKey }) => ({ data: mem[prefixedKey] || null }), internalSetItem: async ({ prefixedKey, data }) => { mem[prefixedKey] = data; } };
+        if (name === 'BackgroundWork') return { start: async (o) => { (window.__bg = window.__bg || []).push(['start', o]); }, update: async (o) => { (window.__bg = window.__bg || []).push(['update', o]); }, finish: async (o) => { (window.__bg = window.__bg || []).push(['finish', o]); } };
         if (name === 'StorageAccess') return { status: async () => ({ granted: true, kind: 'all-files' }), request: async () => ({ granted: true }) };
         if (name === 'ApkUpdater') {
           const PL = {};

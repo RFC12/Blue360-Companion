@@ -99,6 +99,7 @@ const platform = {
 };
 
 let ctx = null;
+if (process.platform === 'win32') app.setAppUserModelId('io.github.rfc12.blue360companion'); // avisos de Windows con el nombre de la app
 app.whenReady().then(() => {
   // Solo en las pruebas automaticas de Linux (sin llavero): permite guardar la contrasena para probar la conexion automatica
   if (process.env.COMPANION_E2E === '1' && process.platform === 'linux' && safeStorage.setUsePlainTextEncryption) safeStorage.setUsePlainTextEncryption(true);

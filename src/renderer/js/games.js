@@ -219,6 +219,39 @@
    * Pasar juegos XEX de la consola a GOD: se elige cuales (los que no se pueden, con el motivo), se avisa de que la
    * carpeta XEX se borra cuando el GOD ya esta comprobado, y la biblioteca y Aurora se actualizan solas.
    */
+  /** Ordenar: cada GOD/Arcade a Content\0000000000000000\<TitleID>\<tipo> y carpetas XEX con nombre de verdad. */
+  App.organizeSheet = async () => {
+    let moves = [];
+    try { moves = await call(api.library.organizePlan()); } catch (err) { App.toast(err.message, true); return; }
+    if (!moves.length) { App.toast(t('org.none')); return; }
+    const chosen = new Set(moves.map((m, i) => i));
+    App.sheet((close) => {
+      const go = h('button', { class: 'btn primary big' }, icon('folder'), t('org.go', { n: chosen.size }));
+      const refresh = () => { go.disabled = !chosen.size; go.replaceChildren(icon('folder'), t('org.go', { n: chosen.size })); };
+      const rows = moves.map((m, i) => {
+        const cb = h('input', { type: 'checkbox', checked: true });
+        cb.addEventListener('change', () => { if (cb.checked) chosen.add(i); else chosen.delete(i); refresh(); });
+        return h('label', { class: 'lp-row good org-row' }, h('span', { class: 'lp-check' }, cb),
+          h('span', { class: 'org-txt' }, h('b', {}, m.name, ' ', h('span', { class: `badge ${m.kind === 'folder' ? 'xex' : 'god'}` }, m.kind === 'folder' ? 'XEX' : 'GOD')),
+            h('small', { class: 'mono muted' }, m.from), h('small', { class: 'mono' }, `→ ${m.to}`)), h('span'));
+      });
+      go.addEventListener('click', async () => {
+        close();
+        try {
+          const r = await call(api.library.organize({ moves: moves.filter((_, i) => chosen.has(i)) }));
+          App.toast(t('org.done', { n: r.done.length }) + (r.failed.length ? ` · ${t('org.failed', { n: r.failed.length })}` : ''), !!r.failed.length);
+          if (r.failed.length) App.sheet((c2) => h('div', {}, h('h3', {}, t('org.failedT')), r.failed.map((x) => h('div', { class: 'callout warn' }, icon('warn'), h('div', {}, h('b', {}, x.name), h('p', { class: 'small' }, x.reason)))), h('button', { class: 'btn', onclick: c2 }, t('common.ok'))));
+          App.go('games');
+        } catch (err) { App.toast(err.message, true); }
+      });
+      refresh();
+      return h('div', { class: 'lp' },
+        h('div', { class: 'lp-head' }, h('h3', {}, t('org.title')), h('p', { class: 'muted small' }, t('org.sub'))),
+        h('div', { class: 'lp-list' }, rows),
+        h('div', { class: 'lp-foot' }, h('span'), h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel')), go)));
+    });
+  };
+
   App.toGodSheet = async (preselect = null) => {
     let list = [];
     try { list = await call(api.library.toGodCheck()); } catch (err) { App.toast(err.message, true); return; }
@@ -401,7 +434,8 @@
     const head = App.pageHead(t('games.title'), items.length ? t('games.count', { n: items.length }) : t('games.sub'),
         h('div', { class: 'search' }, icon('search'), search), seg, sortSel,
         h('button', { class: 'btn ghost', onclick: rootsSheet }, icon('folder'), t('games.roots')),
-        h('button', { class: 'btn ghost', onclick: () => App.toGodSheet() }, icon('sync'), t('god.tool')), scanBtn);
+        h('button', { class: 'btn ghost', onclick: () => App.toGodSheet() }, icon('sync'), t('god.tool')),
+        h('button', { class: 'btn ghost', onclick: () => App.organizeSheet() }, icon('folder'), t('org.tool')), scanBtn);
     playBox = h('div', { class: 'now-playing', hidden: true });
     clearInterval(pollTimer);
     pollTimer = setInterval(() => { if (!playBox.isConnected) { clearInterval(pollTimer); return; } if (!document.hidden) refreshPlaying(); }, 10000);
