@@ -106,7 +106,7 @@ async function readDefaultXex(header, readPart, { name = 'default.xex', maxSize 
   const bases = [...new Set([sv.blockOffset * BLOCK, 0, sv.blockOffset * BLOCK * 2])];
   let vol = null; let base = 0;
   for (const b of bases) {
-    const v = await readImage(readPart, 32 * SECTOR, SECTOR, b).catch(() => null);
+    const v = await readImage(readPart, 32 * SECTOR, SECTOR, b).catch((e) => { if (e.code === 'FTP_OFFLINE') throw e; return null; });
     if (v && v.toString('latin1', 0, MAGIC.length) === MAGIC) { vol = v; base = b; break; }
   }
   if (!vol) throw new Error('No se encontró el disco dentro del GOD (formato no reconocido)');

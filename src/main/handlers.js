@@ -2288,7 +2288,8 @@ handle('patches:ids', async () => Object.keys((await getPatchIndex(false)).games
  */
 const LOCK_RE = /v-?sync|frame\s*(rate\s*)?(lock|limit|cap)|30\s*fps\s*(lock|cap|limit)|frame\s*pacing/i;
 function recommendIds(file) {
-  const pick = file.patches.filter((p) => !p.risk && (p.lighter || p.console || LOCK_RE.test(p.name)));
+  // estable antes que rapido: nada que suba los FPS (aunque este probado en consola) ni que pida mas a la GPU
+  const pick = file.patches.filter((p) => !p.risk && !/\b(60|120)\s*fps\b|fps\s*(unlock|boost)/i.test(p.name) && (p.lighter || p.console || LOCK_RE.test(p.name)));
   const cf = patchesLib.conflicts(file);
   const out = [];
   // los probados en consola primero; un parche que choca con otro ya elegido se deja fuera
@@ -2340,7 +2341,7 @@ handle('perf:optimizeAll', async ({ overwrite = false, dry = false } = {}) => {
         if (!ids.length) { rows.push({ name, titleId: tid, status: 'nolight', file: file.name }); continue; }
         if (!dry) savePatchPrefs(tid, { ...(pref || {}), file: file.path, ids, auto: true, optimized: true, hash: hashes[0] });
         rows.push({ name, titleId: tid, status: 'optimized', file: file.name, patches: file.patches.filter((p) => ids.includes(p.id)).map((p) => p.name) });
-      } catch (e) { rows.push({ name, titleId: tid, status: 'error', error: e.message }); }
+      } catch (e) { rows.push({ name, titleId: tid, status: e.code === 'FTP_OFFLINE' ? 'later' : 'error', error: e.message }); }
     }
   } finally { optimizing = false; }
   ftp.log(`optimizar: ${rows.filter((r) => r.status === 'optimized').length} juegos con parches que aligeran la consola`);
