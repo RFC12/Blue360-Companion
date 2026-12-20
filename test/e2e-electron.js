@@ -225,7 +225,8 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await go('files', { path: '/' });
   check((await win.locator('.fm-row').count()) === 3, 'la raiz debe tener Game, Hdd1 y Usb0');
 
-  // Instalar: GOD + TU + juego XEX
+  // Instalar: GOD + TU + juego XEX (como carpeta XEX: la opcion GOD por defecto se quita aqui)
+  await win.evaluate(() => window.companion.settings.set('xexAsGod', false));
   await go('install');
   await win.evaluate((paths) => App.dropTarget.onDrop(paths), [god, tu, newGame]);
   await win.waitForFunction(() => document.querySelectorAll('.unit').length === 3, null, { timeout: 8000 });
