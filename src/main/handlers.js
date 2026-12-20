@@ -623,11 +623,29 @@ handle('library:organize', async ({ moves = [] } = {}) => {
       try {
         if (await ftpExists(m.to)) throw new Error('ya hay algo con ese nombre en el destino');
         await mkdirs(m.to.replace(/\/[^/]+$/, ''));
-        await ftp.rename(m.from, m.to);
-        if (m.data && (await ftpExists(m.data))) await ftp.rename(m.data, `${m.to}.data`);
+        const again = async (fn) => { try { return await fn(); } catch (e) { await new Promise((r) => setTimeout(r, 800)); return fn(); } };
+        await again(() => ftp.rename(m.from, m.to));
+        if (m.data && (await ftpExists(m.data))) await again(() => ftp.rename(m.data, `${m.to}.data`));
         ftp.log(`ordenar: ${m.from} -> ${m.to}`);
         done.push(m);
         oldDirs.add(m.from.replace(/\/[^/]+$/, ''));
+        // lo demas del mismo juego que estaba al lado (Title Updates 000B0000, DLC 00000002, datos 00000001...)
+        // va con el: si no, los TU y DLC no se aplican
+        if (m.kind === 'package') {
+          const tidDir = m.from.split('/').slice(0, -2).join('/');
+          if (tidDir.split('/').pop().toUpperCase() === m.titleId) {
+            const destTid = m.to.split('/').slice(0, -2).join('/');
+            for (const ty of (await ftp.list(tidDir).catch(() => [])).filter((e) => e.isDir && /^[0-9A-F]{8}$/i.test(e.name))) {
+              for (const f of await ftp.list(`${tidDir}/${ty.name}`).catch(() => [])) {
+                const to = `${destTid}/${ty.name.toUpperCase()}/${f.name}`;
+                if (await ftpExists(to)) continue;
+                await mkdirs(`${destTid}/${ty.name.toUpperCase()}`);
+                try { await ftp.rename(`${tidDir}/${ty.name}/${f.name}`, to); ftp.log(`ordenar: ${tidDir}/${ty.name}/${f.name} -> ${to}`); m.extra = (m.extra || 0) + 1; } catch (e) { ftp.log(`ordenar: ${f.name}: ${e.message}`); }
+              }
+              oldDirs.add(`${tidDir}/${ty.name}`);
+            }
+          }
+        }
       } catch (e) { failed.push({ ...m, reason: e.message }); }
     }
     // carpetas que quedaron vacias (solo si estan vacias: RMD no borra nada con contenido)

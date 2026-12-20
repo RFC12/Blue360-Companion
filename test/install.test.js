@@ -113,11 +113,18 @@ test('ordenar: un GOD suelto en XPLAY 500 pasa a Content y su carpeta vacia desa
   fs.mkdirSync(path.join(base, 'EC764352C729B0F0D50D.data'), { recursive: true });
   fs.writeFileSync(path.join(base, 'EC764352C729B0F0D50D'), stfs({ titleId: 0x454109f4, name: 'EA SPORTS FC 24' }));
   fs.writeFileSync(path.join(base, 'EC764352C729B0F0D50D.data', 'Data0000'), Buffer.alloc(4096, 1));
+  // un arcade con su TU al lado: el TU va con el
+  const arc = path.join(root, 'Hdd1', 'XPLAY 500', 'ARCADE', '584107D1');
+  fs.mkdirSync(path.join(arc, '000D0000'), { recursive: true }); fs.mkdirSync(path.join(arc, '000B0000'), { recursive: true });
+  fs.writeFileSync(path.join(arc, '000D0000', '584107D100000001'), stfs({ titleId: 0x584107d1, type: 0xd0000, name: 'Hexic HD', svod: false }));
+  fs.writeFileSync(path.join(arc, '000B0000', 'tu00000002_00000000'), stfs({ titleId: 0x584107d1, type: 0xb0000, name: 'TU', svod: false }));
   await H['library:scan']();
-  const moves = (await H['library:organizePlan']()).filter((m) => /FC24/.test(m.from));
-  assert.strictEqual(moves.length, 1);
+  const moves = (await H['library:organizePlan']()).filter((m) => /FC24|ARCADE/.test(m.from));
+  assert.strictEqual(moves.length, 2);
   const r = await H['library:organize']({ moves });
-  assert.strictEqual(r.done.length, 1, JSON.stringify(r.failed));
+  assert.strictEqual(r.done.length, 2, JSON.stringify(r.failed));
+  assert.ok(fs.existsSync(path.join(root, 'Hdd1', 'Content', '0000000000000000', '584107D1', '000B0000', 'tu00000002_00000000')), 'el TU va con su juego');
+  assert.ok(!fs.existsSync(path.join(root, 'Hdd1', 'XPLAY 500', 'ARCADE')), 'la carpeta del arcade queda vacia y se quita');
   const dest = path.join(root, 'Hdd1', 'Content', '0000000000000000', '454109F4', '00007000');
   assert.ok(fs.existsSync(path.join(dest, 'EC764352C729B0F0D50D')));
   assert.ok(fs.existsSync(path.join(dest, 'EC764352C729B0F0D50D.data', 'Data0000')));

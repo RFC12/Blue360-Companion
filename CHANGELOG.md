@@ -2,6 +2,32 @@
 
 Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
 
+## 360 Companion 2.15.0
+
+### Pasar a GOD, sin errores y sabiendo qué hace
+- **Arreglado en Android:** «EACCES: permission denied, mkdir '/tmp/360c-a-god'». La copia de trabajo ahora va a una carpeta de la app donde sí se puede escribir, y se comprueba antes de empezar (también el espacio libre).
+- Cada juego dice en qué va: *Juego 2 de 5 · Prototype · paso 1 de 3: copiando de la consola*, *paso 2 de 3: preparando el GOD*, *paso 3 de 3: subiendo el GOD*, con velocidad y tiempo que falta.
+- Cómo se convierte: la carpeta del juego se ve como un disco (la «ISO» del paso 1 de las guías, pero sin escribirla) y se pasa a GOD como hace iso2god; probado en tu consola con Blood Drive, que arranca desde el GOD.
+- Un juego que ya no está como XEX (por ejemplo, porque ya es GOD) lo dice así en vez de «No es un juego XEX».
+
+### Más rápido
+- **Varias conexiones a la vez:** al subir o bajar juegos con archivos grandes, la app usa 3 conexiones FTP en paralelo (los GOD tienen muchas partes de 170 MB). La cabecera del GOD sigue subiendo la última.
+- **Android:** durante una transferencia el Wi-Fi se pone en modo de alto rendimiento (con el ahorro de energía del Wi-Fi la subida se quedaba en ~1 MB/s).
+- Lecturas de disco en bloques de 1 MB.
+- El límite real lo pone la red de la consola: la Xbox 360 E por Wi-Fi da unos 2–4 MB/s; con cable al router, bastante más.
+
+### En segundo plano, con aviso
+- **Android:** instalar, pasar a GOD y ordenar siguen con la app en segundo plano o la pantalla apagada: aviso con el progreso (MB, velocidad, minutos que faltan) y otro aviso al terminar o si falla.
+- **PC:** aviso de Windows al terminar si la ventana no está delante.
+
+### Cada juego en su sitio
+- **Juegos › Ordenar:** los GOD y Arcade que estaban en carpetas propias (como `XPLAY 500\JUEGOSARCADE XBOX360`, `call of duty mw3`, `FC24`…) van a `Content\0000000000000000\<TitleID>\<tipo>`, junto con sus Title Updates, DLC y datos, que así sí se aplican. Se mueven dentro del mismo disco (instantáneo, no se copia nada) y las carpetas que quedan vacías se quitan. Las carpetas XEX con nombres como «00007000» toman el nombre del juego.
+- Hecho en tu consola: 134 juegos Arcade y GOD movidos a Content con sus TU y DLC; `00007000` ahora es `Resident Evil HD Remaster`.
+
+### Instalar
+- Ya no aparece «nullnull» debajo de los discos.
+- La carpeta de juegos XEX por defecto es la que ya usas (`XPLAY 500`), salvo que escribas otra.
+
 ## 360 Companion 2.14.0
 
 ### Instalar de verdad, desde el teléfono o el PC
