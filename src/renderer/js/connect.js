@@ -276,6 +276,9 @@
     if (auto) auto.checked = App.state.autoConnect !== false;
     $('#loginForm').addEventListener('submit', onConnect);
     $('#rescan').addEventListener('click', scan);
+    // encender la consola desde la pantalla de conexion (infrarrojos); al responder se conecta sola
+    $('#powerOnBtn').addEventListener('click', () => App.powerOn());
+    App.retryConnect = () => { autoStopped = false; scan(); setTimeout(autoConnect, 1500); };
     api.discover.onFound((c) => { found.set(c.host, c); renderFound(); });
     api.discover.onProgress((p) => { if (scanning) $('#scanStatus').textContent = `${t('connect.scanning')} ${Math.round(p * 100)}%`; });
   };

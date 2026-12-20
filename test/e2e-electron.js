@@ -447,6 +447,17 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   check(!(await win.locator('dialog[open] .pt-item').count()), 'con otra version no se deben ofrecer parches');
   console.log('parches: OK', path.relative(root, ptCopy));
 
+  // biblioteca dinamica: un juego copiado a la consola aparece solo, y uno borrado desaparece
+  await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  fs.mkdirSync(path.join(root, 'Hdd1/Games/Copiado Ahora'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'Hdd1/Games/Copiado Ahora/default.xex'), xexWithTitle(0xd00000aa));
+  fs.rmSync(path.join(root, 'Hdd1/Games/Iron Harbor'), { recursive: true, force: true });
+  const ch = await win.evaluate(() => new Promise((res) => { const off = App.api.library.onChanged((c) => { off && off(); res(c); }); App.call(App.api.library.autoScan()); setTimeout(() => res(null), 30000); }));
+  check(ch && ch.added.some((g) => /Copiado Ahora/.test(g.path)), 'el juego nuevo debe aparecer solo: ' + JSON.stringify(ch));
+  check(ch && ch.removed.some((g) => /Iron Harbor/.test(g.path)), 'el juego borrado debe desaparecer solo');
+  check(!(await win.evaluate(async () => (await App.call(App.api.library.get())).items.some((g) => / parches\.xex$/i.test(g.path)))), 'las copias con parches no deben salir como juegos');
+  console.log('biblioteca dinamica: OK', ch.added.length, 'nuevo,', ch.removed.length, 'quitado');
+
   // Reinicio de la consola: la app no vuelve a la pantalla de conexion, espera y se recupera sola
   const libBefore = await win.evaluate(async () => (await App.call(App.api.library.get())).items.length);
   await win.evaluate(() => App.awaitReboot());

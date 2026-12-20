@@ -138,6 +138,8 @@
           online ? tile('refresh', t('cons.reboot'), t('pw.rebootSub'), () => rebootFlow(true)) : null,
           online ? tile('power', t('power.off'), t('pw.offSub'), shutdownFlow, 'danger') : null,
           online ? tile('pad', t('power.dash'), t('pw.dashSub'), officialDash) : null,
+          online ? null : tile('power', t('pon.btn'), t('pon.btnSub'), () => App.powerOn(), 'primary'),
+          tile('gear', t('pon.setupBtn'), t('pon.setupSub'), () => App.powerSetup()),
           tile('link', t('top.disconnect'), t('pw.discSub'), async () => { await call(api.ftp.disconnect()); App.showConnect({ manual: true }); })),
         online ? null : h('p', { class: 'muted small' }, t('pw.noXbdm')),
         h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: close }, t('common.close'))));
@@ -259,7 +261,9 @@
       h('div', { class: 'toolbar', style: 'margin-top:10px' }, h('button', { class: 'btn ghost', onclick: () => App.go('consola', 'dashlaunch') }, icon('gear'), t('cons.editDl')), h('button', { class: 'btn ghost', onclick: () => App.go('blue360', 'plugins') }, icon('chip'), t('cons.memmap'))));
 
     const off = info.ftpOffline ? h('div', { class: 'note warn', style: 'margin:0 0 14px' }, icon('pad'), h('span', {}, t('live.infoOff'))) : null;
-    const root = h('div', {}, head, off, h('div', { style: 'margin:-2px 0 14px' }, App.powerBar()), h('div', { class: 'cons-grid' }, drives, system, config));
+    const ident = h('div', { class: 'card cons-card' }, h('h3', {}, t('ident.title')), App.identityBox(),
+      h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost', onclick: () => App.powerSetup() }, icon('power'), t('pon.setupBtn'))));
+    const root = h('div', {}, head, off, h('div', { style: 'margin:-2px 0 14px' }, App.powerBar()), h('div', { class: 'cons-grid' }, drives, system, ident, config));
     if (x) jrpcState().then((j) => {
       const cell = root.querySelector('#jrpcCell');
       if (cell) cell.replaceChildren(j.available ? h('span', { style: 'display:inline-flex;gap:8px;align-items:center' }, h('span', { class: 'pill ok' }, t('jrpc.on')), h('button', { class: 'btn ghost', style: 'padding:3px 10px', onclick: enableJrpc }, t('rpc.change'))) : h('button', { class: 'btn ghost', style: 'padding:3px 10px', onclick: enableJrpc }, icon('bolt'), t('jrpc.add')));

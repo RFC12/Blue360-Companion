@@ -81,7 +81,13 @@
   let updateUrl = null;
   const emit = (ch, payload) => (listeners.get(ch) || []).forEach((fn) => { try { fn(null, payload); } catch (err) { console.error(err); } });
   const errText = (err) => String((err && (err.message || err.errorMessage)) || err);
+  const IrPower = Cap.registerPlugin('IrPower');
   const native = {
+    // encender la Xbox 360 con el emisor de infrarrojos del telefono (si lo tiene)
+    'power:phoneInfo': async () => { try { return { ok: true, data: await IrPower.info() }; } catch (_) { return { ok: true, data: { hasEmitter: false } }; } },
+    'power:phoneSend': async (o) => {
+      try { await IrPower.transmit({ frequency: o.frequency, pattern: o.pattern }); return { ok: true, data: { sent: true } }; } catch (err) { return { ok: false, error: errText(err) }; }
+    },
     'update:download': async () => {
       if (!updateUrl) return { ok: false, error: 'Busca primero si hay una version nueva' };
       const sub = await Updater.addListener('progress', (p) => emit('update', { state: 'progress', percent: p.total > 0 ? (p.transferred * 100) / p.total : 0, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond }));

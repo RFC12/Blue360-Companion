@@ -186,3 +186,19 @@
 .opt-row.undone { opacity: .5; }
 .opt-tips summary { cursor: pointer; font-weight: 600; margin-top: 10px; }
 .opt-tips li { margin: 6px 0; }
+
+/* encender la consola */
+.power-on-big { width: 100%; justify-content: center; min-height: 52px; margin: 4px 0 14px; font-size: 16px; gap: 10px; }
+.power-on-big .ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
+.pon-sheet { display: grid; gap: 12px; } .pon-sheet h2 { margin: 0; font-weight: 400; }
+.pon-opts { display: grid; gap: 8px; }
+.pon-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; padding: 12px 14px; min-height: 64px; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+.pon-opt svg { width: 26px; height: 26px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pon-opt small { display: block; color: var(--muted); font-size: 12.5px; }
+.pon-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pon-opt:disabled { opacity: .5; cursor: not-allowed; }
+.pon-help summary { cursor: pointer; font-weight: 600; }
+.pw-tile.primary { border-color: var(--accent); }
+.ident { display: grid; gap: 6px; }
+.ident-row { display: grid; grid-template-columns: minmax(110px, auto) minmax(0, 1fr); gap: 10px; font-size: 14px; }
+.ident-row b { font-weight: 600; overflow-wrap: anywhere; }

@@ -40,6 +40,8 @@ fs.writeFileSync(gradlePath, g);
 // actualizaciones dentro de la app: plugin nativo que descarga el APK de GitHub y abre el instalador de Android
 const javaDir = path.join(APP, 'src', 'main', 'java', 'io', 'github', 'rfc12', 'companion360');
 fs.copyFileSync(path.join(MOB, 'native', 'ApkUpdaterPlugin.java'), path.join(javaDir, 'ApkUpdaterPlugin.java'));
+// encender la Xbox 360 con el emisor de infrarrojos del telefono
+fs.copyFileSync(path.join(MOB, 'native', 'IrPowerPlugin.java'), path.join(javaDir, 'IrPowerPlugin.java'));
 fs.writeFileSync(path.join(javaDir, 'MainActivity.java'), `package io.github.rfc12.companion360;
 
 import android.os.Bundle;
@@ -49,13 +51,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkUpdaterPlugin.class);
+        registerPlugin(IrPowerPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
 `);
 const manifestPath = path.join(APP, 'src', 'main', 'AndroidManifest.xml');
 let mf = fs.readFileSync(manifestPath, 'utf8');
-if (!mf.includes('REQUEST_INSTALL_PACKAGES')) mf = mf.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />');
+if (!mf.includes('REQUEST_INSTALL_PACKAGES')) mf = mf.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-permission android:name="android.permission.TRANSMIT_IR" />\n    <uses-feature android:name="android.hardware.consumerir" android:required="false" />');
 if (!mf.includes('REQUEST_INSTALL_PACKAGES')) throw new Error('No se pudo anadir el permiso de instalar actualizaciones al manifiesto');
 fs.writeFileSync(manifestPath, mf);
 

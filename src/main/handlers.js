@@ -381,7 +381,18 @@ handle('library:roots', async () => {
 });
 handle('library:setRoots', ({ custom, hidden }) => { const l = loadLib(); l.roots = custom || []; l.hidden = hidden || []; saveLib(l); return true; });
 handle('library:cancel', () => { scanCancel = true; return true; });
-handle('library:scan', async () => {
+let scanBusy = false;
+/** Las copias con parches no son otro juego: no salen en la biblioteca (el juego original ya esta). */
+function dropCopies(items) {
+  const copies = loadSettings().patchCopies || {};
+  for (let i = items.length - 1; i >= 0; i--) {
+    const p = String(items[i].path || '').toLowerCase();
+    if (copies[p] || / parches\.xex$/i.test(p)) items.splice(i, 1);
+  }
+  return items;
+}
+handle('library:scan', async () => { scanBusy = true; try { return await libraryScan(); } finally { scanBusy = false; } });
+async function libraryScan() {
   scanCancel = false;
   const l = loadLib();
   // sin el FTP de Aurora (consola reiniciandose, juego abierto) no se escanea: se perderia la biblioteca guardada
@@ -407,6 +418,7 @@ handle('library:scan', async () => {
     },
   });
   for (const it of items) delete it._thumb;
+  dropCopies(items);
   // un escaneo vacio con biblioteca guardada casi siempre es la consola desapareciendo a mitad: no se guarda
   if (!items.length && (l.items || []).length && !(await portOpen(ftp.target.host, ftp.target.port || 21, 2000))) {
     const e = new Error('La consola dejo de responder durante el escaneo. Tu biblioteca guardada no se toca.');
@@ -417,7 +429,53 @@ handle('library:scan', async () => {
   saveLib(l);
   linkData('library', { count: items.length, at: l.scannedAt });
   return { items, roots, cancelled: scanCancel };
-});
+}
+/*
+ * Biblioteca al dia sola: al conectar, al volver a Aurora y cada 90 s en Aurora se vuelve a mirar la consola (con la
+ * cache, solo se leen los juegos nuevos) y se avisa de los que aparecen o desaparecen. Con un juego abierto no (el FTP
+ * esta cerrado), ni durante una transferencia.
+ */
+let autoScanning = false; let lastAutoScan = 0;
+async function autoScan(reason) {
+  if (autoScanning || scanBusy || transferBusy || !ftp.target) return null;
+  autoScanning = true; lastAutoScan = Date.now();
+  try {
+    if (!(await portOpen(ftp.target.host, ftp.target.port || 21, 1500))) return null;
+    const l = loadLib();
+    const defaults = await games.defaultRoots(ftp);
+    const roots = [...defaults.filter((r) => !(l.hidden || []).includes(r)), ...(l.roots || [])];
+    const cache = new Map((l.items || []).map((i) => [i.path, { size: i.size, titleId: i.titleId, name: i.name, version: i.version, disc: i.disc, kind: i.kind }]));
+    const items = await games.scan(ftp, roots, {
+      cache, cancelled: () => false,
+      onItem: async (it) => {
+        if (it._thumb && it.titleId) await art.putIcon(it.titleId, it._thumb).catch(() => {});
+        delete it._thumb;
+        if (it.kind === 'xex' && it.titleId && !cache.has(it.path)) { const official = await art.titleName(it.titleId).catch(() => null); if (official && !/^(FFFF|0000)/.test(it.titleId)) it.officialName = official; }
+        const old = (l.items || []).find((x) => x.path === it.path);
+        if (old && old.officialName && !it.officialName) it.officialName = old.officialName;
+      },
+    });
+    for (const it of items) delete it._thumb;
+    dropCopies(items);
+    // si la consola desaparece a mitad, el resultado no vale
+    if (!items.length && (l.items || []).length) return null;
+    if (!(await portOpen(ftp.target.host, ftp.target.port || 21, 1500))) return null;
+    const before = new Set((l.items || []).map((i) => i.path.toLowerCase()));
+    const after = new Set(items.map((i) => i.path.toLowerCase()));
+    const added = items.filter((i) => !before.has(i.path.toLowerCase()));
+    const removed = (l.items || []).filter((i) => !after.has(i.path.toLowerCase()));
+    if (added.length || removed.length || !l.scannedAt) {
+      l.items = items; l.scannedAt = new Date().toISOString(); saveLib(l);
+      const nm = (i) => i.officialName || i.name;
+      ftp.log(`biblioteca: ${reason}: +${added.length} -${removed.length} (${items.length} juegos)`);
+      send('library:changed', { added: added.map((i) => ({ name: nm(i), path: i.path, titleId: i.titleId, kind: i.kind })), removed: removed.map((i) => ({ name: nm(i), path: i.path })), count: items.length });
+      linkData('library', { count: items.length, at: l.scannedAt });
+      return { added: added.length, removed: removed.length };
+    }
+    return { added: 0, removed: 0 };
+  } catch (e) { ftp.log(`biblioteca: revision automatica sin terminar: ${e.message}`); return null; } finally { autoScanning = false; }
+}
+handle('library:autoScan', () => autoScan('a peticion'));
 handle('art:get', (tid, opts = {}) => art.get(tid, { files: P.name === 'android' && !(opts && opts.inline) }));
 /* Ficha del juego: la que tiene Aurora (datos del Marketplace de Xbox: descripcion, nota de Xbox Live, genero, fecha) */
 handle('game:info', async ({ titleId = null } = {}) => {
@@ -587,7 +645,13 @@ handle('console:state', async () => {
   // cambios pendientes en Aurora: con un juego abierto (Aurora cerrada) se aplican solos, 15 s despues de arrancar
   const inGame = run && run.consolePath && !run.isDash && !/aurora\.xex$/i.test(run.consolePath);
   const key = inGame ? run.consolePath : null;
+  const backHome = key !== stateGameKey && !key && stateGameKey; // se acaba de volver a Aurora
   if (key !== stateGameKey) { stateGameKey = key; stateGameSince = Date.now(); }
+  // biblioteca al dia: al conectar, al volver a Aurora (tras 12 s, cuando el FTP ya responde) y cada 90 s en Aurora
+  if (ftpUp && !inGame && (!lastAutoScan || Date.now() - lastAutoScan > 90000 || (backHome && Date.now() - lastAutoScan > 20000))) {
+    lastAutoScan = Date.now();
+    setTimeout(() => autoScan(backHome ? 'al volver a Aurora' : 'revision periodica'), backHome ? 12000 : 3000);
+  }
   if (inGame && Date.now() - stateGameSince > 15000 && pendingAurora().length && !applyingAurora) applyAuroraPending().catch((e) => ftp.log(`aurora: no se aplicaron los cambios: ${e.message}`));
   // con un juego abierto la base de Aurora se puede leer: se guarda una copia reciente para analizar desde Aurora
   else if (inGame && Date.now() - stateGameSince > 60000 && !applyingAurora && !refreshingAuroraDb && Date.now() - auroraDbCopyAt() > 6 * 3600000) {
@@ -596,6 +660,90 @@ handle('console:state', async () => {
   }
   if (ftpUp && !tuSyncedHost[ftp.target.host]) { tuSyncedHost[ftp.target.host] = true; setTimeout(() => syncActiveTus(), 8000); }
   return { connected: true, ftp: ftpUp, xbdm: !!run, running: run && { ...run, at: Date.now() }, auroraPending: pendingAurora().length };
+});
+
+/* ---------------- Encender la consola (infrarrojos) e identificarla ---------------- */
+const ir360 = require('../core/xbox360ir');
+/** Lo que se sabe de la consola (se lee de xbdm cuando esta encendida y se guarda para mostrarlo apagada). */
+const BOARDS = {
+  Xenon: { model: 'Xbox 360 original (Xenon)', glitch: 'JTAG (si el kernel es antiguo) o RGH 1' },
+  Zephyr: { model: 'Xbox 360 original (Zephyr, HDMI)', glitch: 'JTAG o RGH 1 / RGH 1.2' },
+  Opus: { model: 'Xbox 360 original (Opus)', glitch: 'RGH 1 / RGH 1.2' },
+  Falcon: { model: 'Xbox 360 original (Falcon)', glitch: 'RGH 1 / RGH 1.2 / RGH3' },
+  Jasper: { model: 'Xbox 360 original (Jasper)', glitch: 'RGH 1 / RGH 1.2 / RGH3' },
+  Trinity: { model: 'Xbox 360 S (Trinity)', glitch: 'RGH 2 / RGH 1.2 / RGH3' },
+  Corona: { model: 'Xbox 360 S o E (Corona)', glitch: 'RGH 1.2 / RGH3 (EXT_CLK)' },
+  Winchester: { model: 'Xbox 360 E (Winchester)', glitch: 'Sin RGH conocido' },
+};
+function parseIdentity(sysLines, extra = {}) {
+  const kv = {};
+  for (const l of sysLines || []) for (const m of String(l).matchAll(/(\w+)=([^\s]+)/g)) kv[m[1]] = m[2];
+  const board = kv.System || null;
+  const b = BOARDS[board] || null;
+  return {
+    board, model: b ? b.model : (board ? `Xbox 360 (${board})` : null), glitchCompatible: b ? b.glitch : null,
+    kernel: kv.Krnl || null, baseKernel: kv.BaseKrnl || null, xdk: kv.XDK || null,
+    // un xbdm que responde en una consola de tienda solo es posible con el arranque modificado (RGH o JTAG)
+    modded: true, modType: 'RGH / JTAG (arranca código sin firmar: xbdm, DashLaunch y Aurora cargados)',
+    ...extra, at: Date.now(),
+  };
+}
+async function readIdentity() {
+  const host = ftp.target.host;
+  const si = await xbdm.command(host, 'systeminfo');
+  const name = await xbdm.command(host, 'dbgname').catch(() => null);
+  const id = await xbdm.command(host, 'getconsoleid').catch(() => null);
+  const dl = (await activeIni().catch(() => null)) || null;
+  const ident = parseIdentity(si.lines, { name: name && name.text, consoleId: id && /consoleid=(\w+)/.exec(id.text) ? /consoleid=(\w+)/.exec(id.text)[1] : null, dashlaunch: dl ? dl.path : null });
+  const s = loadSettings(); s.consoleIdentity = { ...(s.consoleIdentity || {}), [host]: ident }; saveSettings(s);
+  return ident;
+}
+handle('console:identity', async ({ refresh = false } = {}) => {
+  if (!ftp.target) return null;
+  const saved = (loadSettings().consoleIdentity || {})[ftp.target.host];
+  if (saved && !refresh) return saved;
+  try { return await readIdentity(); } catch (_) { return saved || null; }
+});
+/** Encender: por un emisor de infrarrojos en la red (Tasmota) desde el PC o el movil; el del telefono va por Android. */
+function powerCfg() { return loadSettings().powerOn || { method: null, host: '', cmd: 'on' }; }
+handle('power:config', ({ set } = {}) => {
+  if (set) { const s = loadSettings(); s.powerOn = { ...powerCfg(), ...set }; saveSettings(s); }
+  return { ...powerCfg(), platform: P.name };
+});
+/** Patron de infrarrojos de la proxima pulsacion (con el bit de alternancia cambiado, como un mando de verdad). */
+handle('power:irPattern', ({ cmd } = {}) => {
+  const s = loadSettings(); const tg = s.irToggle ? 0 : 1; s.irToggle = tg; saveSettings(s);
+  return ir360.burst(cmd || powerCfg().cmd || 'on', tg);
+});
+async function consoleUp(host) { return (await portOpen(host, 730, 1200)) || (await portOpen(host, 21, 1200)); }
+handle('power:wake', async ({ cmd } = {}) => {
+  const cfg = powerCfg();
+  if (cfg.method !== 'tasmota' || !cfg.host) { const e = new Error('Configura primero cómo encenderla (emisor de infrarrojos)'); e.code = 'NO_IR'; throw e; }
+  const s = loadSettings(); const tg = s.irToggle ? 0 : 1; s.irToggle = tg; saveSettings(s);
+  const one = ir360.rc6Pattern(ir360.code(cmd || cfg.cmd || 'on', tg));
+  const url = `http://${String(cfg.host).replace(/^https?:\/\//, '').replace(/\/+$/, '')}/cm?cmnd=${encodeURIComponent(`IRsend ${ir360.FREQ},${one.join(',')}`)}`;
+  for (let i = 0; i < 2; i++) {
+    const r = await fetch(url, { signal: AbortSignal.timeout(5000) }).catch((e) => { throw Object.assign(new Error(`El emisor de infrarrojos (${cfg.host}) no responde: ${e.message}`), { code: 'IR_OFFLINE' }); });
+    const t = await r.text().catch(() => '');
+    if (!r.ok || /error|unknown/i.test(t)) throw new Error(`El emisor respondió: ${t.slice(0, 120) || r.status}`);
+    await new Promise((q) => setTimeout(q, 120));
+  }
+  ftp.log(`encender: infrarrojo enviado por ${cfg.host} (${cmd || cfg.cmd || 'on'})`);
+  return { sent: true };
+});
+// en el PC no hay emisor de infrarrojos propio (en Android lo responde el telefono, ver android-shim.js)
+handle('power:phoneInfo', () => ({ hasEmitter: false }));
+handle('power:phoneSend', () => { throw new Error('Este equipo no tiene emisor de infrarrojos'); });
+/** Espera a que la consola responda (tras encenderla): { on, seconds }. */
+handle('power:waitOn', async ({ host = null, timeout = 75000 } = {}) => {
+  const h = host || (ftp.target && ftp.target.host) || ((loadSettings().consoles || [])[0] || {}).host;
+  if (!h) return { on: false };
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    if (await consoleUp(h)) return { on: true, seconds: Math.round((Date.now() - t0) / 1000) };
+    await new Promise((q) => setTimeout(q, 2000));
+  }
+  return { on: false };
 });
 
 handle('console:info', async () => {

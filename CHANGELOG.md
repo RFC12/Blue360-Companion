@@ -18,6 +18,17 @@ Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Bl
 - Probado en tu consola: en tu biblioteca hay 10 juegos con parches que aligeran (Gears of War, Gears of War: Judgment, Red Dead Redemption, Batman: Arkham City, Bulletstorm, Forza Horizon 2, Halo 3, Halo 4, Halo: Reach, Army of Two: TFD); se aplican cuando pulses el botón. Assassin's Creed Rogue, Prototype, Call of Duty Black Ops I y II, Castlevania: Lords of Shadow 2 y los Crash no tienen parches de Xenia: para esos no hay nada que aplicar.
 - Una guía honesta de qué ayuda al rendimiento en una consola real: 30 FPS estables antes que 60 que bajan, jugar desde el disco interno y no desde un USB, y solo los plugins de DashLaunch que uses.
 
+### La biblioteca se mantiene sola
+- La app revisa la consola sola al conectar, al volver a Aurora y cada minuto y medio en Aurora: los juegos que copias aparecen y los que borras desaparecen, con un aviso. No hace falta pulsar «Escanear». Solo lee los juegos nuevos; con un juego abierto o durante una transferencia no revisa nada.
+- Las copias con parches ya no salen como un juego más.
+
+### Encender la consola desde la app
+- Botón **Encender la consola** en la pantalla de conexión y en *Energía y consola*. La Xbox 360 apagada no escucha la red (no existe «Wake on LAN») y el mando la enciende por radio, algo que un PC o un teléfono no pueden imitar; lo que sí escucha siempre es el **infrarrojo del mando multimedia**. La app envía esa orden de encender (protocolo MCE):
+  - con el **emisor de infrarrojos del teléfono**, si lo tiene (muchos Xiaomi, Redmi, POCO y Huawei), o
+  - con un **emisor de infrarrojos en la red** (un ESP8266 con Tasmota delante de la consola), que funciona desde el PC y desde cualquier móvil.
+- Al responder la consola, la app se conecta sola.
+- *Opciones de consola › Información* muestra qué consola es: placa (la tuya: **Corona**, Xbox 360 S o E), modificación (RGH/JTAG), los chips que admite esa placa (RGH 1.2 / RGH3), kernel (17559, el último) e ID. El tipo exacto de chip no se puede leer sin la NAND, y la app no la toca.
+
 ### La app pesa menos mientras juegas
 - Con un juego abierto mira la consola cada 4 s (antes cada 2 s) y no lee bases de datos ni carátulas.
 

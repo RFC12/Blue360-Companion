@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('companion', {
     scanPath: (o) => call('aurora:scanPath', o), pending: () => call('aurora:pending'), tus: (o) => call('aurora:tus', o), setTu: (o) => call('aurora:setTu', o),
     onPending: (f) => on('aurora:pending', f),
   },
+  power: { config: (o) => call('power:config', o), irPattern: (o) => call('power:irPattern', o), wake: (o) => call('power:wake', o), waitOn: (o) => call('power:waitOn', o), identity: (o) => call('console:identity', o), phoneInfo: () => call('power:phoneInfo'), phoneSend: (o) => call('power:phoneSend', o) },
   consola: {
     info: () => call('console:info'), reboot: (o) => call('console:reboot', o), restartDash: (hint) => call('console:restartDash', hint),
     dlRead: () => call('dashlaunch:read'), dlApply: (c) => call('dashlaunch:apply', c),
@@ -56,7 +57,7 @@ contextBridge.exposeInMainWorld('companion', {
   content: { pick: (k) => call('content:pick', k), analyze: (p) => call('content:analyze', p), install: (o) => call('content:install', o) },
   library: {
     get: () => call('library:get'), roots: () => call('library:roots'), setRoots: (o) => call('library:setRoots', o),
-    scan: () => call('library:scan'), cancel: () => call('library:cancel'),
+    scan: () => call('library:scan'), cancel: () => call('library:cancel'), autoScan: () => call('library:autoScan'), onChanged: (f) => on('library:changed', f),
     onItem: (f) => on('library:item', f), onStatus: (f) => on('library:status', f),
   },
   art: { get: (tid, o) => call('art:get', tid, o), variants: (tid) => call('art:variants', tid), variant: (o) => call('art:variant', o), choose: (o) => call('art:choose', o), search: (q) => call('art:search', q), setCustom: (o) => call('art:setCustom', o), preferAurora: (t) => call('art:preferAurora', t), info: (o) => call('game:info', o), syncAurora: (o) => call('aurora:syncCovers', o), onUpdated: (f) => on('art:updated', f), onSync: (f) => on('aurora:coverSync', f) },

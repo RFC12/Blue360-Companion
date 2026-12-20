@@ -303,6 +303,15 @@
     });
   }
 
+  // juegos que aparecen o desaparecen de la consola (la app la revisa sola): aviso y lista al dia
+  api.library.onChanged(async (ch) => {
+    try { items = (await call(api.library.get())).items || []; App.libCache = items; } catch (_) { return; }
+    const nm = (l) => l.slice(0, 3).map((x) => x.name).join(', ') + (l.length > 3 ? ` +${l.length - 3}` : '');
+    if (ch.added.length) App.toast(t('lib.added', { n: ch.added.length, list: nm(ch.added) }));
+    if (ch.removed.length) App.toast(t('lib.removed', { n: ch.removed.length, list: nm(ch.removed) }));
+    const cur = App.state.current;
+    if ((cur === 'games' || cur === 'home') && !document.querySelector('dialog[open]') && (ch.added.length || ch.removed.length)) App.go(cur);
+  });
   App.views.games = async (arg = {}) => {
     try { mode = localStorage.getItem('games.view') || mode; sortBy = localStorage.getItem('games.sort') || sortBy; } catch {}
     App.dropTarget = null;
