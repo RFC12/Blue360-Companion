@@ -674,7 +674,7 @@ async function dirlist(host, consoleDir, opts = {}) {
 /**
  * Descarga un archivo con "getfile": respuesta "203- binary response follows", 4 bytes de longitud (LE) y los datos.
  */
-function getFileRaw(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 1024, port = PORT } = {}) {
+function getFileRaw(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 * 1024, prefix = 0, port = PORT } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect({ host, port });
     let buf = Buffer.alloc(0);
@@ -706,7 +706,8 @@ function getFileRaw(host, consolePath, { timeout = 20000, maxBytes = 64 * 1024 *
           if (buf.length < 4) return;
           need = buf.readUInt32LE(0);
           buf = buf.subarray(4);
-          if (need > maxBytes) return fail(new Error(`${consolePath} es demasiado grande (${need} bytes)`));
+          if (prefix) need = Math.min(need, prefix); // solo el principio del archivo
+          else if (need > maxBytes) return fail(new Error(`${consolePath} es demasiado grande (${need} bytes)`));
           stage = 'data';
         } else {
           if (buf.length < need) return;
