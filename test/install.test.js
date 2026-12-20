@@ -18,7 +18,7 @@ test.before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), '360c-inst-'));
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), '360c-src-'));
   fs.mkdirSync(path.join(root, 'Hdd1', 'XPLAY 500'), { recursive: true });
-  srv = await start(root);
+  for (let i = 0; i < 8 && !srv; i++) { try { srv = await start(root, { port: 41000 + Math.floor(Math.random() * 15000) }); } catch (e) { if (!/EADDRINUSE/.test(e.message)) throw e; } }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), '360c-data-'));
   H = {}; events = [];
   const P = { name: 'prueba', version: '0', dataDir: () => dir, encrypt: (v) => ({ v }), decrypt: (b) => b.v, send: (ch, p) => events.push({ ch, p }), handle: (n, f) => { H[n] = async (...a) => { const r = await f(...a); if (!r.ok) { const e = new Error(r.error); e.code = r.code; throw e; } return r.data; }; } };
@@ -75,6 +75,24 @@ test('carpeta XEX instalada como GOD (opcion xexAsGod); un RAR con un xex sin Ti
   assert.ok(fs.existsSync(path.join(base, '11223344')), `GOD creado: ${JSON.stringify(r.destinations)}`);
   assert.strictEqual(r.installed[0].type, 'xex→god');
   assert.ok(!fs.existsSync(path.join(root, 'Hdd1', 'XPLAY 500', 'Mi Juego')), 'no se copia ademas como XEX');
+});
+
+test('un juego XEX que ya esta en la consola pasa a GOD y su carpeta XEX se borra', async () => {
+  const old = path.join(root, 'Hdd1', 'XPLAY 500', 'Juego Viejo');
+  fs.mkdirSync(path.join(old, 'media'), { recursive: true });
+  const xex = xexWithTitle(0x4D530919, 0x2000);
+  fs.writeFileSync(path.join(old, 'default.xex'), xex);
+  fs.writeFileSync(path.join(old, 'media', 'nivel.bin'), Buffer.alloc(500000, 7));
+  await H['library:scan']();
+  const check = await H['library:toGodCheck']();
+  const item = check.find((c) => /Juego Viejo/.test(c.path));
+  assert.ok(item && !item.reason, `se puede pasar: ${JSON.stringify(item)}`);
+  const r = await H['library:toGod']({ paths: [item.path] });
+  assert.ok(r.results[0].ok, JSON.stringify(r.results));
+  assert.ok(fs.existsSync(path.join(root, 'Hdd1', 'Content', '0000000000000000', '4D530919', '00007000', '11223344')), 'GOD en Content');
+  assert.ok(!fs.existsSync(old), 'la carpeta XEX se borro');
+  const lib = await H['library:get']();
+  assert.ok(!lib.items.some((x) => /Juego Viejo/.test(x.path)), 'fuera de la biblioteca (el GOD entra en el siguiente escaneo)');
 });
 
 test('los discos de la consola salen del FTP (sin xbdm, sin espacio)', async () => {

@@ -211,8 +211,55 @@
       { icon: 'folder', label: t('games.openFolder'), run: () => App.go('files', { path: g.dir }) },
       { icon: 'pkg', label: t('games.addTu'), run: () => App.go('install', { hint: g.titleId }) },
       g.titleId ? { icon: 'image', label: t('cov.change'), run: () => changeCover(g) } : null,
+      g.kind === 'xex' && !isApp(g) ? { icon: 'sync', label: t('god.one'), run: () => App.toGodSheet([g.path]) } : null,
     ].filter(Boolean));
   }
+
+  /**
+   * Pasar juegos XEX de la consola a GOD: se elige cuales (los que no se pueden, con el motivo), se avisa de que la
+   * carpeta XEX se borra cuando el GOD ya esta comprobado, y la biblioteca y Aurora se actualizan solas.
+   */
+  App.toGodSheet = async (preselect = null) => {
+    let list = [];
+    try { list = await call(api.library.toGodCheck()); } catch (err) { App.toast(err.message, true); return; }
+    if (!list.length) { App.toast(t('god.none')); return; }
+    const chosen = new Set((preselect || []).filter((p) => list.some((x) => x.path === p && !x.reason)));
+    App.sheet((close) => {
+      const del = h('input', { type: 'checkbox', checked: true });
+      const go = h('button', { class: 'btn primary big' }, icon('sync'), t('god.go', { n: chosen.size }));
+      const refresh = () => { go.disabled = !chosen.size; go.replaceChildren(icon('sync'), t('god.go', { n: chosen.size })); };
+      const rows = list.sort((a, b) => (a.reason ? 1 : 0) - (b.reason ? 1 : 0) || String(a.name).localeCompare(String(b.name))).map((x) => {
+        const cb = h('input', { type: 'checkbox', checked: chosen.has(x.path), disabled: !!x.reason });
+        cb.addEventListener('change', () => { if (cb.checked) chosen.add(x.path); else chosen.delete(x.path); refresh(); });
+        return h('label', { class: 'lp-row' + (x.reason ? '' : ' good') },
+          h('span', { class: 'lp-check' }, cb),
+          h('span', { class: 'lp-name' }, icon('xex'), h('span', {}, x.name || x.path), x.titleId ? h('small', { class: 'mono muted' }, x.titleId) : null),
+          h('small', { class: x.reason ? 'muted' : 'ok' }, x.reason || ''));
+      });
+      const all = h('button', { class: 'btn ghost', onclick: () => { list.filter((x) => !x.reason).forEach((x) => chosen.add(x.path)); rows.forEach((r) => { const c = r.querySelector('input'); if (!c.disabled) c.checked = true; }); refresh(); } }, t('god.all'));
+      go.addEventListener('click', async () => {
+        if (del.checked && !(await App.confirm(t('god.confirmT'), t('god.confirmB', { n: chosen.size }), t('god.go', { n: chosen.size }), { danger: true }))) return;
+        close();
+        try {
+          const r = await call(api.library.toGod({ paths: [...chosen], deleteOld: del.checked }));
+          const ok = r.results.filter((x) => x.ok);
+          const bad = r.results.filter((x) => !x.ok);
+          App.sheet((c2) => h('div', {}, h('h3', {}, t('god.doneT', { n: ok.length })),
+            ok.map((x) => h('div', { class: 'callout good' }, icon('ok'), h('div', {}, h('b', {}, x.name), h('p', { class: 'mono muted small' }, x.dest), x.removed ? h('p', { class: 'small' }, t('god.freed', { size: App.size(x.size) })) : null))),
+            bad.map((x) => h('div', { class: 'callout warn' }, icon('warn'), h('div', {}, h('b', {}, x.path.split('/').slice(-2, -1)[0]), h('p', { class: 'small' }, x.reason)))),
+            h('p', { class: 'muted small' }, t('god.aurora')),
+            h('div', { class: 'toolbar' }, h('button', { class: 'btn primary', onclick: () => { c2(); App.go('games'); } }, t('common.ok')))));
+        } catch (err) { if (!/cancelad/i.test(err.message)) App.toast(err.message, true); }
+      });
+      refresh();
+      return h('div', { class: 'lp' },
+        h('div', { class: 'lp-head' }, h('h3', {}, t('god.title')), h('p', { class: 'muted small' }, t('god.sub'))),
+        h('div', { class: 'toolbar' }, all),
+        h('div', { class: 'lp-list' }, rows),
+        h('label', { class: 'callout info xex-god' }, del, h('div', {}, h('b', {}, t('god.delT')), h('p', { class: 'small' }, t('god.delSub')))),
+        h('div', { class: 'lp-foot' }, h('span'), h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost', onclick: close }, t('common.cancel')), go)));
+    });
+  };
 
   /** Elegir carátula (XboxUnity, buscador o imagen propia), guardarla en la app y ponerla en Aurora. */
   async function changeCover(g) {
@@ -251,6 +298,7 @@
             h('button', { class: 'btn primary', onclick: () => { close(); launch(g); } }, icon('play'), t('games.launch')),
             h('button', { class: 'btn', onclick: () => { close(); App.go('files', { path: g.dir }); } }, icon('folder'), t('games.openFolder')),
             h('button', { class: 'btn', onclick: () => { close(); App.go('install', { hint: g.titleId }); } }, icon('pkg'), t('games.addTu')),
+            g.kind === 'xex' && !isApp(g) ? h('button', { class: 'btn', onclick: () => { close(); App.toGodSheet([g.path]); } }, icon('sync'), t('god.one')) : null,
             g.titleId ? h('button', { class: 'btn', onclick: () => { close(); setTimeout(() => changeCover(g), 120); } }, icon('image'), t('cov.change')) : null,
             g.titleId ? h('button', { class: 'btn ghost', onclick: () => api.app.open('https://xboxunity.net/') }, icon('link'), 'XboxUnity') : null,
             h('span', { class: 'grow' }),
@@ -352,7 +400,8 @@
 
     const head = App.pageHead(t('games.title'), items.length ? t('games.count', { n: items.length }) : t('games.sub'),
         h('div', { class: 'search' }, icon('search'), search), seg, sortSel,
-        h('button', { class: 'btn ghost', onclick: rootsSheet }, icon('folder'), t('games.roots')), scanBtn);
+        h('button', { class: 'btn ghost', onclick: rootsSheet }, icon('folder'), t('games.roots')),
+        h('button', { class: 'btn ghost', onclick: () => App.toGodSheet() }, icon('sync'), t('god.tool')), scanBtn);
     playBox = h('div', { class: 'now-playing', hidden: true });
     clearInterval(pollTimer);
     pollTimer = setInterval(() => { if (!playBox.isConnected) { clearInterval(pollTimer); return; } if (!document.hidden) refreshPlaying(); }, 10000);
