@@ -15,7 +15,7 @@ Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Bl
 
 ### Optimizar todos mis juegos
 - En *FPS*: un botón revisa toda la biblioteca y, en cada juego con parches de Xenia para tu versión exacta, deja puestos los que le quitan trabajo a la consola (desenfoques, destellos, oclusión ambiental, profundidad de campo, sombras) y los probados en consola real, para que se apliquen al abrir el juego desde la app. Nunca pone los arriesgados (desbloquear FPS, 60 FPS, más resolución, más memoria de texturas, filtrado 16x). Tus elecciones manuales no se tocan, y cada juego optimizado se puede deshacer.
-- En tu biblioteca: 10 juegos optimizados (Gears of War, Gears of War: Judgment, Red Dead Redemption, Batman: Arkham City, Bulletstorm, Forza Horizon 2, Halo 3, Halo 4, Halo: Reach, Army of Two: TFD). Assassin's Creed Rogue, Prototype, Call of Duty Black Ops I y II, Castlevania: Lords of Shadow 2 y los Crash no tienen parches de Xenia: para esos no hay nada que aplicar.
+- Probado en tu consola: en tu biblioteca hay 10 juegos con parches que aligeran (Gears of War, Gears of War: Judgment, Red Dead Redemption, Batman: Arkham City, Bulletstorm, Forza Horizon 2, Halo 3, Halo 4, Halo: Reach, Army of Two: TFD); se aplican cuando pulses el botón. Assassin's Creed Rogue, Prototype, Call of Duty Black Ops I y II, Castlevania: Lords of Shadow 2 y los Crash no tienen parches de Xenia: para esos no hay nada que aplicar.
 - Una guía honesta de qué ayuda al rendimiento en una consola real: 30 FPS estables antes que 60 que bajan, jugar desde el disco interno y no desde un USB, y solo los plugins de DashLaunch que uses.
 
 ### La app pesa menos mientras juegas
