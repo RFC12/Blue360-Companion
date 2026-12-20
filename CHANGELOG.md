@@ -2,6 +2,28 @@
 
 Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
 
+## 360 Companion 2.14.0
+
+### Instalar de verdad, desde el teléfono o el PC
+- **Archivos del teléfono:** en Android, *Instalar* abre un explorador propio (Descargas, almacenamiento interno, tarjeta SD) para elegir juegos, RAR, ISO o carpetas. La primera vez pide «Acceso a todos los archivos». Antes, en Android los botones de elegir no hacían nada.
+- **RAR:** en partes (`.part1.rar`, `.r00`…) y con contraseña. La app dice qué trae dentro, pide la contraseña y la comprueba antes de empezar, extrae (en un hilo aparte, sin congelar la app), instala lo que encuentra y borra lo extraído.
+- **ISO de Xbox 360 → GOD** mientras se sube: sin crear archivos intermedios. Admite ISO completas (XGD1, XGD2, XGD3) y extraídas. Basado en iso2god-rs (MIT).
+- **XEX → GOD al instalar:** una opción convierte las carpetas con `default.xex` (también las que vienen en un RAR) a GOD mientras se suben, sin copias. Las que no se pueden (archivos de más de 4 GB, xex sin TitleID) se instalan como XEX y la app lo dice.
+- **Discos de la consola con su espacio:** el disco duro y los USB que tenga conectados, con lo que queda libre, actualizados solos mientras la pantalla está abierta. Si no cabe, no empieza.
+- Cada juego dice si **ya lo tienes** en la consola, y cada Title Update o DLC si **tienes el juego base**.
+- La carpeta de juegos XEX por defecto es la que ya usas (en tu consola, `XPLAY 500`), y los nombres se ajustan a lo que admite el disco de la Xbox (42 caracteres).
+
+### Pasar tus juegos XEX a GOD
+- En *Juegos › XEX → GOD* (o en la ficha de cada juego): eliges cuáles; la app copia cada carpeta a este equipo, la convierte a GOD mientras vuelve a la consola, comprueba que el GOD quedó entero y **solo entonces borra la carpeta XEX**, para no ocupar el doble. La biblioteca se actualiza y Aurora se vuelve a abrir para encontrar el GOD; la entrada vieja se quita sola.
+- No deja convertir apps, paneles, homebrew sin TitleID ni carpetas con otros juegos dentro.
+
+### Aurora y la biblioteca
+- Juegos guardados en una carpeta con forma de TitleID (como tu `XPLAY 500\00007000`, el Resident Evil HD Remaster) ya salen en la biblioteca.
+- La reparación de Aurora arregla los juegos que aparecen con un nombre sin sentido («00007000», un TitleID, «default»): les pone su nombre oficial.
+
+### Buscador sin trabas
+- Escribir o borrar deprisa en el buscador de la biblioteca o del inicio ya no traba la app en el teléfono: se espera a que pares de escribir y se reutilizan las tarjetas.
+
 ## 360 Companion 2.13.0
 
 ### Juegos con parches, siempre reconocidos

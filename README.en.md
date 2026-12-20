@@ -61,6 +61,6 @@ More: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md) · [CONTRIBUTING.md
 
 ## Credits
 
-Blue360 (sebastian09781, MIT) and BT360 (Tupapa2712); XboxUnity; Xenia Canary game patches and their authors; XenonFPS (Pooka, MIT); StonedModder's Aurora trainer pack; Catppuccin for Aurora, aurora-skins, AuroraScripts, AuroraLocalCoopFilters, Orbit; libmspack LZX (LGPL-2.1, `src/core/lzx.js`); basic-ftp, fflate, hash-wasm, smol-toml, sql.js, Electron, Capacitor and the Selawik font. Community notification plugins and layouts keep their authors' credits (`data/packs/CREDITOS.md`).
+Blue360 (sebastian09781, MIT) and BT360 (Tupapa2712); XboxUnity; Xenia Canary game patches and their authors; XenonFPS (Pooka, MIT); StonedModder's Aurora trainer pack; Catppuccin for Aurora, aurora-skins, AuroraScripts, AuroraLocalCoopFilters, Orbit; libmspack LZX (LGPL-2.1, `src/core/lzx.js`); iso2god-rs (Ilia Pozdnyakov, MIT, ISO → GOD; `data/god-empty-live.bin`); node-unrar-js (MIT, RARLAB UnRAR in WebAssembly); basic-ftp, fflate, hash-wasm, smol-toml, sql.js, Electron, Capacitor and the Selawik font. Community notification plugins and layouts keep their authors' credits (`data/packs/CREDITOS.md`).
 
 Independent project, not affiliated with Microsoft. Xbox and Xbox 360 are trademarks of Microsoft.

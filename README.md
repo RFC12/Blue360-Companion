@@ -166,6 +166,7 @@ xvfb-run npm run e2e       # la app Electron real de punta a punta, con capturas
 - Descompresión LZX: adaptación de lzxd de [libmspack](https://github.com/kyz/libmspack) (Stuart Caie, LGPL 2.1; `src/core/lzx.js` conserva esa licencia). [hash-wasm](https://github.com/Daninet/hash-wasm) (MIT) y [smol-toml](https://github.com/squirrelchat/smol-toml) (BSD-3-Clause).
 - [XenonFPS](https://github.com/pookatv/XenonFPS) de Pooka (MIT): medición de FPS en la consola. Se descarga de su repositorio, no se incluye.
 - Trainers: [Aurora JTAG/RGH Trainer Pack](https://github.com/StonedModder/Aurora-JTAG-RGH-Trainer-Pack-Repository) de StonedModder y los autores de cada trainer. Se descargan de su repositorio, no se incluyen.
+- ISO → GOD: adaptación de [iso2god-rs](https://github.com/iliazeus/iso2god-rs) de Ilia Pozdnyakov (MIT); `data/god-empty-live.bin` viene de ese proyecto. RAR: [node-unrar-js](https://github.com/YuJianrong/node-unrar.js) (MIT, UnRAR de RARLAB compilado a WebAssembly; licencia de UnRAR: el código no se usa para crear RAR).
 - [basic-ftp](https://github.com/patrickjuchli/basic-ftp) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT), [Electron](https://www.electronjs.org/) (MIT) y la fuente [Selawik](https://github.com/microsoft/Selawik) (OFL 1.1).
 - Proyecto independiente, sin relación con Microsoft. Xbox y Xbox 360 son marcas de Microsoft.
 
