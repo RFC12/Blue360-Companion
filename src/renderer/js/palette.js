@@ -70,13 +70,15 @@
         ...(ac.length ? [section(t('pal.actions')), ...ac.map((r, i) => node(r, gm.length + i))] : []));
       mark();
     };
-    const mark = () => list.querySelectorAll('.pal-row').forEach((el, i) => { el.classList.toggle('on', i === sel); el.setAttribute('aria-selected', String(i === sel)); if (i === sel) el.scrollIntoView({ block: 'nearest' }); });
+    const mark = (scroll) => list.querySelectorAll('.pal-row').forEach((el, i) => { el.classList.toggle('on', i === sel); el.setAttribute('aria-selected', String(i === sel)); if (i === sel && scroll) el.scrollIntoView({ block: 'nearest' }); });
     list.addEventListener('mousedown', (e) => e.preventDefault()); // elegir con el raton sin perder el foco
-    input.addEventListener('input', paint);
+    // se pinta cuando paras de escribir (borrar rapido en el movil ya no traba el cuadro)
+    let pTimer = 0;
+    input.addEventListener('input', () => { clearTimeout(pTimer); pTimer = setTimeout(paint, App.isAndroid ? 120 : 40); });
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown') { sel = Math.min(rows.length - 1, sel + 1); mark(); e.preventDefault(); }
-      else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); mark(); e.preventDefault(); }
-      else if (e.key === 'Enter') { choose(rows[sel]); e.preventDefault(); }
+      if (e.key === 'ArrowDown') { sel = Math.min(rows.length - 1, sel + 1); mark(true); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); mark(true); e.preventDefault(); }
+      else if (e.key === 'Enter') { clearTimeout(pTimer); paint(); choose(rows[sel]); e.preventDefault(); }
       else if (e.key === 'Escape') { if (input.value) { input.value = ''; paint(); } else onDone(); }
     });
     input.addEventListener('blur', () => setTimeout(() => { if (!suggest && !wrap.contains(document.activeElement)) list.hidden = true; }, 150));

@@ -956,6 +956,7 @@ async function applyAuroraPending({ force = false } = {}) {
         n++;
       }
       if (c.type === 'setScanDepth') { sdb.run('update ScanPaths set Depth = ? where Id = ?', [c.depth, c.id]); n++; }
+      if (c.type === 'setTitleName' && c.name) { cdb.run('update ContentItems set TitleName = ? where Id = ?', [String(c.name).slice(0, 120), Number(c.id)]); n++; }
       if (c.type === 'removeScanPath') { sdb.run('delete from ScanPaths where Id = ?', [c.id]); n++; }
       if (c.type === 'setTu') {
         const ids = auroraDb.rows(cdb, 'select Id from TitleUpdates where TitleId = ?', [auroraDb.intTid(c.titleId)]).map((r) => r.Id);
@@ -1035,12 +1036,24 @@ async function analyzeAurora() {
   const byId = new Map(items.map((i) => [i.Id, i]));
   const duplicates = auroraDb.duplicates(items, { isApp: (it) => APP_RE.test(ftpOf(it)) || RISKY_TOOL.test(ftpOf(it)) || /^FFFF/i.test(auroraDb.hexTid(it.TitleId)) })
     .map((g) => ({ ...g, items: g.items.map((x) => ({ ...x, ftpPath: ftpOf(byId.get(x.id)), keep: x.id === g.keep })) }));
+  // juegos que Aurora muestra con un nombre que no dice nada (la carpeta "00007000", un TitleID, "default"...)
+  const badNames = [];
+  for (const it of items) {
+    const nm = String(it.TitleName || '').trim();
+    const folderName = String(it.Directory || '').replace(/\\+$/, '').split('\\').pop();
+    if (!auroraDb.badTitleName(nm, folderName)) continue;
+    const tid = auroraDb.hexTid(it.TitleId);
+    const lib = libItems.find((g) => g.path.toLowerCase() === itemPath(it));
+    let good = (lib && lib.officialName) || null;
+    if (!good && tid && !/^(FFFF|0000)/.test(tid)) good = await art.titleName(tid).catch(() => null);
+    if (good && !auroraDb.badTitleName(good, '')) badNames.push({ id: it.Id, titleId: tid, from: nm, to: good, path: ftpOf(it) });
+  }
   function pick(g) { return { name: g.officialName || g.name, titleId: g.titleId, path: g.path, kind: g.kind, app: APP_RE.test(g.path || '') || /^(FFFF011D|FFFE07D1)$/i.test(g.titleId || ''), risky: RISKY_TOOL.test(`${g.path} ${g.name}`) }; }
   function suggestRoot(p) { const parts = p.split('/').filter(Boolean); return parts.length > 2 ? `\\${parts[1]}` : null; }
   return {
     fresh, dir,
     scanPaths: scanPaths.map((x) => ({ id: x.Id, path: x.Path, depth: x.Depth, count: items.filter((i) => i.ScanPathId === x.Id).length })),
-    total: items.length, orphans, missing, blockers: [...blockers.values()], duplicates, dupMoved: loadSettings().auroraDupMoved || [], pending: pendingAurora(),
+    total: items.length, orphans, missing, blockers: [...blockers.values()], duplicates, badNames, dupMoved: loadSettings().auroraDupMoved || [], pending: pendingAurora(),
   };
 }
 handle('aurora:analyze', () => analyzeAurora());
@@ -1085,6 +1098,14 @@ async function repairAurora({ includeApps = false } = {}) {
   // las entradas que apuntaban a esos accesos, y las huerfanas
   const orphanIds = a.orphans.map((o) => o.id);
   if (orphanIds.length) { queueAurora({ type: 'deleteItems', ids: orphanIds }); done.queued++; }
+  // nombres sin sentido ("00007000"): se pone el nombre oficial del juego
+  done.renamed = [];
+  for (const b of a.badNames || []) {
+    if (pendingAurora().some((c) => c.type === 'setTitleName' && c.id === b.id)) continue;
+    queueAurora({ type: 'setTitleName', id: b.id, name: b.to }); done.queued++;
+    done.renamed.push(b);
+    ftp.log(`aurora: ${b.path} se veia como "${b.from}"; se llamara "${b.to}"`);
+  }
   const roots = new Map();
   for (const m of a.missing) {
     if ((m.app || m.risky) && !includeApps) continue;

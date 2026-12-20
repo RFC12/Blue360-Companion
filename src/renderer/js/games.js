@@ -323,7 +323,15 @@
     const body = h('div', {});
     const scanbar = h('div', { class: 'scanbar' });
     const search = h('input', { type: 'search', placeholder: t('games.search'), value: query });
-    search.addEventListener('input', () => { query = search.value; paint(); App.linkEmit('filter', { cat: filter, q: query }); });
+    // Buscar no rehace la biblioteca a cada tecla (con 200 juegos el movil se quedaba trabado al borrar):
+    // se espera a que pares de escribir y las tarjetas ya hechas se reutilizan.
+    let qTimer = 0;
+    const onQuery = () => {
+      clearTimeout(qTimer);
+      qTimer = setTimeout(() => { if (query === search.value) return; query = search.value; paint(); App.linkEmit('filter', { cat: filter, q: query }); }, App.isAndroid ? 180 : 90);
+    };
+    search.addEventListener('input', onQuery);
+    search.addEventListener('search', onQuery);
     const chips = h('div', { class: 'chips' }, FILTERS.map(([k, label]) => h('button', { class: 'chip' + (filter === k ? ' on' : ''), 'data-cat': k, onclick: (e) => { filter = k; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.currentTarget)); paint(); App.linkEmit('filter', { cat: filter, q: query }); } }, t(label))));
     // lo mismo hecho desde el otro dispositivo (enlace PC <-> movil)
     App.gamesRemote = {
@@ -353,6 +361,7 @@
       h('div', { class: 'toolbar', style: 'margin-bottom:14px' }, chips, h('span', { class: 'grow' }), App.powerBar()),
       scanbar, body);
 
+    const cards = new WeakMap();
     function paint() {
       const list = visible();
       body.textContent = '';
@@ -362,7 +371,15 @@
       }
       if (!list.length) { body.append(h('div', { class: 'empty' }, icon('search'), h('p', {}, t('games.noMatch')))); return; }
       if (mode === 'flow') body.append(App.coverflow(list, { onOpen: openGame }));
-      body.append(h('div', { class: 'shelf' + (mode === 'list' ? ' list' : mode === 'compact' ? ' compact' : '') }, list.map(card)));
+      const shelf = h('div', { class: 'shelf' + (mode === 'list' ? ' list' : mode === 'compact' ? ' compact' : '') });
+      const frag = document.createDocumentFragment();
+      list.forEach((g, i) => {
+        let el = cards.get(g);
+        if (!el) { el = card(g, i); cards.set(g, el); } else el.classList.remove('appear'); // sin animar otra vez
+        frag.append(el);
+      });
+      shelf.append(frag);
+      body.append(shelf);
     }
 
     async function doScan() {

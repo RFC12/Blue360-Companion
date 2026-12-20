@@ -31,6 +31,11 @@ test.before(async () => {
   mk('Hdd1/Aurora 0.7b.2/Data/GameData/x/default.xex', xexWithTitle(0x11111111));
   mk('Hdd1/Cache/default.xex', xexWithTitle(0x22222222));
   mk('Game/.keep', '');
+  // Lo que habia en la consola de Roger: un juego extraido dentro de "00007000" y un GOD sin carpeta de TitleID
+  mk('Hdd1/XPLAY 500/00007000/Default.xex', xexWithTitle(0x43430841));
+  mk('Hdd1/XPLAY 500/00007000/nxeart', Buffer.alloc(10));
+  mk('Hdd1/XPLAY 500/FC24/00007000/EC764352C729B0F0D50D', stfs({ titleId: 0x454109f4, name: 'EA SPORTS FC 24' }));
+  mk('Hdd1/XPLAY 500/FC24/00007000/EC764352C729B0F0D50D.data/Data0000', Buffer.alloc(10));
   srv = await start(root);
   ftp = new XboxFtp();
   await ftp.connect({ host: '127.0.0.1', port: srv.port, user: 'xboxftp', password: 'secreto' });
@@ -103,4 +108,14 @@ test('descarga una carpeta completa al PC', async () => {
   const plan = await ftp.planDownload([{ path: '/Hdd1/Games/Halo 3 (Disco 1)', isDir: true }], dest);
   await ftp.downloadPlan(plan);
   assert.strictEqual(fs.statSync(path.join(dest, 'Halo 3 (Disco 1)', 'media', 'a.bin')).size, 100);
+});
+
+test('encuentra un juego dentro de una carpeta "00007000" y un GOD sin carpeta de TitleID', async () => {
+  const found = await games.scan(ftp, ['/Hdd1']);
+  const re = found.find((g) => g.titleId === '43430841');
+  assert.ok(re, 'el juego extraido en XPLAY 500/00007000 aparece');
+  assert.strictEqual(re.path, '/Hdd1/XPLAY 500/00007000/Default.xex');
+  const fc = found.find((g) => g.titleId === '454109F4');
+  assert.ok(fc && fc.kind === 'god', 'el GOD suelto en FC24/00007000 aparece');
+  assert.strictEqual(found.filter((g) => g.titleId === '545107D1').length, 1, 'sin duplicados');
 });

@@ -153,4 +153,13 @@ function duplicates(items, { isApp = () => false } = {}) {
   return out;
 }
 
-module.exports = { duplicates, gameInfo, titleUpdates, devices, ftpPathOf, layoutGuids, hexTid, intTid, GENRES, rows };
+/** Un nombre de juego que no dice nada: vacio, la carpeta de tipo de contenido o un TitleID, "default"... */
+function badTitleName(name, folder = '') {
+  const n = String(name || '').trim();
+  if (!n) return true;
+  if (/^[0-9A-F]{8}$/i.test(n) || /^[0-9A-F]{16,42}$/i.test(n)) return true;
+  if (/^(default|game|juego|xex|nueva carpeta|new folder|untitled|sin titulo)$/i.test(n)) return true;
+  return false;
+}
+
+module.exports = { badTitleName, duplicates, gameInfo, titleUpdates, devices, ftpPathOf, layoutGuids, hexTid, intTid, GENRES, rows };

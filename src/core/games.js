@@ -89,7 +89,13 @@ async function walk(ftp, dir, depth, ctx) {
       if (/^0{16}$/.test(sub.name)) await contentRoot(ftp, sub.path, ctx);
       continue;
     }
-    if (isTid(sub.name)) { await titleDir(ftp, sub.path, sub.name.toUpperCase(), ctx); continue; }
+    // Una carpeta con nombre de 8 cifras hexadecimales suele ser un TitleID, pero no siempre: un juego extraido
+    // dentro de "00007000" (Aurora lo muestra con ese nombre) o un GOD suelto. Si no tiene tipos de contenido,
+    // se recorre como cualquier otra carpeta.
+    if (isTid(sub.name)) {
+      if (await titleDir(ftp, sub.path, sub.name.toUpperCase(), ctx)) continue;
+      ctx.visited.delete(sub.path.toLowerCase());
+    }
     if (depth + 1 <= MAX_DEPTH) await walk(ftp, sub.path, depth + 1, ctx);
   }
 }
@@ -107,16 +113,22 @@ async function contentRoot(ftp, dir, ctx) {
 
 /** <TitleID>/<tipo>/<paquete>: emite los tipos que son juegos. */
 async function titleDir(ftp, dir, tid, ctx) {
-  if (ctx.visited.has(dir.toLowerCase())) return;
+  if (ctx.visited.has(dir.toLowerCase())) return true;
   ctx.visited.add(dir.toLowerCase());
   if (ctx.onStatus) ctx.onStatus(dir);
   let types = [];
-  try { types = (await ftp.list(dir)).filter((i) => i.isDir && GAME_TYPES[i.name.toUpperCase()]); } catch (_) { return; }
+  let all = [];
+  try { all = await ftp.list(dir); } catch (_) { return true; }
+  types = all.filter((i) => i.isDir && GAME_TYPES[i.name.toUpperCase()]);
+  // sin tipos de contenido y con un default.xex u otras carpetas: no es un TitleID de verdad
+  if (!types.length && all.some((i) => !i.isDir && /\.xex$/i.test(i.name) || (i.isDir && !/^[0-9A-F]{8}$/i.test(i.name)))) return false;
+  if (!types.length && all.some((i) => !i.isDir && isGodName(i.name) && all.some((d) => d.isDir && d.name.toLowerCase() === `${i.name.toLowerCase()}.data`))) return false;
   for (const ty of types) {
     let files = [];
     try { files = (await ftp.list(ty.path)).filter((i) => !i.isDir && !/\.part$/i.test(i.name)); } catch (_) { continue; }
     for (const f of files) await stfsItem(ftp, ty.path, f, { tid, kind: GAME_TYPES[ty.name.toUpperCase()] }, ctx);
   }
+  return true;
 }
 
 async function stfsItem(ftp, dir, f, hint, ctx) {
