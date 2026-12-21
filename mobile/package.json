@@ -1,7 +1,7 @@
 {
   "name": "companion360-android",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.17.0",
   "description": "360 Companion para Android: la misma interfaz y logica que la app de Windows, con Node.js (nodejs-mobile) para el FTP y xbdm de la consola.",
   "scripts": {
     "www": "node scripts/build-www.js",

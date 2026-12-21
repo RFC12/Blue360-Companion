@@ -261,3 +261,12 @@
 .hist-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 .hist-item small { flex-basis: 100%; word-break: break-all; }
 .pill.off svg, .pill.good svg, .pill.warn svg { width: 13px; height: 13px; }
+.np-open { padding: 0; border: 0; background: none; cursor: pointer; display: block; width: 100%; }
+.fm-search { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.fm-search .search { flex: 1; min-width: 0; }
+.fm-find-out { display: grid; gap: 4px; margin-bottom: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; max-height: 50vh; overflow: auto; }
+.fm-find-row { display: grid; grid-template-columns: 22px 1fr auto; grid-template-rows: auto auto; gap: 0 8px; align-items: center; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); padding: 8px 4px; min-height: 44px; cursor: pointer; font: inherit; }
+.fm-find-row svg { width: 18px; height: 18px; grid-row: span 2; }
+.fm-find-row small.mono { grid-column: 2; word-break: break-all; }
+.fm-find-row small:last-child { grid-row: 1; grid-column: 3; }
+.fm-search .search input { min-width: 0; width: 100%; }

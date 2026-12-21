@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('companion', {
     set: (key, value) => call('settings:set', { key, value }),
   },
   discover: { scan: () => call('discover:scan'), onFound: (f) => on('discover:found', f), onProgress: (f) => on('discover:progress', f) },
-  ftp: {
+  ftp: { find: (o) => call('ftp:find', o),
     connect: (o) => call('ftp:connect', o), auto: () => call('ftp:auto'), disconnect: () => call('ftp:disconnect'), list: (d) => call('ftp:list', d),
     log: () => call('ftp:log'), logOpen: () => call('ftp:logOpen'),
   },

@@ -134,7 +134,10 @@
 
     const sel = new Set();
     let anchor = null;
-    const sorted = () => [...items].sort((a, b) => {
+    // buscar: filtra esta carpeta al escribir; «En subcarpetas» busca por toda la carpeta en la consola
+    let q = '';
+    const qn = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const sorted = () => [...items].filter((it) => !q || qn(it.name).includes(qn(q))).sort((a, b) => {
       if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
       const k = sort.key;
       const va = k === 'size' ? a.size || 0 : k === 'date' ? String(a.modified || '') : a.name.toLowerCase();
@@ -239,6 +242,25 @@
       h('button', { class: 'icon-btn', 'aria-label': t('top.refresh'), title: t('top.refresh'), onclick: reload }, icon('refresh')),
       pathbar);
 
+    const findOut = h('div', { class: 'fm-find-out', hidden: true });
+    const searchIn = h('input', { type: 'search', placeholder: t('files.searchPh'), 'aria-label': t('files.searchPh'), autocomplete: 'off', spellcheck: 'false' });
+    let qT = 0;
+    searchIn.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { q = searchIn.value.trim(); findOut.hidden = true; paintRows(); }, 120); });
+    const deepBtn = h('button', { class: 'btn ghost', onclick: async () => {
+      const term = searchIn.value.trim();
+      if (term.length < 2) { App.toast(t('files.searchShort')); return; }
+      deepBtn.disabled = true;
+      findOut.hidden = false;
+      findOut.replaceChildren(h('p', { class: 'muted small' }, t('files.searching', { p: cwd })));
+      try {
+        const r = await call(api.ftp.find({ dir: cwd, q: term }));
+        findOut.replaceChildren(h('div', { class: 'row-head' }, h('b', {}, t('files.found', { n: r.results.length, q: term })), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => { findOut.hidden = true; } }, icon('close'))),
+          ...(r.results.length ? r.results.map((e) => h('button', { class: 'fm-find-row', onclick: () => nav(e.isDir ? e.path : App.parent(e.path)) }, icon(e.isDir ? 'folder' : 'file'), h('span', {}, e.name), h('small', { class: 'mono muted' }, App.parent(e.path)), h('small', { class: 'muted' }, e.isDir ? '' : App.size(e.size))))
+            : [h('p', { class: 'muted small' }, t('files.noneFound'))]),
+          r.truncated ? h('p', { class: 'muted small' }, t('files.truncated')) : null);
+      } catch (err) { findOut.replaceChildren(App.errorBox(err)); } finally { deepBtn.disabled = false; }
+    } }, icon('search'), t('files.searchDeep'));
+    const searchRow = h('div', { class: 'fm-search' }, h('div', { class: 'search' }, icon('search'), searchIn), deepBtn);
     const head = h('div', { class: 'fm-head' });
     const sortBtn = (key, label) => h('button', { onclick: () => { sort = { key, dir: sort.key === key ? -sort.dir : 1 }; paintRows(); } }, label + (sort.key === key ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''));
     const list = h('div', { class: 'fm-list', tabindex: '0' });
@@ -255,7 +277,7 @@
       rowsBox.textContent = '';
       const rows = sorted();
       if (!rows.length) {
-        rowsBox.append(listError ? App.errorBox(listError) : h('div', { class: 'empty' }, icon('folder'), h('p', {}, t('files.empty'))));
+        rowsBox.append(listError ? App.errorBox(listError) : h('div', { class: 'empty' }, icon('folder'), h('p', {}, q ? t('files.noMatch', { q }) : t('files.empty'))));
       }
       rows.forEach((it, i) => {
         const k = kindOf(it);
@@ -337,6 +359,6 @@
 
     return h('div', {},
       App.pageHead(pickMode ? t('files.pickTitle') : t('files.title'), pickMode ? t('files.pickSub') : t('files.sub'), ...actions),
-      h('div', { class: 'fm' }, side, h('div', {}, bar, list, foot)));
+      h('div', { class: 'fm' }, side, h('div', {}, bar, searchRow, findOut, list, foot)));
   };
 })();

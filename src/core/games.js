@@ -50,12 +50,22 @@ async function scan(ftp, roots, { cache = new Map(), onItem, onStatus, cancelled
     items.push(it);
     if (onItem) onItem(it);
   };
-  const ctx = { cache, emit, onStatus, cancelled, visited };
+  const ctx = { cache, emit, onStatus, cancelled, visited, failed: [] };
   for (const root of roots) {
     if (cancelled()) break;
     await walk(ftp, root, 0, ctx);
   }
+  // carpetas que no se pudieron leer (la consola tardo, abriste un juego...): quien guarda conserva lo que habia
+  items.failed = ctx.failed;
   return items;
+}
+
+/** Listar con un reintento: un fallo suelto no puede hacer desaparecer una carpeta entera de juegos. */
+async function listRetry(ftp, dir) {
+  try { return await ftp.list(dir); } catch (e) {
+    await new Promise((r) => setTimeout(r, 700));
+    return ftp.list(dir);
+  }
 }
 
 async function walk(ftp, dir, depth, ctx) {
@@ -64,7 +74,7 @@ async function walk(ftp, dir, depth, ctx) {
   ctx.visited.add(key);
   if (ctx.onStatus) ctx.onStatus(dir);
   let list = [];
-  try { list = await ftp.list(dir); } catch (_) { return; }
+  try { list = await listRetry(ftp, dir); } catch (_) { ctx.failed.push(dir); return; }
   const names = new Set(list.map((i) => i.name.toLowerCase()));
 
   // 1) Juego o app extraida: no se mira dentro
@@ -118,7 +128,7 @@ async function titleDir(ftp, dir, tid, ctx) {
   if (ctx.onStatus) ctx.onStatus(dir);
   let types = [];
   let all = [];
-  try { all = await ftp.list(dir); } catch (_) { return true; }
+  try { all = await listRetry(ftp, dir); } catch (_) { ctx.failed.push(dir); return true; }
   types = all.filter((i) => i.isDir && GAME_TYPES[i.name.toUpperCase()]);
   // sin tipos de contenido y con un default.xex u otras carpetas: no es un TitleID de verdad
   if (!types.length && all.some((i) => !i.isDir && /\.xex$/i.test(i.name) || (i.isDir && !/^[0-9A-F]{8}$/i.test(i.name)))) return false;

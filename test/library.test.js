@@ -137,3 +137,17 @@ test('ordenar: los GOD sueltos van a Content y la carpeta "00007000" toma el nom
   assert.strictEqual(to['/Hdd1/XPLAY 500/00007000'], '/Hdd1/XPLAY 500/Resident Evil');
   assert.strictEqual(m.length, 4, 'lo que ya esta bien no se mueve');
 });
+
+test('una carpeta que no se puede leer (aun reintentando) queda anotada para no perder sus juegos', async () => {
+  let calls = 0;
+  const stub = {
+    list: async (dir) => {
+      if (dir === '/Hdd1') return [{ name: 'XPLAY 500', isDir: true, path: '/Hdd1/XPLAY 500' }];
+      if (dir === '/Hdd1/XPLAY 500') { calls++; throw new Error('timeout'); }
+      return [];
+    },
+  };
+  const found = await games.scan(stub, ['/Hdd1']);
+  assert.strictEqual(calls, 2, 'se reintenta una vez');
+  assert.deepStrictEqual(found.failed, ['/Hdd1/XPLAY 500']);
+});

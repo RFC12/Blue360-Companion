@@ -131,6 +131,25 @@ handle('ftp:connect', async ({ host, port = 21, user, password, remember }) => {
 });
 handle('ftp:disconnect', () => ftp.disconnect());
 handle('ftp:list', (dir) => ftp.list(dir));
+/** Buscar por nombre dentro de una carpeta de la consola y sus subcarpetas (sin entrar en las .data de los GOD). */
+handle('ftp:find', async ({ dir = '/', q = '', max = 300, depth = 6 } = {}) => {
+  const needle = String(q).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (needle.length < 2) return { results: [], truncated: false };
+  const results = []; let truncated = false; const t0 = Date.now();
+  const walk = async (d, lvl) => {
+    if (results.length >= max || Date.now() - t0 > 45000) { truncated = true; return; }
+    let l = [];
+    try { l = await ftp.list(d); } catch (_) { return; }
+    for (const e of l) {
+      const n = e.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (n.includes(needle)) { results.push(e); if (results.length >= max) { truncated = true; return; } }
+    }
+    if (lvl >= depth) return;
+    for (const e of l) if (e.isDir && !/\.data$/i.test(e.name) && !/^(cache\d*|\$systemupdate)$/i.test(e.name)) await walk(e.path, lvl + 1);
+  };
+  await walk(dir, 0);
+  return { results, truncated };
+});
 
 handle('console:status', () => b360.status(ftp));
 handle('plugins:inspect', () => b360.inspectPlugins(ftp));
@@ -865,6 +884,15 @@ async function libraryScan() {
     },
   });
   for (const it of items) delete it._thumb;
+  // lo que estaba en carpetas que no se pudieron leer se conserva (antes se perdian todos los XEX de XPLAY 500)
+  const failed = (items.failed || []).map((d) => `${d.toLowerCase().replace(/\/+$/, '')}/`);
+  if (failed.length) {
+    const have = new Set(items.map((i) => i.path.toLowerCase()));
+    const kept = (l.items || []).filter((i) => !have.has(i.path.toLowerCase()) && failed.some((d) => i.path.toLowerCase().startsWith(d)));
+    items.push(...kept);
+    ftp.log(`biblioteca: ${failed.length} carpetas no se pudieron leer (${failed.slice(0, 3).join(', ')}); se conservan ${kept.length} juegos de antes`);
+  }
+  delete items.failed;
   dropCopies(items);
   // un escaneo vacio con biblioteca guardada casi siempre es la consola desapareciendo a mitad: no se guarda
   if (!items.length && (l.items || []).length && !(await portOpen(ftp.target.host, ftp.target.port || 21, 2000))) {

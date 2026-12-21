@@ -2,6 +2,15 @@
 
 Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
 
+## 2.17.0
+
+- «Jugando ahora» siempre muestra la carátula y abre la ficha del juego, aunque la biblioteca todavía no lo tenga (se busca por TitleID y nombre oficial).
+- El juego abierto vuelve a salir en Inicio en tiempo real.
+- Buscador de Inicio: encuentra tus juegos por su nombre oficial (p. ej. «Assassin's Creed Rogue») y el que estás jugando; ya no llena la lista de coincidencias sueltas.
+- La biblioteca ya no pierde juegos si una carpeta de la consola no responde al analizar (reintento y se conservan los que ya conocía). Esto hacía que los XEX bajaran de golpe.
+- Cifras de Inicio: cada una abre Juegos con su filtro, y los juegos que no son GOD, XEX ni Arcade salen como «otros» para que cuadren con el total.
+- Archivos: buscador que filtra la carpeta al escribir y botón «En subcarpetas» para buscar por toda la consola.
+
 ## 360 Companion 2.16.0
 
 ### Sin juegos repetidos en Aurora

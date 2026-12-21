@@ -48,9 +48,15 @@
     const paint = () => {
       const q = norm(input.value.trim());
       if (!q && !suggest) { list.hidden = true; rows = []; return; }
-      const gm = !q ? [] : games.map((g) => ({ g, s: Math.max(score(g.officialName || g.name, q), score(g.titleId, q) ? 90 : 0) }))
-        .filter((x) => x.s).sort((a, b) => b.s - a.s).slice(0, 7)
-        .map(({ g }) => ({ kind: 'game', g, label: g.officialName || g.name || g.titleId, run: () => App.go('games', { open: g.path }) }));
+      // el juego en marcha tambien (aunque la biblioteca aun no lo tenga), y se busca por nombre oficial y de carpeta
+      const run = App.state.live && App.state.live.running && !App.state.live.running.isDash ? App.state.live.running : null;
+      const pool = run && run.titleId && !games.some((g) => (g.titleId || '').toUpperCase() === String(run.titleId).toUpperCase())
+        ? [...games, App.runningGame(run)] : games;
+      let gm0 = !q ? [] : pool.map((g) => ({ g, s: Math.max(score(g.officialName || g.name, q), score(g.name, q), score(g.titleId, q) ? 90 : 0) })).filter((x) => x.s);
+      // letras sueltas en orden solo si no hay nada mejor (antes «assas» sacaba «Spyglass»)
+      if (gm0.some((x) => x.s >= 60)) gm0 = gm0.filter((x) => x.s >= 60);
+      const gm = gm0.sort((a, b) => b.s - a.s).slice(0, 7)
+        .map(({ g }) => ({ kind: 'game', g, label: g.officialName || g.name || g.titleId, run: () => App.go('games', { open: g.path, game: g }) }));
       const ac = (!q ? ACTIONS().slice(0, 8) : ACTIONS().map((a) => ({ ...a, s: Math.max(score(a.label, q), score(a.keys, q)) })).filter((a) => a.s).sort((a, b) => b.s - a.s).slice(0, 5))
         .map((a) => ({ kind: 'action', ...a }));
       rows = [...gm, ...ac];

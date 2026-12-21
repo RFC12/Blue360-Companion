@@ -136,13 +136,14 @@
     playBox.textContent = '';
     if (!playing || playing.isDash || !playing.path) { playBox.hidden = true; return; }
     playBox.hidden = false;
-    const g = findGame(playing);
-    const cover = g ? App.coverEl(g) : h('div', { class: 'np-blank' }, icon('pad'));
+    // si la biblioteca aun no lo tiene, igual: caratula y ficha por su TitleID
+    const g = findGame(playing) || (playing.titleId && App.runningGame ? App.runningGame(playing) : null);
+    const cover = g ? h('button', { class: 'np-open', 'aria-label': t('home3.open'), onclick: () => openGame(g) }, App.coverEl(g)) : h('div', { class: 'np-blank' }, icon('pad'));
     playBox.append(
       h('div', { class: 'np-cover' }, cover),
       h('div', { class: 'np-text' },
         h('span', { class: 'np-live' }, h('i'), t('play.now')),
-        h('strong', {}, nameOf(playing)),
+        (() => { const el = h('strong', {}, nameOf(playing)); if (!findGame(playing) && playing.titleId) call(api.art.name(playing.titleId)).then((n) => { if (n) { el.textContent = n; if (g) g.officialName = n; } }).catch(() => {}); return el; })(),
         h('span', { class: 'muted mono' }, playing.titleId ? `${playing.titleId} · ${playing.path}` : playing.path),
         App.achChip && App.achChip()),
       h('div', { class: 'np-actions' },
@@ -495,7 +496,11 @@
 
     paint();
     if (arg && arg.scan) setTimeout(doScan, 50);
-    if (arg && arg.open) { const g = items.find((x) => x.path === arg.open); if (g) setTimeout(() => openGame(g), 60); }
+    if (arg && arg.open) {
+      const g = items.find((x) => x.path === arg.open) || items.find((x) => x.path.toLowerCase() === String(arg.open).toLowerCase())
+        || (arg.game && arg.game.titleId ? items.find((x) => (x.titleId || '').toUpperCase() === arg.game.titleId.toUpperCase()) : null) || arg.game || null;
+      if (g) setTimeout(() => openGame(g), 60);
+    }
     return root;
   };
 })();

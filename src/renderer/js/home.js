@@ -46,6 +46,13 @@
    * Destacado del inicio: el juego en marcha o, si no hay, va cambiando entre juegos de tu biblioteca con su resumen,
    * generos, ano y nota de la critica (Wikidata / Wikipedia; se guardan en el equipo).
    */
+  /** El juego que corre en la consola como un juego de la biblioteca (aunque aun no este en ella). */
+  App.runningGame = (r) => {
+    const parts = String(r.path || '').split('/').filter(Boolean);
+    const isPkg = /\/0000[0-9A-F]000\//i.test(r.path || '') || !/\.xex$/i.test(r.path || '');
+    const folder = isPkg ? null : parts[parts.length - 2];
+    return { path: r.path || '', titleId: String(r.titleId || '').toUpperCase(), name: folder || r.titleId, kind: isPkg ? (/000D0000/i.test(r.path || '') ? 'xbla' : 'god') : 'xex', running: true };
+  };
   App.spotlight = (games, playing) => {
     const spot = h('div', { class: 'home-spot' });
     if (!games.length && !playing) return spot;
@@ -69,7 +76,7 @@
         if (my !== token) return;
         const title = g.officialName || g.name || g.titleId;
         coverBox.replaceChildren(App.coverEl(g));
-        coverBox.onclick = () => App.go('games', { open: g.path });
+        coverBox.onclick = () => App.go('games', { open: g.path, game: g });
         coverBox.setAttribute('aria-label', title);
         kicker.textContent = isPlaying ? t('play.now') : t('home3.featured');
         name.textContent = title;
@@ -77,7 +84,7 @@
         summary.textContent = '';
         summary.classList.add('loading');
         openBtn.replaceChildren(icon(isPlaying ? 'chart' : 'play'), t('home3.open'));
-        openBtn.onclick = () => App.go('games', { open: g.path });
+        openBtn.onclick = () => App.go('games', { open: g.path, game: g });
         spot.classList.remove('swap');
         if (App.perfTier !== 'low') App.art(g.titleId).then((a) => { if (my === token && a && a.cover) blurBg(bg, a.cover); }).catch(() => {});
         App.call(App.api.art.info({ titleId: g.titleId })).then((info) => {
@@ -115,7 +122,7 @@
     const r = e.detail.running;
     let pick = r ? (games.find((g) => g.path.toLowerCase() === String(r.path || '').toLowerCase()) || games.find((g) => (g.titleId || '').toUpperCase() === String(r.titleId || '').toUpperCase()) || null) : null;
     // un juego que la biblioteca aun no tiene: se muestra igual, con los datos de Aurora por su TitleID
-    if (r && !pick && r.titleId) pick = { path: r.path || '', titleId: r.titleId, name: (r.path || '').split('/').slice(-2, -1)[0] || r.titleId, kind: /\.xex$/i.test(r.path || '') ? 'xex' : 'god' };
+    if (r && !pick && r.titleId) pick = App.runningGame(r);
     old.replaceWith(App.spotlight(games, pick));
   });
   App.views.home = async () => {
@@ -129,7 +136,10 @@
     const conn = App.state.conn || {};
 
     const playing = App.state.live && App.state.live.running && !App.state.live.running.isDash ? App.state.live.running : null;
-    const pick = playing ? (games.find((g) => (g.titleId || '').toUpperCase() === String(playing.titleId || '').toUpperCase()) || null) : null;
+    // el juego abierto va siempre al destacado, aunque la biblioteca aun no lo tenga (sale con su caratula por TitleID)
+    const pick = playing ? (games.find((g) => g.path.toLowerCase() === String(playing.path || '').toLowerCase())
+      || games.find((g) => (g.titleId || '').toUpperCase() === String(playing.titleId || '').toUpperCase())
+      || (playing.titleId ? App.runningGame(playing) : null)) : null;
 
     const dot = (on, label, id) => h('span', { class: 'hs' + (on ? ' on' : ''), id }, h('i'), label);
     const status = h('div', { class: 'home-status' },
