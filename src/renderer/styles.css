@@ -1745,3 +1745,17 @@ html.perf-low .home-spot .spot-cover, html.perf-low .home-spot .spot-copy { tran
 .aur > .card, .tus > .card { padding: 16px 18px; }
 .aur > .card > h3, .tus > .card > h3 { margin: 0 0 4px; }
 .aur > .callout { margin: 0; }
+
+/* ---------- Español latino ---------- */
+.lat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.lat-card { padding: 16px 18px; display: grid; gap: 10px; }
+.lat-card header { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+.lat-card h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.lat-card p { margin: 0; line-height: 1.45; }
+.lat-card .badge { flex: none; }
+.lat-card .badge.lat-on { background: var(--accent); color: #fff; }
+.lat-card .link-btn { justify-self: start; }
+.lat-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.lat-warn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lat-warn svg { width: 18px; height: 18px; flex: none; }
+.lat-note { margin-top: 18px; max-width: 70ch; }

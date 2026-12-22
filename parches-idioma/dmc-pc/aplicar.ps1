@@ -66,7 +66,7 @@ foreach ($a in $textos.PSObject.Properties) {
 }
 
 # 3) Los textos españoles se muestran en el idioma base (INT), que es el que trae las fuentes del juego
-foreach ($de in Get-ChildItem -LiteralPath $dg -Recurse -File -Filter *.esn) {
+foreach ($de in Get-ChildItem -LiteralPath $dg -Recurse -File -Filter *.esn | Where-Object { $_.Directory.Name -eq 'ESN' }) {
   $a = Join-Path $de.Directory.Parent.FullName "INT\$($de.BaseName).int"
   if (!(Test-Path -LiteralPath $a)) { continue }
   Guardar $a $a.Substring($dg.Length + 1)

@@ -148,9 +148,15 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'companion-'));
   fs.mkdirSync(path.join(userData, 'arte'), { recursive: true });
   for (const f of fs.readdirSync(ART)) fs.copyFileSync(path.join(ART, f), path.join(userData, 'arte', f));
+  // Steam de mentira para la seccion de español latino
+  const steamDir = fs.mkdtempSync(path.join(os.tmpdir(), '360c-steam-'));
+  for (const [id, name, lang, file, txt] of [[209000, 'Batman Arkham Origins', 'spanish', 'SinglePlayer/BMGame/Config/BmEngine.ini', '[Engine.Engine]\r\nLanguage=Esn\r\n'], [202970, 'Call of Duty Black Ops II', 'english', 'sound/zmb_common.all.sabs', 'x']]) {
+    const f = path.join(steamDir, 'steamapps', 'common', name, file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, txt);
+    fs.writeFileSync(path.join(steamDir, 'steamapps', `appmanifest_${id}.acf`), `"AppState"\n{\n"appid" "${id}"\n"name" "${name}"\n"installdir" "${name}"\n"UserConfig"\n{\n"language" "${lang}"\n}\n}`);
+  }
   const app = await electron.launch({
     args: [path.resolve(__dirname, '..'), `--user-data-dir=${userData}`, '--no-sandbox', '--disable-gpu', '--password-store=basic'],
-    env: { ...process.env, COMPANION_E2E: '1', COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, COMPANION_PATCHES_URL: `http://127.0.0.1:${rpcSrv.address().port}/pt`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
+    env: { ...process.env, COMPANION_E2E: '1', COMPANION_STEAM_DIR: steamDir, COMPANION_OPENRPC_URL: `http://127.0.0.1:${rpcSrv.address().port}/OpenRPC.xex`, COMPANION_TRAINERS_URL: `http://127.0.0.1:${rpcSrv.address().port}/tr`, COMPANION_PATCHES_URL: `http://127.0.0.1:${rpcSrv.address().port}/pt`, BLUE360_XBDM_PORT: String(xbdm.address().port) },
   });
   const win = await app.firstWindow();
   await win.setViewportSize({ width: 1360, height: 860 }).catch(() => {});
@@ -299,6 +305,13 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await go('blue360', 'plugins');
   await win.waitForSelector('.memmap', { timeout: 10000 });
   await shot('blue360.png');
+  // español latino: un Steam de mentira con dos juegos
+  await go('latino');
+  await win.waitForSelector('.lat-card[data-id="arkham-origins"] .btn.primary');
+  await shot('latino.png');
+  await win.click('.lat-card[data-id="arkham-origins"] .btn.primary');
+  await win.waitForSelector('.lat-card[data-id="arkham-origins"] .lat-on');
+  await shot('latino-activado.png');
   await go('store');
   await win.waitForSelector('.store-grid .item', { timeout: 15000 });
   await shot('tienda.png');

@@ -10,6 +10,10 @@ const on = (ch, fn) => {
 };
 
 contextBridge.exposeInMainWorld('companion', {
+  latino: {
+    list: () => call('latino:list'), configure: (id) => call('latino:configure', id), launch: (id) => call('latino:launch', id), undo: (id) => call('latino:undo', id), properties: (id) => call('latino:properties', id),
+    pick: (kind) => call('latino:pick', kind), install: (o) => call('latino:install', o), onProgress: (fn) => on('latino', fn),
+  },
   settings: {
     get: () => call('settings:get'), lang: (l) => call('settings:lang', l), forget: (h) => call('settings:forget', h),
     set: (key, value) => call('settings:set', { key, value }),

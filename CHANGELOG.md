@@ -2,6 +2,13 @@
 
 Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
 
+## 2.18.0
+
+- Nueva sección «latino» en la app de PC: español latino en juegos que en consola lo traen y en PC no lo ofrecen o lo esconden. Encuentra los que tienes en Steam (en cualquier disco), avisa si el idioma de Steam no es el correcto y los configura.
+- Batman: Arkham Origins se activa con un botón. Alan Wake y Wolfenstein II se abren con el parámetro que hace falta.
+- Black Ops II, Black Ops III y Wolfenstein II: instala el paquete de voces que ya tengas (RAR, ZIP, 7z o carpeta), guarda los originales y permite volver atrás. La app no incluye ni descarga voces.
+- Parches de idioma: DmC Devil May Cry (PC) con voces en español, textos completos, vídeos y menús en 21:9.
+
 ## 2.17.0
 
 - «Jugando ahora» siempre muestra la carátula y abre la ficha del juego, aunque la biblioteca todavía no lo tenga (se busca por TitleID y nombre oficial).

@@ -1,0 +1,178 @@
+{
+ "updated": "2026-12-22",
+ "games": [
+  {
+   "id": "arkham-origins",
+   "name": "Batman: Arkham Origins",
+   "appids": [
+    209000
+   ],
+   "group": "auto",
+   "steamLang": "spanish",
+   "auto": {
+    "ini": [
+     {
+      "file": "SinglePlayer/BMGame/Config/BmEngine.ini",
+      "key": "Language",
+      "value": "Esm"
+     },
+     {
+      "file": "SinglePlayer/Engine/Config/BaseEngine.ini",
+      "key": "Language",
+      "value": "ESM"
+     }
+    ]
+   },
+   "es": "La versión de PC ya reconoce el idioma latino (ESM), pero no lo ofrece en ningún menú. La app lo activa en los archivos de configuración.",
+   "en": "The PC version already knows Latin American Spanish (ESM) but no menu offers it. The app turns it on in the config files.",
+   "source": "https://www.pcgamingwiki.com/wiki/Batman:_Arkham_Origins"
+  },
+  {
+   "id": "rise-tomb-raider",
+   "name": "Rise of the Tomb Raider",
+   "appids": [
+    391220
+   ],
+   "group": "menu",
+   "steamLang": "spanish",
+   "es": "Ya lo trae. En Steam elige Español - España y dentro del juego ve a Opciones › Audio e idiomas. Si no aparece: pon Inglés, abre y cierra el juego y vuelve a Español.",
+   "en": "Already included. Pick Spanish - Spain in Steam, then Options › Audio and languages in the game. If it is missing: switch to English, open and close the game, and go back to Spanish.",
+   "source": "https://steamcommunity.com/app/391220/discussions/0/1660069015238020810/"
+  },
+  {
+   "id": "shadow-tomb-raider",
+   "name": "Shadow of the Tomb Raider",
+   "appids": [
+    750920
+   ],
+   "group": "menu",
+   "steamLang": "spanish",
+   "es": "Ya lo trae. En Steam elige Español - España (no Latinoamérica), espera la descarga y dentro del juego elige latino en Audio e idioma.",
+   "en": "Already included. Pick Spanish - Spain in Steam (not Latin America), wait for the download and choose Latin American in Audio and language.",
+   "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=2178629812"
+  },
+  {
+   "id": "black-ops-2",
+   "name": "Call of Duty: Black Ops II",
+   "appids": [
+    202970,
+    202990,
+    212910
+   ],
+   "group": "pack",
+   "steamLang": "spanish",
+   "x360": true,
+   "pack": {
+    "replaces": true,
+    "rules": [
+     {
+      "match": "\\.spanish\\.(sabs|sabl)$",
+      "to": "sound"
+     }
+    ]
+   },
+   "es": "El doblaje latino solo salió en consola. Los paquetes de la comunidad traen archivos .spanish.sabs que reemplazan a los de España en la carpeta sound.",
+   "en": "The Latin dub only shipped on consoles. Community packs contain .spanish.sabs files that replace the Spain ones in the sound folder.",
+   "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=2174541457"
+  },
+  {
+   "id": "black-ops-3",
+   "name": "Call of Duty: Black Ops III",
+   "appids": [
+    311210
+   ],
+   "group": "pack",
+   "steamLang": "spanish",
+   "x360": true,
+   "pack": {
+    "replaces": true,
+    "rules": [
+     {
+      "match": "\\.(sabs|sabl)$",
+      "to": "zone/snd/es"
+     }
+    ]
+   },
+   "es": "El doblaje latino solo salió en consola. Los paquetes de la comunidad traen archivos .sabs y .sabl que reemplazan a los de España. Instala primero los marcados como requeridos.",
+   "en": "The Latin dub only shipped on consoles. Community packs contain .sabs and .sabl files that replace the Spain ones. Install the ones marked as required first.",
+   "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=3476068089"
+  },
+  {
+   "id": "alan-wake",
+   "name": "Alan Wake",
+   "appids": [
+    108710
+   ],
+   "group": "args",
+   "x360": true,
+   "args": [
+    "-locale=esm"
+   ],
+   "es": "Se activa con el parámetro -locale=esm; la app abre el juego con él. Si sigue en otro idioma, tu versión de Steam no trae los archivos latinos (la de GOG sí, según la comunidad).",
+   "en": "Enabled with the -locale=esm parameter; the app opens the game with it. If the language does not change, your Steam version lacks the Latin files (the GOG one has them, players report).",
+   "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=1768204985"
+  },
+  {
+   "id": "wolfenstein-2",
+   "name": "Wolfenstein II: The New Colossus",
+   "appids": [
+    612880
+   ],
+   "group": "pack",
+   "args": [
+    "+sys_languages",
+    "latin_spanish"
+   ],
+   "pack": {
+    "replaces": false,
+    "rules": [
+     {
+      "match": "latin_spanish.*\\.pack$",
+      "to": "base/sound/soundbanks/pc"
+     }
+    ]
+   },
+   "es": "Steam trae los textos latinos, pero no las voces. Hace falta el archivo latin_spanish.pack y abrirlo con un parámetro; la app hace las dos cosas.",
+   "en": "Steam has the Latin text but not the voices. It needs the latin_spanish.pack file and a launch parameter; the app handles both.",
+   "source": "https://www.pcgamingwiki.com/wiki/Wolfenstein_II:_The_New_Colossus"
+  },
+  {
+   "id": "cod-ghosts",
+   "name": "Call of Duty: Ghosts",
+   "appids": [
+    209160,
+    209170
+   ],
+   "group": "none",
+   "x360": true,
+   "es": "En Xbox 360 tiene doblaje latino. En PC no se conoce un método comprobado.",
+   "en": "It has a Latin dub on Xbox 360. There is no known proven method on PC.",
+   "source": "https://steamcommunity.com/app/209160/discussions/0/750542279460155425/"
+  },
+  {
+   "id": "cod-aw",
+   "name": "Call of Duty: Advanced Warfare",
+   "appids": [
+    209650,
+    209660
+   ],
+   "group": "none",
+   "x360": true,
+   "es": "En consola tiene doblaje latino. En PC no se conoce un método comprobado.",
+   "en": "It has a Latin dub on consoles. There is no known proven method on PC.",
+   "source": "https://steamcommunity.com/app/209650/discussions/0/809099732343331273/"
+  },
+  {
+   "id": "child-of-light",
+   "name": "Child of Light",
+   "appids": [
+    256290
+   ],
+   "group": "none",
+   "x360": true,
+   "es": "En consola tiene doblaje latino. En PC no se conoce un método comprobado.",
+   "en": "It has a Latin dub on consoles. There is no known proven method on PC.",
+   "source": "https://steamcommunity.com/app/391220/discussions/0/451850468364336230"
+  }
+ ]
+}

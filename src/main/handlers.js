@@ -375,6 +375,19 @@ handle('content:pick', async (kind) => {
 });
 handle('content:analyze', (arg) => (Array.isArray(arg) ? content.analyze(arg) : content.analyze(arg.paths || [], { passwords: arg.passwords || {} })));
 
+/* ---------------- Español latino en los juegos de PC ---------------- */
+const latino = require('../core/latino');
+handle('latino:list', () => latino.list());
+handle('latino:configure', (id) => latino.configure(id));
+handle('latino:launch', (id) => latino.launch(id));
+handle('latino:properties', async (id) => { const g = (await latino.list()).games.find((x) => x.id === id && x.installed); if (g) await P.openExternal(`steam://gameproperties/${g.installed.appid}`); return !!g; });
+handle('latino:undo', (id) => latino.undo(id));
+handle('latino:pick', async (kind) => {
+  const r = await P.showOpenDialog({ properties: [kind === 'folder' ? 'openDirectory' : 'openFile'], ...(kind === 'folder' ? {} : { filters: [{ name: 'RAR, ZIP, 7z', extensions: ['rar', 'zip', '7z'] }] }) });
+  return r.canceled ? null : r.filePaths[0];
+});
+handle('latino:install', ({ id, source, password } = {}) => latino.installPack(id, source, { password, onProgress: (p) => P.send('latino', { id, ...p }) }));
+
 /* ---- Instalar: RAR -> extraer, ISO -> GOD al vuelo, y todo a su sitio en la consola ---- */
 const archiveLib = require('../core/archive');
 const iso2god = require('../core/iso2god');

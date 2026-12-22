@@ -380,7 +380,7 @@
     if (App.state.current !== 'home') { App.state.navBack = true; App.go('home'); return true; }
     return false;
   };
-  const ORDER = ['home', 'games', 'perf', 'files', 'install', 'consola', 'blue360', 'store', 'settings'];
+  const ORDER = ['home', 'games', 'perf', 'files', 'install', 'latino', 'consola', 'blue360', 'store', 'settings'];
   function placeGlow() {
     const a = $('.piv.active');
     const g = $('#pivGlow');
