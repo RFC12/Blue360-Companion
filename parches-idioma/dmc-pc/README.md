@@ -1,0 +1,27 @@
+# DmC Devil May Cry (PC): español y 21:9
+
+## Qué arregla
+
+- **Voces en inglés con textos en español.** Los parches que circulan copian los textos españoles encima de los ingleses, pero el juego sigue cargando las voces inglesas (`Main_PC_INT.apk`). Cambiar `Language=` en `DevilEngine.ini` no basta.
+- **Líneas sin traducir.** Diálogos, consejos de carga, menús y estadísticas de Vergil's Downfall que se quedaron en inglés.
+- **Vídeos con barras laterales en 21:9.** Ocupan todo el ancho; se recorta la parte de arriba y de abajo. Los subtítulos no se recortan. En 16:9 no cambia nada.
+
+## Requisitos
+
+- El paquete de voces español en tu instalación (`DevilGame\CookedPCConsole\Main_PC_ESN.apk`).
+- [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) (`dinput8.dll`) en `Binaries\Win32`.
+- Para jugar en 21:9: [Any Aspect Ratio](https://github.com/TLin-Y/SteamAnyAspectRatioMods).
+
+## Instalar
+
+1. Cierra el juego.
+2. En PowerShell: `.\aplicar.ps1 -Juego "RUTA\DmC Devil May Cry"`
+3. Copia `DmC-21x9-ES.asi` y `DmC-21x9-ES.ini` a `Binaries\Win32`.
+
+Para deshacerlo: `.\aplicar.ps1 -Juego "RUTA" -Deshacer` y borra los dos archivos.
+
+## Límites
+
+Los vídeos son de 1280×720 y 16:9 de origen: al llenar 21:9 se pierde un 12,5 % por arriba y otro por abajo. Con `PantallaCompleta = 0` se ven enteros. Los menús y el HUD siguen centrados en 16:9.
+
+Compilar: `i686-w64-mingw32-gcc -O2 -shared -static -s -o DmC-21x9-ES.asi dmc21es.c`
