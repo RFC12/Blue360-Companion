@@ -130,6 +130,10 @@ Cada archivo se sube como `.part` y se renombra al terminar, así una copia cort
 2. Ábrelo y permite instalar apps de esa fuente cuando Android lo pida.
 3. Con el móvil en la misma red Wi-Fi que la consola, elige tu consola y escribe la contraseña del FTP. La contraseña se guarda cifrada con una clave del Android Keystore.
 
+## Parches de idioma
+
+Herramientas para jugar en español con tu propia copia de cada juego: [parches-idioma](parches-idioma/README.md). La primera es DmC Devil May Cry para PC, con vídeos y menús en 21:9.
+
 ## Seguridad
 
 - La app solo habla con tu consola por la red local y con GitHub y XboxUnity para descargas, nombres y portadas.

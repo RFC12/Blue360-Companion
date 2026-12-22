@@ -34,7 +34,7 @@ function Bancos($p) {
   } finally { $s.Close() }
 }
 $voz = Join-Path $dg 'CookedPCConsole\Main_PC_ESN.apk'
-if (!(Test-Path -LiteralPath $voz)) { throw 'Falta Main_PC_ESN.apk (voces). Elige Español en Steam > Propiedades > General > Idioma.' }
+if (!(Test-Path -LiteralPath $voz)) { throw 'Falta Main_PC_ESN.apk (voces). Esta herramienta no lo incluye: tiene que venir con tu copia del juego.' }
 $es = Bancos $voz; $en = Bancos (Join-Path $dg 'CookedPCConsole\Main_PC_INT.apk')
 $faltan = @($en.Keys | Where-Object { !$es.ContainsKey($_) }).Count
 if ($faltan) { throw "Al paquete de voces le faltan $faltan bancos." }
@@ -72,4 +72,4 @@ if (Test-Path -LiteralPath $Ini) {
   [IO.File]::WriteAllText($Ini, ($t -replace '(?m)^Language=\w+', 'Language=ESN'))
   'Idioma: ESN'
 } else { 'Abre el juego una vez y vuelve a ejecutar esto para fijar el idioma.' }
-'Listo. En Steam deja el Idioma en Español para que no lo cambie de nuevo.'
+'Listo. Copia DmC-21x9-ES.asi y DmC-21x9-ES.ini a Binaries\Win32 para que Steam no vuelva a poner su idioma.'

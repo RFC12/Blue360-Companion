@@ -2,9 +2,10 @@
 
 ## Qué arregla
 
-- **Voces en inglés con textos en español.** Los parches que circulan copian los textos españoles encima de los ingleses, pero el juego sigue cargando las voces inglesas (`Main_PC_INT.apk`). Cambiar `Language=` en `DevilEngine.ini` no basta.
+- **Voces en inglés con textos en español.** Los parches que circulan copian los textos españoles encima de los ingleses, pero el juego sigue cargando las voces inglesas (`Main_PC_INT.apk`). Cambiar `Language=` en `DevilEngine.ini` no basta: Steam vuelve a poner su idioma al arrancar. El complemento lo evita.
 - **Líneas sin traducir.** Diálogos, consejos de carga, menús y estadísticas de Vergil's Downfall que se quedaron en inglés.
 - **Vídeos con barras laterales en 21:9.** Ocupan todo el ancho; se recorta la parte de arriba y de abajo. Los subtítulos no se recortan. En 16:9 no cambia nada.
+- **Menús encajados en 16:9.** Llegan a los bordes de la pantalla, estirados a lo ancho. El HUD de la partida no se toca para no deformarlo.
 
 ## Requisitos
 
@@ -22,6 +23,6 @@ Para deshacerlo: `.\aplicar.ps1 -Juego "RUTA" -Deshacer` y borra los dos archivo
 
 ## Límites
 
-Los vídeos son de 1280×720 y 16:9 de origen: al llenar 21:9 se pierde un 12,5 % por arriba y otro por abajo. Con `PantallaCompleta = 0` se ven enteros. Los menús y el HUD siguen centrados en 16:9.
+Los vídeos son de 1280×720 y 16:9 de origen: al llenar 21:9 se pierde un 12,5 % por arriba y otro por abajo. Con `PantallaCompleta = 0` se ven enteros. En `[Menus]` se puede desactivar el estirado o excluir menús concretos; el `.log` muestra sus nombres.
 
 Compilar: `i686-w64-mingw32-gcc -O2 -shared -static -s -o DmC-21x9-ES.asi dmc21es.c`
