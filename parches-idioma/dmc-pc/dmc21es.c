@@ -35,6 +35,16 @@ static void movies(void) {
   }
 }
 
+/* Steam impone su idioma justo después de arrancar (SetLanguage). Se anula para que valga el de este archivo. */
+static int keep_language(void) {
+  static const BYTE old[5] = { 0x8B, 0x44, 0x24, 0x04, 0x50 }; DWORD o;
+  BYTE *p = (BYTE *)GetModuleHandleW(NULL) + 0xe8c70;
+  if (memcmp(p, old, sizeof old)) { say("Idioma: version del juego no reconocida, sin cambios"); return 0; }
+  if (!VirtualProtect(p, 1, PAGE_EXECUTE_READWRITE, &o)) return 0;
+  *p = 0xC3; VirtualProtect(p, 1, o, &o); FlushInstructionCache(GetCurrentProcess(), p, 1);
+  return 1;
+}
+
 /* Añade LANGUAGE=xxx a la línea de comandos antes de que arranque el motor (Unreal Engine 3 la lee al iniciar). */
 typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } USTR;
 static void language(const wchar_t *lang) {
@@ -74,7 +84,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) {
     logf_ = _wfopen(lg, L"w"); say("DmC 21:9 y espanol 1.0");
     if (GetPrivateProfileIntW(L"Cinematicas", L"PantallaCompleta", 1, ini)) movies();
     GetPrivateProfileStringW(L"Idioma", L"Codigo", L"ESN", lang, 16, ini);
-    if (lang[0]) language(lang);
+    if (lang[0] && keep_language()) language(lang);
   }
   return TRUE;
 }
