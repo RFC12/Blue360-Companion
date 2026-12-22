@@ -1,0 +1,29 @@
+{
+  "Localization/ESN/Audio.esn": {
+    "CBV_0802": "Quién sabe cuánta gente está muriendo ahí fuera. Cientos de miles...",
+    "CBV_0804": "No tienes derecho a decidir el destino de tantos.",
+    "CBV_0805": "Sé que fue extremo, vale. Sé que tuvo un precio, pero funcionó.",
+    "CBV_0806": "Mundus actuó por impulso, por ira. La puerta del infierno está agotada y Mundus también, al menos por ahora... Es el momento de atacar.",
+    "CBV_0808": "Sí que lo soy. Me necesitáis.",
+    "CBV_0809": "Mientras me torturaban, abandoné mi cuerpo. Así aguanté tanto tiempo.",
+    "CBV_0810": "Exploré la torre de Mundus. Sé cómo funciona, cómo está conectada, lo que siente.",
+    "CBV_0811": "Los dos me necesitáis para derrotar a Mundus.",
+    "CBV_0812": "Y os necesitáis el uno al otro.",
+    "IGV_1627": "Tu padre me traicionó. Sufre por toda la eternidad. Tú no sufrirás."
+  },
+  "Localization/ESN/DevilGame.esn": {
+    "IGT_0825": "Consejo: puedes cambiar el nivel de dificultad al principio de cada misión.",
+    "IGT_0826": "Consejo: puedes repasar todos los combos que conoces si pausas el juego y eliges \"Lista de movimientos\".",
+    "IGT_0827": "Consejo: usa el modo Entrenamiento para practicar combos encadenados. Se abre desde el menú principal."
+  },
+  "Localization/ESN/GFxUI.esn": {
+    "MissionSelectScreen|CombatRoomTab": "Sala de combate",
+    "MissionStartScreen|SecretsFound": "Secretos encontrados"
+  },
+  "Published/Content/DLCVergilsDownfall/Localization/ESN/GFxUI.esn": {
+    "CostumeText": "Elige un traje para Vergil. Completa el juego en distintos modos para desbloquear más trajes.",
+    "Stats|Deaths_VMD": "Muertes en Vergil Must Die",
+    "Stats|General_TimePlayed_VMD": "Tiempo jugado - Vergil Must Die",
+    "Stats|Missions_MissionsCompleted_VMD": "Misiones completadas - Vergil Must Die"
+  }
+}
