@@ -236,6 +236,33 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   await go('files', { path: '/' });
   check((await win.locator('.fm-row').count()) === 3, 'la raiz debe tener Game, Hdd1 y Usb0');
 
+  // Agregar a la consola: desde la cabecera, a una carpeta nueva, y aviso al reemplazar
+  const addSrc = fs.mkdtempSync(path.join(os.tmpdir(), 'agregar-'));
+  fs.writeFileSync(path.join(addSrc, 'nota.txt'), 'hola'); fs.mkdirSync(path.join(addSrc, 'saves')); fs.writeFileSync(path.join(addSrc, 'saves', 'uno.bin'), Buffer.alloc(3000, 7));
+  await go('home');
+  await win.locator('#addBtn').click();
+  await win.waitForFunction(() => document.querySelectorAll('.add-row').length > 0, null, { timeout: 8000 });
+  check(await win.locator('.add .lp-foot .btn.primary').last().isDisabled(), 'sin archivos no debe poder enviar');
+  await win.evaluate((p) => App.addToConsole({ paths: p, dest: '/Hdd1' }), [path.join(addSrc, 'nota.txt'), path.join(addSrc, 'saves')]);
+  await win.waitForFunction(() => document.querySelectorAll('.add-row').length > 0, null, { timeout: 8000 });
+  await win.locator('.add .lp-foot .btn.ghost').first().click();
+  await win.locator('.add form input').fill('Mis cosas');
+  await win.locator('.add form .btn').click();
+  await win.waitForFunction(() => /Mis cosas/.test(document.querySelector('.add .lp-foot .toolbar .primary').textContent) && !document.querySelector('.add .lp-foot .toolbar .primary').disabled, null, { timeout: 8000 });
+  await shot('agregar.png');
+  await win.locator('.add .lp-foot .toolbar .primary').click();
+  await win.waitForFunction(() => /2 archivos enviados/.test(document.querySelector('#toast').textContent), null, { timeout: 10000 });
+  check(fs.readFileSync(path.join(root, 'Hdd1/Mis cosas/nota.txt'), 'utf8') === 'hola' && fs.statSync(path.join(root, 'Hdd1/Mis cosas/saves/uno.bin')).size === 3000, 'Agregar no dejo los archivos en su sitio');
+  await win.evaluate((p) => App.addToConsole({ paths: p, dest: '/Hdd1/Mis cosas' }), [path.join(addSrc, 'nota.txt')]);
+  await win.waitForFunction(() => { const b = document.querySelector('.add .lp-foot .toolbar .primary'); return b && !b.disabled; }, null, { timeout: 8000 });
+  await win.locator('.add .lp-foot .toolbar .primary').click();
+  await win.locator('#confirmNo').click({ timeout: 5000 });
+  await win.waitForFunction(() => document.querySelector('.add-item'), null, { timeout: 5000 });
+  await win.evaluate((p) => App.addToConsole({ paths: p, dest: '/Hdd1' }), ['C:\\juego.iso']);
+  await win.waitForFunction(() => /Instalar/.test(document.querySelector('.add .callout').textContent), null, { timeout: 5000 });
+  await win.evaluate(() => document.querySelector('#sheet').close());
+  fs.rmSync(path.join(root, 'Hdd1/Mis cosas'), { recursive: true, force: true });
+
   // Instalar: GOD + TU + juego XEX (como carpeta XEX: la opcion GOD por defecto se quita aqui)
   await win.evaluate(() => window.companion.settings.set('xexAsGod', false));
   await go('install');

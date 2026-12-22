@@ -30,7 +30,7 @@ jobs:
           # latest.yml y .blockmap los usa la app para actualizarse sola
           # notas: solo la seccion de esta version en CHANGELOG.md
           V="${GITHUB_REF_NAME#v}"
-          awk -v v="## 360 Companion $V" '$0==v{on=1;next} /^## 360 Companion /{if(on)exit} on' ../CHANGELOG.md > notas.md
+          awk -v v="## $V" '$0==v{on=1;next} /^## /{if(on)exit} on' ../CHANGELOG.md > notas.md
           [ -s notas.md ] || echo "360 Companion $V" > notas.md
           gh release create "$GITHUB_REF_NAME" 360-Companion-*.exe 360-Companion-Setup-*.exe.blockmap latest.yml SHA256SUMS.txt \
             --title "360 Companion $V" --notes-file notas.md

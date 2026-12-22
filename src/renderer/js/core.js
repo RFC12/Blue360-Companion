@@ -509,7 +509,7 @@
   // no puede borrar ni pisar el de otra)
   const dropTargets = {};
   Object.defineProperty(App, 'dropTarget', {
-    get: () => dropTargets[App.state.current] || null,
+    get: () => dropTargets[App.state.current] || (App.addToConsole && !document.getElementById('shell').hidden && !document.querySelector('dialog[open]') ? { text: t('add.dropText'), onDrop: (paths) => App.addToConsole({ paths }) } : null),
     set: (v) => { const k = App.state.renderingView || App.state.current; if (v) dropTargets[k] = v; else delete dropTargets[k]; },
   });
   addEventListener('dragenter', (e) => {

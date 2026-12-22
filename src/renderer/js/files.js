@@ -29,6 +29,7 @@
     App.go('files');
   }
   App.openPath = (p) => nav(p);
+  App.filesDir = () => (cwd === '/' ? null : cwd);
 
   /** Selector de archivos de la consola (cualquier unidad). Devuelve la ruta FTP elegida o null. */
   App.pickConsoleFile = ({ title, filter = /\.xex$/i, start = '/Hdd1' } = {}) => new Promise((resolve) => {
@@ -319,7 +320,7 @@
       if (e.target.closest('.fm-row')) return;
       e.preventDefault();
       App.menu(e.clientX, e.clientY, [
-        ...(App.isAndroid ? [] : [{ icon: 'upload', label: t('files.uploadFiles'), run: () => upload(false) },
+        ...(App.isAndroid ? [{ icon: 'upload', label: t('files.uploadFiles'), run: () => App.addToConsole({ dest: App.filesDir() }) }] : [{ icon: 'upload', label: t('files.uploadFiles'), run: () => upload(false) },
           { icon: 'upload', label: t('files.uploadFolder'), run: () => upload(true) }]),
         { icon: 'folderplus', label: t('files.newDir'), run: mkdir },
         '-', { icon: 'refresh', label: t('top.refresh'), run: reload },
@@ -355,7 +356,8 @@
         h('button', { class: 'btn primary', onclick: () => { const m = pickMode; pickMode = null; m.onPick(cwd); } }, icon('check'), t('files.pickThis'))]
       : [h('button', { class: 'btn ghost', onclick: mkdir }, icon('folderplus'), t('files.newDir')),
         h('button', { class: 'btn ghost pc-only', onclick: () => upload(true) }, icon('upload'), t('files.uploadFolder')),
-        h('button', { class: 'btn primary pc-only', onclick: () => upload(false) }, icon('upload'), t('files.uploadFiles'))];
+        h('button', { class: 'btn primary pc-only', onclick: () => upload(false) }, icon('upload'), t('files.uploadFiles')),
+        App.isAndroid ? h('button', { class: 'btn primary', onclick: () => App.addToConsole({ dest: App.filesDir() }) }, icon('upload'), t('files.uploadFiles')) : null];
 
     return h('div', {},
       App.pageHead(pickMode ? t('files.pickTitle') : t('files.title'), pickMode ? t('files.pickSub') : t('files.sub'), ...actions),

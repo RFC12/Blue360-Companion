@@ -1761,3 +1761,17 @@ html.perf-low .home-spot .spot-cover, html.perf-low .home-spot .spot-copy { tran
 .lat-note { margin-top: 18px; max-width: 70ch; }
 .lat-sheet .page-head { margin-top: 0; }
 #latinoBtn { justify-self: start; display: inline-flex; gap: 8px; align-items: center; }
+
+/* Agregar a la consola */
+.add { display: grid; gap: 12px; }
+.add h3 { margin: 0; }
+.add-what { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-height: 150px; overflow: auto; }
+.add-item { max-width: 100%; padding-right: 4px; word-break: break-all; }
+.add-list { max-height: 34vh; min-height: 150px; }
+.add-row { border-bottom: 1px solid var(--line); padding: 0 12px; }
+.add-row .lp-name { width: 100%; color: var(--text); }
+.add-row:hover { background: var(--surface-2); }
+.add-count { padding: 10px 12px; }
+.add .lp-foot .btn.primary { overflow-wrap: anywhere; }
+.add-btn svg { width: 17px; height: 17px; }
+@media (max-width: 1000px) { .add-btn span { display: none; } .add-btn { padding-inline: 11px; } }

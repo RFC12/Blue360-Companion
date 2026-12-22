@@ -2,6 +2,13 @@
 
 Todas las versiones con sus instaladores: [Releases](https://github.com/RFC12/Blue360-Companion/releases).
 
+## 2.19.0
+
+- Nuevo botón «Agregar» siempre visible arriba, y también en Inicio: elige archivos o carpetas, elige a dónde van y envíalos. Recuerda las últimas carpetas, permite crear una nueva y avisa antes de reemplazar algo.
+- En Android ya se pueden subir archivos sueltos a cualquier carpeta de la consola.
+- En Windows, suelta archivos en cualquier pantalla o pégalos con Ctrl+V.
+- Si lo que agregas es un juego, un DLC o una actualización, ofrece Instalar para que quede donde Aurora lo encuentra.
+
 ## 2.18.0
 
 - Nueva sección «latino» en la app de PC: español latino en juegos que en consola lo traen y en PC no lo ofrecen o lo esconden. Encuentra los que tienes en Steam (en cualquier disco), avisa si el idioma de Steam no es el correcto y los configura.

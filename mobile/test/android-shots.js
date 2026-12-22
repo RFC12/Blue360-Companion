@@ -286,6 +286,19 @@ if (PERF) for (let i = GAMES.length; i < PERF; i++) GAMES.push([`Juego de prueba
   await page.screenshot({ path: path.join(outDir, '20d-rar-listo.png'), fullPage: false });
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (wide > 1) errors.push(`Instalar se sale por la derecha (${wide}px)`);
+  // Agregar a la consola desde el telefono
+  await page.evaluate(() => document.querySelector('#addBtn').click());
+  await page.waitForSelector('.add-row', { timeout: 8000 }).catch(() => errors.push('Agregar no muestra las carpetas de la consola'));
+  await page.evaluate(() => document.querySelector('.add-what .btn').click());
+  await page.waitForSelector('.lp-row', { timeout: 8000 }).catch(() => errors.push('Agregar no abre los archivos del telefono'));
+  await page.evaluate(() => document.querySelector('.lp-row input').click());
+  await page.evaluate(() => document.querySelector('.lp-foot .btn.primary').click());
+  await page.waitForSelector('.add-item', { timeout: 8000 }).catch(() => errors.push('Agregar pierde lo elegido en el telefono'));
+  await sleep(500);
+  await page.screenshot({ path: path.join(outDir, '21-agregar.png') });
+  const addWide = await page.evaluate(() => { const r = document.querySelector('.add').getBoundingClientRect(); return r.right > innerWidth || r.left < 0; });
+  if (addWide) errors.push('Agregar se sale de la pantalla');
+  await closeSheets();
   // menu de energia (boton de arriba a la derecha)
   await page.evaluate(() => document.querySelector('#disconnect').click());
   await page.waitForSelector('.pw-tile', { timeout: 5000 }).catch(() => errors.push('el boton de energia no abre el menu'));

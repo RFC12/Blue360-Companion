@@ -148,6 +148,7 @@
     const act = (ic, label, run, cls = '') => h('button', { class: `qa ${cls}`, onclick: run }, icon(ic), h('span', {}, label));
     const actions = h('div', { class: 'home-actions' },
       games.length ? act('pad', t('home2.myGames'), () => App.go('games'), 'primary') : act('refresh', t('home2.scan'), () => App.go('games', { scan: true }), 'primary'),
+      act('upload', t('add.title'), () => App.addToConsole()),
       act('flow', t('play.switchBtn'), () => { App.go('games'); setTimeout(() => App.quickSwitch && App.quickSwitch(), 400); }),
       act('image', t('cov.tile'), () => App.go('consola', 'covers')),
       act('bolt', t('mnt.tile'), () => App.maintenance()),
