@@ -98,7 +98,7 @@ static int keep_language(void) {
   return 1;
 }
 
-/* Añade LANGUAGE=xxx a la línea de comandos antes de que arranque el motor (Unreal Engine 3 la lee al iniciar). */
+/* Añade -LANGUAGE=xxx (con guion: sin él, el motor lo toma por el nombre de un mapa) a la línea de comandos antes de que arranque el motor (Unreal Engine 3 la lee al iniciar). */
 typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } USTR;
 static void language(const wchar_t *lang) {
   static wchar_t w[4096]; static char a[4096];
@@ -106,7 +106,7 @@ static void language(const wchar_t *lang) {
   USTR *cmd = (USTR *)(params + 0x40);
   if (!cmd->Buffer || cmd->Length > 7000) return;
   if (wcsstr(cmd->Buffer, L"LANGUAGE=")) { say("Idioma: ya viene en los parametros"); return; }
-  _snwprintf(w, 4095, L"%ls LANGUAGE=%ls", cmd->Buffer, lang);
+  _snwprintf(w, 4095, L"%ls -LANGUAGE=%ls", cmd->Buffer, lang);
   WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, NULL, NULL);
   /* GetCommandLineW devuelve un puntero guardado en kernelbase: se escribe en el propio búfer si cabe. */
   { wchar_t *live = GetCommandLineW(); size_t need = (wcslen(w) + 1) * 2; char *liveA = GetCommandLineA(); MEMORY_BASIC_INFORMATION m;
