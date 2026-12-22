@@ -4,12 +4,12 @@
   const { api, h, t, call, icon } = App;
   const LANG = { spanish: 'Español - España', latam: 'Español - Latinoamérica', english: 'English' };
 
-  App.views.latino = async () => {
+  App.views.latino = async (arg) => {
     const d = await call(api.latino.list());
     const en = App.state.lang !== 'es';
     const mine = d.games.filter((g) => g.installed);
     const rest = d.games.filter((g) => !g.installed);
-    const reload = () => { if (App.state.current === 'latino') App.go('latino'); };
+    const reload = arg && arg.reload ? arg.reload : () => { if (App.state.current === 'latino') App.go('latino'); };
 
     function askPass() {
       return new Promise((resolve) => {
@@ -77,4 +77,13 @@
       h('div', { class: 'lat-grid' }, rest.map(card)),
       h('p', { class: 'muted small lat-note' }, t('lat.note')));
   };
+
+  /** Sin consola: la misma pantalla en una hoja, desde la ventana de conexion. */
+  App.latinoSheet = () => App.sheet((close) => {
+    const box = h('div', { class: 'lat-sheet' }, App.loading());
+    const paint = async () => { try { box.replaceChildren(h('div', { class: 'dialog-actions' }, h('button', { class: 'btn ghost', onclick: close }, t('common.close'))), await App.views.latino({ reload: paint })); } catch (e) { box.replaceChildren(App.errorBox(e)); } };
+    paint();
+    return box;
+  });
+  document.getElementById('latinoBtn').addEventListener('click', App.latinoSheet);
 })();

@@ -170,6 +170,11 @@ function check(cond, msg) { if (!cond) throw new Error(msg); }
   const go = async (view, arg) => { await win.evaluate(([v, a]) => App.go(v, a), [view, arg || null]); await sleep(500); };
 
   await win.waitForSelector('#connect:not([hidden])');
+  await win.click('#latinoBtn');
+  await win.waitForSelector('.lat-sheet .lat-card[data-id="black-ops-2"] .lat-warn');
+  await shot('latino-sin-consola.png');
+  await win.click('.lat-sheet > .dialog-actions .btn');
+  await sleep(500);
   await win.fill('#host', '192.168.0.90');
   await shot('conectar.png');
 

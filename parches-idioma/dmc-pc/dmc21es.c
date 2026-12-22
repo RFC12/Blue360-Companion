@@ -101,6 +101,19 @@ static FStr *hookLang(FStr *out) {
   if (out->s && out->num == 4) memcpy(out->s, voice_, 6);
   return out;
 }
+/* Este ejecutable solo distingue english: con cualquier otro idioma en Steam (tambien spanish) pone japones.
+   Se fuerza siempre INT, donde estan los textos y las fuentes. */
+typedef void (*SetLang)(const wchar_t *);
+static SetLang origSet;
+static void hookSet(const wchar_t *l) { (void)l; origSet(L"INT"); }
+static void base_language(void) {
+  BYTE *base = (BYTE *)GetModuleHandleW(NULL), *p = base + 0xb6a75; DWORD o;
+  origSet = (SetLang)(base + 0xe8c70);
+  if (*p != 0xE8 || p + 5 + *(int *)(p + 1) != (BYTE *)origSet) { say("Textos: version del juego no reconocida, sin cambios"); return; }
+  if (!VirtualProtect(p, 5, PAGE_EXECUTE_READWRITE, &o)) return;
+  *(int *)(p + 1) = (int)((BYTE *)hookSet - (p + 5)); VirtualProtect(p, 5, o, &o); FlushInstructionCache(GetCurrentProcess(), p, 5);
+  say("Textos: idioma base, sin importar el de Steam");
+}
 static void voices(void) {
   static const DWORD site[2] = { 0xa3e712, 0x1889fc };
   BYTE *base = (BYTE *)GetModuleHandleW(NULL); int i; DWORD o;
@@ -120,12 +133,12 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) {
     DisableThreadLibraryCalls(h);
     GetModuleFileNameW(h, dir, MAX_PATH); s = wcsrchr(dir, L'.'); if (s) *s = 0;
     _snwprintf(ini, MAX_PATH, L"%ls.ini", dir); _snwprintf(lg, MAX_PATH, L"%ls.log", dir);
-    logf_ = _wfopen(lg, L"w"); say("DmC 21:9 y espanol 1.1");
+    logf_ = _wfopen(lg, L"w"); say("DmC 21:9 y espanol 1.2");
     if (GetPrivateProfileIntW(L"Cinematicas", L"PantallaCompleta", 1, ini)) movies();
     { wchar_t x[512]; GetPrivateProfileStringW(L"Menus", L"Excepto", L"hud", x, 512, ini); WideCharToMultiByte(CP_ACP, 0, x, -1, skip_, sizeof skip_, NULL, NULL); CharLowerA(skip_); }
     if (GetPrivateProfileIntW(L"Menus", L"PantallaCompleta", 1, ini)) menus();
     GetPrivateProfileStringW(L"Idioma", L"Voces", L"ESN", lang, 16, ini);
-    if (wcslen(lang) == 3) { memcpy(voice_, lang, 8); voices(); }
+    if (wcslen(lang) == 3) { memcpy(voice_, lang, 8); voices(); base_language(); }
   }
   return TRUE;
 }

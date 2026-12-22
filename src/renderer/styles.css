@@ -1759,3 +1759,5 @@ html.perf-low .home-spot .spot-cover, html.perf-low .home-spot .spot-copy { tran
 .lat-warn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lat-warn svg { width: 18px; height: 18px; flex: none; }
 .lat-note { margin-top: 18px; max-width: 70ch; }
+.lat-sheet .page-head { margin-top: 0; }
+#latinoBtn { justify-self: start; display: inline-flex; gap: 8px; align-items: center; }

@@ -76,4 +76,4 @@ if (Test-Path -LiteralPath $Ini) {
   $t = [IO.File]::ReadAllText($Ini)
   if ($t -match '(?m)^Language=ESN') { [IO.File]::WriteAllText($Ini, ($t -replace '(?m)^Language=ESN', 'Language=INT')) }
 }
-'Listo. Copia DmC-21x9-ES.asi y DmC-21x9-ES.ini a Binaries\Win32 para las voces. En Steam deja el Idioma en English.'
+'Listo. Copia DmC-21x9-ES.asi y DmC-21x9-ES.ini a Binaries\Win32 para las voces.'
