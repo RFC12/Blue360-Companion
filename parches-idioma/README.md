@@ -4,7 +4,7 @@ Arreglos para jugar en español con **tu propia copia** de cada juego. Aquí sol
 
 | Juego | Plataforma | Qué hace | Estado |
 |---|---|---|---|
-| DmC Devil May Cry | PC (Steam) | Activa el doblaje español, traduce las líneas que quedaron en inglés y llena la pantalla 21:9 en vídeos y menús, y pone los botones de DualSense | Ver [dmc-pc](dmc-pc/) |
+| DmC Devil May Cry | PC (Steam) | Activa el doblaje español, traduce las líneas que quedaron en inglés y llena la pantalla 21:9 en vídeos y menús, y pone los botones de DualSense | [Descargar el instalador](https://github.com/RFC12/Blue360-Companion/releases/tag/parche-dmc-v1.0) · [detalles](dmc-pc/) |
 
 ## Español latino en PC
 
