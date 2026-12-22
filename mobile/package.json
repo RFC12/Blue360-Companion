@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "8.0.1",
-    "@capacitor/android": "^8.0.2",
+    "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.0.2",
     "capacitor-nodejs": "https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.10/capacitor-nodejs.tgz"
