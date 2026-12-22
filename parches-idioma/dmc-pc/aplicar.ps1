@@ -65,11 +65,15 @@ foreach ($a in $textos.PSObject.Properties) {
   "$rel`: $n líneas"
 }
 
-# 3) Idioma del juego
+# 3) Los textos españoles se muestran en el idioma base (INT), que es el que trae las fuentes del juego
+foreach ($de in Get-ChildItem -LiteralPath $dg -Recurse -File -Filter *.esn) {
+  $a = Join-Path $de.Directory.Parent.FullName "INT\$($de.BaseName).int"
+  if (!(Test-Path -LiteralPath $a)) { continue }
+  Guardar $a $a.Substring($dg.Length + 1)
+  Copy-Item -LiteralPath $de.FullName -Destination $a -Force
+}
 if (Test-Path -LiteralPath $Ini) {
-  Guardar $Ini 'DevilEngine.ini'
   $t = [IO.File]::ReadAllText($Ini)
-  [IO.File]::WriteAllText($Ini, ($t -replace '(?m)^Language=\w+', 'Language=ESN'))
-  'Idioma: ESN'
-} else { 'Abre el juego una vez y vuelve a ejecutar esto para fijar el idioma.' }
-'Listo. Copia DmC-21x9-ES.asi y DmC-21x9-ES.ini a Binaries\Win32 para que Steam no vuelva a poner su idioma.'
+  if ($t -match '(?m)^Language=ESN') { [IO.File]::WriteAllText($Ini, ($t -replace '(?m)^Language=ESN', 'Language=INT')) }
+}
+'Listo. Copia DmC-21x9-ES.asi y DmC-21x9-ES.ini a Binaries\Win32 para las voces. En Steam deja el Idioma en English.'

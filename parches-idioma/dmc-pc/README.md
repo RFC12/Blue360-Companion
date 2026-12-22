@@ -2,7 +2,7 @@
 
 ## Qué arregla
 
-- **Voces en inglés con textos en español.** Los parches que circulan copian los textos españoles encima de los ingleses, pero el juego sigue cargando las voces inglesas (`Main_PC_INT.apk`). Cambiar `Language=` en `DevilEngine.ini` no basta: Steam vuelve a poner su idioma al arrancar. El complemento lo evita.
+- **Voces en inglés con textos en español.** Los parches que circulan copian los textos españoles encima de los ingleses, pero el juego sigue cargando las voces inglesas. El complemento cambia solo las voces y la pista de audio de los vídeos. El resto sigue en el idioma base, porque ahí están las fuentes: con `LANGUAGE=ESN` faltan textos. En Steam deja el idioma en English.
 - **Líneas sin traducir.** Diálogos, consejos de carga, menús y estadísticas de Vergil's Downfall que se quedaron en inglés.
 - **Vídeos con barras laterales en 21:9.** Ocupan todo el ancho; se recorta la parte de arriba y de abajo. Los subtítulos no se recortan. En 16:9 no cambia nada.
 - **Menús encajados en 16:9.** Llegan a los bordes de la pantalla, estirados a lo ancho. El HUD de la partida no se toca para no deformarlo.

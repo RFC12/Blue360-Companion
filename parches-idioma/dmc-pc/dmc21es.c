@@ -1,5 +1,5 @@
 /*
- * DmC Devil May Cry (PC, Steam): cinemáticas a pantalla completa en monitores ultrapanorámicos y arranque en español.
+ * DmC Devil May Cry (PC, Steam): cinemáticas a pantalla completa en monitores ultrapanorámicos y voces en español.
  * Complemento .asi para Ultimate ASI Loader. Solo cambia bytes en memoria: no modifica ningún archivo del juego.
  * Licencia MIT.
  */
@@ -88,43 +88,29 @@ static void menus(void) {
   *slot = (DWORD)hookVp; VirtualProtect(slot, 4, o, &o); say("Menus: activado");
 }
 
-/* Steam impone su idioma justo después de arrancar (SetLanguage). Se anula para que valga el de este archivo. */
-static int keep_language(void) {
-  static const BYTE old[5] = { 0x8B, 0x44, 0x24, 0x04, 0x50 }; DWORD o;
-  BYTE *p = (BYTE *)GetModuleHandleW(NULL) + 0xe8c70;
-  if (memcmp(p, old, sizeof old)) { say("Idioma: version del juego no reconocida, sin cambios"); return 0; }
-  if (!VirtualProtect(p, 1, PAGE_EXECUTE_READWRITE, &o)) return 0;
-  *p = 0xC3; VirtualProtect(p, 1, o, &o); FlushInstructionCache(GetCurrentProcess(), p, 1);
-  return 1;
+/* ---- Voces ----
+   Solo se cambia el idioma en los dos sitios que eligen el audio: los bancos de voces (Main_PC_xxx.apk) y la pista de los
+   vídeos. El resto del juego sigue en INT, porque ahí están las fuentes (Startup_LOC_INT.upk): si todo pasa a otro idioma
+   sin su paquete de fuentes, faltan textos. */
+typedef struct { wchar_t *s; int num, max; } FStr;
+typedef FStr *(*GetLang)(FStr *);
+static GetLang origLang;
+static wchar_t voice_[4];
+static FStr *hookLang(FStr *out) {
+  origLang(out);
+  if (out->s && out->num == 4) memcpy(out->s, voice_, 6);
+  return out;
 }
-
-/* Añade -LANGUAGE=xxx (con guion: sin él, el motor lo toma por el nombre de un mapa) a la línea de comandos antes de que arranque el motor (Unreal Engine 3 la lee al iniciar). */
-typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } USTR;
-static void language(const wchar_t *lang) {
-  static wchar_t w[4096]; static char a[4096];
-  BYTE *peb = (BYTE *)__readfsdword(0x30), *params = *(BYTE **)(peb + 0x10);
-  USTR *cmd = (USTR *)(params + 0x40);
-  if (!cmd->Buffer || cmd->Length > 7000) return;
-  if (wcsstr(cmd->Buffer, L"LANGUAGE=")) { say("Idioma: ya viene en los parametros"); return; }
-  _snwprintf(w, 4095, L"%ls -LANGUAGE=%ls", cmd->Buffer, lang);
-  WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, NULL, NULL);
-  /* GetCommandLineW devuelve un puntero guardado en kernelbase: se escribe en el propio búfer si cabe. */
-  { wchar_t *live = GetCommandLineW(); size_t need = (wcslen(w) + 1) * 2; char *liveA = GetCommandLineA(); MEMORY_BASIC_INFORMATION m;
-    if (VirtualQuery(live, &m, sizeof m) && need <= cmd->MaximumLength) { memcpy(live, w, need); cmd->Length = (USHORT)(need - 2); say("Idioma: %ls (en el sitio)", lang); }
-    else {
-      /* No cabe: se cambian los punteros guardados que devuelven GetCommandLineW/A. */
-      HMODULE k = GetModuleHandleW(L"kernelbase.dll"); int c = 0; BYTE *b = (BYTE *)k;
-      IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nt); int i;
-      for (i = 0; i < nt->FileHeader.NumberOfSections; i++) {
-        DWORD o, *p, *e; if (!(s[i].Characteristics & IMAGE_SCN_MEM_WRITE)) continue;
-        p = (DWORD *)(b + s[i].VirtualAddress); e = p + s[i].Misc.VirtualSize / 4;
-        (void)o;
-        for (; p < e; p++) { if (*p == (DWORD)live) { *p = (DWORD)w; c++; } else if (*p == (DWORD)liveA) { *p = (DWORD)a; c++; } }
-      }
-      cmd->Buffer = w; cmd->Length = (USHORT)(need - 2); cmd->MaximumLength = sizeof w;
-      say("Idioma: %ls (%d punteros)", lang, c);
-    }
+static void voices(void) {
+  static const DWORD site[2] = { 0xa3e712, 0x1889fc };
+  BYTE *base = (BYTE *)GetModuleHandleW(NULL); int i; DWORD o;
+  origLang = (GetLang)(base + 0xeb9a0);
+  for (i = 0; i < 2; i++) { BYTE *p = base + site[i]; if (*p != 0xE8 || p + 5 + *(int *)(p + 1) != (BYTE *)origLang) { say("Voces: version del juego no reconocida, sin cambios"); return; } }
+  for (i = 0; i < 2; i++) {
+    BYTE *p = base + site[i]; if (!VirtualProtect(p, 5, PAGE_EXECUTE_READWRITE, &o)) return;
+    *(int *)(p + 1) = (int)((BYTE *)hookLang - (p + 5)); VirtualProtect(p, 5, o, &o); FlushInstructionCache(GetCurrentProcess(), p, 5);
   }
+  say("Voces: %ls", voice_);
 }
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) {
@@ -134,12 +120,12 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) {
     DisableThreadLibraryCalls(h);
     GetModuleFileNameW(h, dir, MAX_PATH); s = wcsrchr(dir, L'.'); if (s) *s = 0;
     _snwprintf(ini, MAX_PATH, L"%ls.ini", dir); _snwprintf(lg, MAX_PATH, L"%ls.log", dir);
-    logf_ = _wfopen(lg, L"w"); say("DmC 21:9 y espanol 1.0");
+    logf_ = _wfopen(lg, L"w"); say("DmC 21:9 y espanol 1.1");
     if (GetPrivateProfileIntW(L"Cinematicas", L"PantallaCompleta", 1, ini)) movies();
     { wchar_t x[512]; GetPrivateProfileStringW(L"Menus", L"Excepto", L"hud", x, 512, ini); WideCharToMultiByte(CP_ACP, 0, x, -1, skip_, sizeof skip_, NULL, NULL); CharLowerA(skip_); }
     if (GetPrivateProfileIntW(L"Menus", L"PantallaCompleta", 1, ini)) menus();
-    GetPrivateProfileStringW(L"Idioma", L"Codigo", L"ESN", lang, 16, ini);
-    if (lang[0] && keep_language()) language(lang);
+    GetPrivateProfileStringW(L"Idioma", L"Voces", L"ESN", lang, 16, ini);
+    if (wcslen(lang) == 3) { memcpy(voice_, lang, 8); voices(); }
   }
   return TRUE;
 }
