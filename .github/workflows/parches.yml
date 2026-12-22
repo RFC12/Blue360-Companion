@@ -8,7 +8,7 @@ jobs:
   compilar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64 gcc-mingw-w64-i686
       - run: i686-w64-mingw32-gcc -O2 -Wno-array-bounds -shared -static -s -o DmC-21x9-ES.asi dmc21es.c
         working-directory: parches-idioma/dmc-pc
@@ -19,7 +19,7 @@ jobs:
     needs: compilar
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { name: ParcheDmC, path: bin }
       - run: parches-idioma/dmc-pc/instalador/prueba/probar.ps1 -Exe (Resolve-Path bin/ParcheDmC.exe)
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { name: ParcheDmC, path: bin }
       - run: |
