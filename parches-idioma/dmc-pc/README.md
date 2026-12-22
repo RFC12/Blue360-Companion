@@ -21,6 +21,12 @@
 
 Para deshacerlo: `.\aplicar.ps1 -Juego "RUTA" -Deshacer` y borra los dos archivos.
 
+## Botones de DualSense
+
+`.\botones-dualsense.ps1 -Juego "RUTA\DmC Devil May Cry"` cambia los iconos de Xbox por los de PlayStation (✕ ○ □ △, L1/R1, L2/R2, L3/R3 y cruceta), «Mando Xbox 360» por «Mando DualSense», y BACK/START por CREATE/OPTIONS. Los iconos ya vienen dentro del juego; el script solo los activa.
+
+Para volver a los de Xbox, añade `-Deshacer`. Solo cambia lo que se ve: el mando tiene que funcionar ya en el juego (con Steam Input, por ejemplo).
+
 ## Límites
 
 Los vídeos son de 1280×720 y 16:9 de origen: al llenar 21:9 se pierde un 12,5 % por arriba y otro por abajo. Con `PantallaCompleta = 0` se ven enteros. En `[Menus]` se puede desactivar el estirado o excluir menús concretos; el `.log` muestra sus nombres.
