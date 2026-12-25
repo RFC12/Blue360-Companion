@@ -22,7 +22,7 @@
     "qrcode": "^1.5.4",
     "smol-toml": "^1.9.1",
     "sql.js": "^1.17.0",
-    "ws": "^8.23.3"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "electron": "^45.7.0",
